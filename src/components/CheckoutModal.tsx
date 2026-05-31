@@ -1,0 +1,1039 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import React, { useState, useRef, useEffect } from 'react';
+import {
+  Mail,
+  Phone,
+  MapPin,
+  User as UserIcon,
+  X,
+  Upload,
+  CheckCircle2,
+  Copy,
+  FileImage,
+  Calendar,
+  Clock,
+  BookMarked,
+  Save,
+  Trash2,
+  CreditCard,
+  Briefcase,
+  HelpCircle,
+} from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
+import { Carrier, PackageBox, SavedAddress } from '../types';
+
+interface CheckoutModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSubmit: (orderData: {
+    recipientName: string;
+    recipientPhone: string;
+    recipientAddress: string;
+    recipientShortAddress?: string;
+    senderName?: string;
+    senderPhone?: string;
+    senderAddress?: string;
+    pickupDate?: string;
+    pickupTime?: string;
+    receiptImage: string;
+    bankAccount: string;
+    shipmentContent?: string;
+    itemsCost?: number;
+  }) => void;
+  estimate: {
+    fromCountry: string;
+    toCountry: string;
+    weight: number;
+    length: number;
+    width: number;
+    height: number;
+    volumetricWeight: number;
+    ratedWeight: number;
+    unit?: 'cm' | 'inch';
+    packages?: PackageBox[];
+  };
+  carrier: string;
+  price: number;
+  carriers: Carrier[];
+  bankName: string;
+  bankAccountName: string;
+  bankAccountNumber: string;
+  bankIban: string;
+  isBankTransferEnabled?: boolean;
+  isCardPaymentEnabled?: boolean;
+}
+
+export default function CheckoutModal({
+  isOpen,
+  onClose,
+  onSubmit,
+  estimate,
+  carrier,
+  price,
+  carriers,
+  bankName,
+  bankAccountName,
+  bankAccountNumber,
+  bankIban,
+  isBankTransferEnabled = true,
+  isCardPaymentEnabled = true,
+}: CheckoutModalProps) {
+  const [recipientName, setRecipientName] = useState('');
+  const [recipientPhone, setRecipientPhone] = useState('');
+  const [recipientAddress, setRecipientAddress] = useState('');
+  const [senderName, setSenderName] = useState('');
+  const [senderPhone, setSenderPhone] = useState('');
+  const [senderAddress, setSenderAddress] = useState('');
+  
+  // New features starting here:
+  const [recipientShortAddress, setRecipientShortAddress] = useState('');
+  const [pickupDate, setPickupDate] = useState('');
+  const [pickupTime, setPickupTime] = useState('صباحاً (9:00 ص - 12:00 م)');
+  const [shouldSaveAddress, setShouldSaveAddress] = useState(true);
+  const [shipmentContent, setShipmentContent] = useState('');
+  const [itemsCost, setItemsCost] = useState<number | ''>('');
+
+  // FUTURE CARD PAYMENT SYSTEMS
+  const [paymentMethod, setPaymentMethod] = useState<'bank' | 'card'>('bank');
+  const [cardNumber, setCardNumber] = useState('');
+  const [cardHolder, setCardHolder] = useState('');
+  const [cardExpiry, setCardExpiry] = useState('');
+  const [cardCvc, setCardCvc] = useState('');
+
+  // Address book states
+  const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>(() => {
+    const saved = localStorage.getItem('shipgate_saved_addresses');
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch (e) {
+        return [];
+      }
+    }
+    // Pre-populate with typical mock saudi address for preview demo convenience
+    const demo = [
+      {
+        id: 'addr_demo1',
+        name: 'عماد الشريف',
+        phone: '+966501234567',
+        address: 'الرياض، حي الملقا، شارع طريق أنس بن مالك، فيلا رقم 12',
+        shortAddress: 'KAFD1030',
+        label: 'المنزل الرياض',
+      },
+      {
+        id: 'addr_demo2',
+        name: 'سارة عبدالرحمن الغامدي',
+        phone: '+966559876543',
+        address: 'جدة، حي النعيم، شارع حراء، برج النعيم التجاري مكتب 4',
+        shortAddress: 'JEDD4420',
+        label: 'مكتب العمل بجدة',
+      }
+    ];
+    localStorage.setItem('shipgate_saved_addresses', JSON.stringify(demo));
+    return demo;
+  });
+
+  const [receiptImage, setReceiptImage] = useState<string>('');
+  const [dragActive, setDragActive] = useState(false);
+  const [copyFeedback, setCopyFeedback] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+
+  useEffect(() => {
+    // Reset fields on open/close
+    if (isOpen) {
+      setError('');
+      setSuccess('');
+      setSenderName('');
+      setSenderPhone('');
+      setSenderAddress('');
+      setShipmentContent('');
+      setItemsCost('');
+      if (isBankTransferEnabled === false && isCardPaymentEnabled !== false) {
+        setPaymentMethod('card');
+      } else {
+        setPaymentMethod('bank');
+      }
+    }
+  }, [isOpen, isBankTransferEnabled, isCardPaymentEnabled]);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  if (!isOpen) return null;
+
+  const bankDetails = {
+    bankName: bankName || 'مصرف الراجحي الكويتي/السعودي',
+    accountName: bankAccountName || 'بوابة شوب قيت لخدمات شحن الطرود',
+    accountNumber: bankAccountNumber || '435609823419082',
+    iban: bankIban || 'SA80800000435609823419082',
+  };
+
+  const handleCopyIBAN = () => {
+    navigator.clipboard.writeText(bankDetails.iban);
+    setCopyFeedback(true);
+    setTimeout(() => setCopyFeedback(false), 2000);
+  };
+
+  const selectSavedAddress = (addr: SavedAddress) => {
+    setRecipientName(addr.name);
+    setRecipientPhone(addr.phone);
+    setRecipientAddress(addr.address);
+    if (addr.shortAddress) {
+      setRecipientShortAddress(addr.shortAddress);
+    }
+  };
+
+  const deleteSavedAddress = (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const updated = savedAddresses.filter(item => item.id !== id);
+    setSavedAddresses(updated);
+    localStorage.setItem('shipgate_saved_addresses', JSON.stringify(updated));
+  };
+
+  const handleDrag = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.type === 'dragenter' || e.type === 'dragover') {
+      setDragActive(true);
+    } else if (e.type === 'dragleave') {
+      setDragActive(false);
+    }
+  };
+
+  const processImageFile = (file: File) => {
+    if (file.size > 4 * 1024 * 1024) {
+      setError('حجم إيصال الحوالة يتجاوز 4 ميجابايت. يرجى توفير ملف أصغر.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      if (e.target?.result) {
+        setReceiptImage(e.target.result as string);
+        setError('');
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      processImageFile(e.target.files[0]);
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragActive(false);
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      processImageFile(e.dataTransfer.files[0]);
+    }
+  };
+
+  const handleSubmitOrder = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+
+    if (!senderName.trim()) {
+      setError('الرجاء إدخال اسم المرسل بالكامل.');
+      return;
+    }
+    if (!senderPhone.trim()) {
+      setError('الرجاء إدخال رقم جوال المرسل للتنسيق.');
+      return;
+    }
+    if (!senderAddress.trim()) {
+      setError('الرجاء إدخال عنوان المرسل بالتفصيل للاستلام.');
+      return;
+    }
+
+    if (!recipientName.trim()) {
+      setError('الرجاء إدخال اسم المستلم بالكامل.');
+      return;
+    }
+    if (!recipientPhone.trim()) {
+      setError('الرجاء إدخال رقم جوال المستلم للتنسيق والمتابعة.');
+      return;
+    }
+    if (!recipientAddress.trim()) {
+      setError('الرجاء إدخال عنوان التسليم بالتفصيل (المدينة، الحي، الشارع).');
+      return;
+    }
+    
+    // Saudi short address validation if SA is destination
+    const isSaudiShipment = estimate.toCountry === 'SA' || estimate.fromCountry === 'SA';
+    if (isSaudiShipment && recipientShortAddress.trim()) {
+      const cleanedShort = recipientShortAddress.trim();
+      if (cleanedShort.length !== 8) {
+        setError('العنوان الوطني المختصر السعودي يتكون من 4 حروف تليها 4 أرقام بدقة (مثال: KAFD1030). يرجى التحقق.');
+        return;
+      }
+    }
+
+    if (!pickupDate) {
+      setError('الرجاء تحديد تاريخ بيكاب الشحنة.');
+      return;
+    }
+
+    if (!shipmentContent.trim()) {
+      setError('الرجاء كتابة تفاصيل ومحتويات الشحنة.');
+      return;
+    }
+    if (itemsCost === '' || isNaN(Number(itemsCost)) || Number(itemsCost) < 0) {
+      setError('الرجاء إدخال القيمة الإجمالية التقريبية للأغراض (بالريال).');
+      return;
+    }
+
+    let finalReceiptImage = receiptImage;
+    let finalBankAccount = `${bankDetails.bankName} - IBAN: ${bankDetails.iban}`;
+
+    if (paymentMethod === 'card') {
+      if (!cardNumber.trim() || cardNumber.replace(/\s/g, '').length < 16) {
+        setError('يرجى إدخال رقم بطاقة دفع مدى أو فيزا صحيح مكون من 16 رقماً.');
+        return;
+      }
+      if (!cardHolder.trim()) {
+        setError('يرجى إدخال اسم صاحب البطاقة بالكامل.');
+        return;
+      }
+      if (!cardExpiry.trim() || !cardExpiry.includes('/')) {
+        setError('يرجى إدخال تاريخ انتهاء الصلاحية للبطاقة بصيغة MM/YY.');
+        return;
+      }
+      if (!cardCvc.trim() || cardCvc.length < 3) {
+        setError('يرجى إدخال الرمز السري خلف البطاقة (CVC) المكون من 3 أو 4 أرقام.');
+        return;
+      }
+
+      // Generate a mock green check-mark checkout graphic/receipt URL for card payments
+      finalReceiptImage = 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=450&auto=format&fit=crop&q=60';
+      finalBankAccount = `بطاقة مدى / اتمانية دفع إلكتروني (رقم: **** **** **** ${cardNumber.slice(-4)})`;
+    } else {
+      if (!receiptImage) {
+        setError('يرجى رفع صورة إيصال الدفع البنكي لإتمام حجز الطلب وتأكيده.');
+        return;
+      }
+    }
+
+    // Save of current address if checked
+    if (shouldSaveAddress) {
+      const alreadySaved = savedAddresses.some(
+        item => item.name === recipientName.trim() || item.address === recipientAddress.trim()
+      );
+      if (!alreadySaved) {
+        const newAddr: SavedAddress = {
+          id: `addr_${Date.now()}`,
+          name: recipientName.trim(),
+          phone: recipientPhone.trim(),
+          address: recipientAddress.trim(),
+          shortAddress: recipientShortAddress.trim() || undefined,
+          label: recipientName.split(' ')[0] || 'عنوان جديد',
+        };
+        const updatedAddrs = [...savedAddresses, newAddr];
+        setSavedAddresses(updatedAddrs);
+        localStorage.setItem('shipgate_saved_addresses', JSON.stringify(updatedAddrs));
+      }
+    }
+
+    setSuccess(paymentMethod === 'card' ? 'تم معالجة وسحب الدفعة آلياً بنجاح! جاري تسجيل الشحنة...' : 'جاري حجز شحنتك وإرسال الإيصال للإدارة...');
+    
+    setTimeout(() => {
+      onSubmit({
+        recipientName: recipientName.trim(),
+        recipientPhone: recipientPhone.trim(),
+        recipientAddress: recipientAddress.trim(),
+        recipientShortAddress: recipientShortAddress.trim() || undefined,
+        senderName: senderName.trim(),
+        senderPhone: senderPhone.trim(),
+        senderAddress: senderAddress.trim(),
+        pickupDate,
+        pickupTime,
+        receiptImage: finalReceiptImage,
+        bankAccount: finalBankAccount,
+        shipmentContent: shipmentContent.trim(),
+        itemsCost: Number(itemsCost),
+      });
+      setSuccess('');
+    }, 1500);
+  };
+
+  const matchedCarrier = carriers.find((c) => c.id === carrier);
+
+  const getCarrierNameAr = () => {
+    return matchedCarrier ? matchedCarrier.name : carrier;
+  };
+
+  const getCarrierColorClass = () => {
+    if (matchedCarrier?.color && !matchedCarrier.color.startsWith('#')) {
+      return matchedCarrier.color;
+    }
+    const defaultColors: Record<string, string> = {
+      aramex: 'bg-red-600',
+      fedex: 'bg-indigo-700',
+      dhl: 'bg-amber-500',
+    };
+    return defaultColors[carrier] || 'bg-blue-600';
+  };
+
+  const getCarrierColorStyle = () => {
+    if (matchedCarrier?.color && matchedCarrier.color.startsWith('#')) {
+      return { backgroundColor: matchedCarrier.color };
+    }
+    return {};
+  };
+
+  // Dynamic conditions check
+  const isSaudiShipment = estimate.toCountry === 'SA' || estimate.fromCountry === 'SA';
+  // Check if multiple cartons are part of this shipment estimate
+  const cartonCount = estimate.packages?.length || 1;
+
+  return (
+    <AnimatePresence>
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto">
+        {/* Backdrop */}
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onClick={onClose}
+          className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm"
+        />
+
+        {/* Modal Card */}
+        <motion.div
+          initial={{ opacity: 0, scale: 0.95, y: 15 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          exit={{ opacity: 0, scale: 0.95, y: 15 }}
+          transition={{ type: 'spring', damping: 25, stiffness: 350 }}
+          className="relative w-full max-w-2xl overflow-hidden rounded-2xl bg-white shadow-2xl border border-slate-100 my-8 flex flex-col max-h-[90vh]"
+          dir="rtl"
+        >
+          {/* Header */}
+          <div className="flex items-center justify-between border-b border-slate-150 p-5 bg-slate-50/50">
+            <div className="flex items-center gap-3">
+              <div
+                className={`flex h-10 w-10 items-center justify-center rounded-xl text-white font-black shadow-sm ${getCarrierColorClass()}`}
+                style={getCarrierColorStyle()}
+              >
+                {matchedCarrier?.logoChar || carrier.substring(0, 1).toUpperCase()}
+              </div>
+              <div>
+                <h3 className="text-sm font-black text-slate-800">إتمام حجز شحنتك عبر {getCarrierNameAr()}</h3>
+                <p className="text-[10px] text-slate-400 font-bold mt-0.5">
+                  تفاصيل الشحنة: {estimate.ratedWeight} كجم محتسبة • {cartonCount} كرتون
+                </p>
+              </div>
+            </div>
+            
+            <button
+              id="close-checkout"
+              type="button"
+              onClick={onClose}
+              className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+
+          {/* Form Content */}
+          <form onSubmit={handleSubmitOrder} className="flex-1 overflow-y-auto p-6 space-y-6">
+            {error && (
+              <div className="rounded-xl bg-red-50 p-4 text-xs font-bold text-red-600 border border-red-100/60 leading-relaxed text-right">
+                ⚠️ {error}
+              </div>
+            )}
+            
+            {success && (
+              <div className="rounded-xl bg-emerald-50 p-4 text-xs font-bold text-emerald-800 border border-emerald-100/60 flex items-center gap-2 text-right">
+                <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
+                <span>{success}</span>
+              </div>
+            )}
+
+            {/* Price Preview Frame */}
+            <div className="rounded-2xl bg-[#163A6E] text-white p-4 flex justify-between items-center shadow-lg shadow-blue-900/10">
+              <div className="space-y-1 text-right">
+                <span className="text-[10px] uppercase font-bold text-blue-200 tracking-wider block">القيمة الإجمالية المستحقة</span>
+                <span className="text-xs text-blue-105 block font-medium">محتسبة لـ {cartonCount} كرتون بوزن كلي ({estimate.ratedWeight} كجم معتمد)</span>
+              </div>
+              <div className="text-left font-sans">
+                <span className="text-3xl font-black font-mono tracking-tight text-white">{price}</span>
+                <span className="text-xs font-bold text-blue-105 mr-1">ريال</span>
+              </div>
+            </div>
+
+            {/* PAYMENT METHOD SELECTOR */}
+            <div className="space-y-3 text-right">
+              <label className="block text-xs font-black text-slate-750">اختر طريقة الدفع المناسبة:</label>
+              {isBankTransferEnabled === false && isCardPaymentEnabled === false ? (
+                <div className="rounded-xl bg-amber-50 border border-amber-200 p-4 text-xs font-bold text-amber-900 leading-relaxed">
+                  ⚠️ عذراً، تم إيقاف استقبال المدفوعات مؤقتاً عبر البوابات الإلكترونية لإجراء تحديثات الصيانة. يرجى مراجعة إدارة المنصة لإتمام الحجز يدوياً.
+                </div>
+              ) : (
+                <div className={`grid grid-cols-1 ${isBankTransferEnabled !== false && isCardPaymentEnabled !== false ? 'md:grid-cols-2' : ''} gap-3 font-sans`}>
+                  {/* Method 1: Bank Transfer (Active) */}
+                  {isBankTransferEnabled !== false && (
+                    <button
+                      id="pay-method-bank-btn"
+                      type="button"
+                      onClick={() => setPaymentMethod('bank')}
+                      className={`rounded-xl p-3 border-2 text-right transition-all flex flex-col justify-between h-20 outline-none ${
+                        paymentMethod === 'bank'
+                          ? 'border-[#163A6E] bg-blue-50/20 text-slate-800'
+                          : 'border-slate-150 hover:border-slate-200 text-slate-500'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between w-full">
+                        <span className="text-xs font-black">🏢 تحويل بنكي فوري</span>
+                        <span className="h-4 w-4 rounded-full border-2 flex items-center justify-center border-[#163A6E]">
+                          {paymentMethod === 'bank' && <span className="h-2 w-2 rounded-full bg-[#163A6E]" />}
+                        </span>
+                      </div>
+                      <span className="text-[10px] text-slate-450 leading-tight">الراجحي / الأهلي (التحويل نشط حالياً مع التحقق الفوري)</span>
+                    </button>
+                  )}
+
+                  {/* Method 2: Credit Card / MADA (futuristic simulation) */}
+                  {isCardPaymentEnabled !== false && (
+                    <button
+                      id="pay-method-card-btn"
+                      type="button"
+                      onClick={() => setPaymentMethod('card')}
+                      className={`rounded-xl p-3 border-2 text-right transition-all flex flex-col justify-between h-20 outline-none ${
+                        paymentMethod === 'card'
+                          ? 'border-[#163A6E] bg-blue-50/20 text-slate-800'
+                          : 'border-slate-150 hover:border-slate-200 text-slate-500'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between w-full">
+                        <span className="text-xs font-black">💳 دفع مدى والبطاقات البنكية</span>
+                        <span className="h-4 w-4 rounded-full border-2 flex items-center justify-center border-[#163A6E]">
+                          {paymentMethod === 'card' && <span className="h-2 w-2 rounded-full bg-[#163A6E]" />}
+                        </span>
+                      </div>
+                      <span className="text-[10px] text-emerald-700 font-bold leading-tight">بوابة دفع تجريبية آمنة (تحت التطوير والتجربة)</span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Address Book Quick Picker */}
+            {savedAddresses.length > 0 && (
+              <div className="rounded-xl bg-slate-50 border p-3.5 space-y-2 text-right">
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-700">
+                  <BookMarked className="h-4 w-4 text-blue-600 shrink-0" />
+                  <span>دفتر عناوينك المحفوظة (عبّئ البيانات بنقرة واحدة):</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5 justify-start">
+                  {savedAddresses.map((addr) => (
+                    <div
+                      key={addr.id}
+                      onClick={() => selectSavedAddress(addr)}
+                      className="flex items-center gap-1 bg-white hover:bg-blue-50/50 border hover:border-blue-200 rounded-lg px-2.5 py-1 text-[10px] font-sans font-bold text-slate-700 cursor-pointer transition select-none group"
+                    >
+                      <span>👤 {addr.label || addr.name}</span>
+                      <button
+                        type="button"
+                        onClick={(e) => deleteSavedAddress(addr.id, e)}
+                        className="text-slate-300 hover:text-rose-600 transition p-0.5"
+                        title="حذف من محفوظاتي"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Sender Details Section */}
+            <div className="space-y-4 text-right border-t border-slate-100 pt-4">
+              <h4 className="text-xs font-black text-indigo-800 border-r-4 border-indigo-600 pr-2 leading-none">معلومات المرسل (صاحب الشحنة) ومكان الاستلام</h4>
+              
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1.5">اسم المرسل بالكامل</label>
+                  <div className="relative">
+                    <input
+                      id="order-sender-name"
+                      type="text"
+                      required
+                      placeholder="مثال: شركة بوابة شوب قيت للحلول / مازن القحطاني"
+                      value={senderName}
+                      onChange={(e) => setSenderName(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-4 pr-10 text-xs font-medium text-slate-800 transition focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
+                    />
+                    <div className="absolute inset-y-0 right-3 flex items-center pointer-events-none text-slate-400">
+                      <UserIcon className="h-4 w-4" />
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1.5">رقم جوال المرسل (مع رمز الدولة)</label>
+                  <div className="relative">
+                    <input
+                      id="order-sender-phone"
+                      type="tel"
+                      required
+                      placeholder="مثال: +966 5xxxxxxxx"
+                      value={senderPhone}
+                      onChange={(e) => setSenderPhone(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-4 pr-10 text-xs font-medium font-sans text-slate-800 transition focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
+                    />
+                    <div className="absolute inset-y-0 right-3 flex items-center pointer-events-none text-slate-400">
+                      <Phone className="h-4 w-4" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1.5">العنوان التفصيلي للاستلام (مستودع أو موقع المرسل)</label>
+                <div className="relative">
+                  <textarea
+                    id="order-sender-address"
+                    required
+                    rows={2}
+                    placeholder="مثال: الرياض، حي الملقا، طريق الملك فهد، فيلا رقم 3"
+                    value={senderAddress}
+                    onChange={(e) => setSenderAddress(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-4 pr-10 text-xs font-medium text-slate-800 transition focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
+                  />
+                  <div className="absolute top-3 right-3 text-slate-400">
+                    <MapPin className="h-4 w-4" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Recipient Details Section */}
+            <div className="space-y-4 text-right border-t border-slate-100 pt-4">
+              <h4 className="text-xs font-black text-slate-800 border-r-4 border-blue-600 pr-2 leading-none">معلومات المستلم ومكان التسليم</h4>
+              
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1.5">اسم المستلم بالكامل</label>
+                  <div className="relative">
+                    <input
+                      id="order-recipient-name"
+                      type="text"
+                      required
+                      placeholder="امثلة: محمد عبد الله النفيعي"
+                      value={recipientName}
+                      onChange={(e) => setRecipientName(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-4 pr-10 text-xs font-medium text-slate-800 transition focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
+                    />
+                    <div className="absolute inset-y-0 right-3 flex items-center pointer-events-none text-slate-400">
+                      <UserIcon className="h-4 w-4" />
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1.5">رقم جوال المستلم (مع رمز الدولة)</label>
+                  <div className="relative">
+                    <input
+                      id="order-recipient-phone"
+                      type="tel"
+                      required
+                      placeholder="امثلة: +966 5xxxxxxxx"
+                      value={recipientPhone}
+                      onChange={(e) => setRecipientPhone(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-4 pr-10 text-xs font-medium font-sans text-slate-800 transition focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
+                    />
+                    <div className="absolute inset-y-0 right-3 flex items-center pointer-events-none text-slate-400">
+                      <Phone className="h-4 w-4" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* National Address Indicator Conditional Frame */}
+              {isSaudiShipment && (
+                <div className="rounded-2xl border border-sky-105 bg-sky-50/20 p-4 space-y-3.5 text-right">
+                  <div className="flex items-start gap-2.5">
+                    <div className="flex h-5 w-5 items-center justify-center rounded-full bg-sky-100 text-sky-700 text-xs font-black shrink-0">
+                      🇸🇦
+                    </div>
+                    <div>
+                      <h5 className="text-[11px] font-bold text-sky-900 leading-none">مطلوب للعنوان السعودي: العنوان الوطني المختصر</h5>
+                      <p className="text-[9.5px] text-slate-500 leading-normal mt-1">
+                        الرمز البريدي والعنوان المختصر (Short Address) المكون من 4 أحرف و 4 أرقام يسرّع خوارزميات ربط بوليصة الشحن مع أرامكس/دي اتش ال بشكل كامل.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-black text-sky-850 mb-1 font-sans">العنوان الوطني المختصر (Short Address)</label>
+                    <div className="relative">
+                      <input
+                        type="text"
+                        maxLength={8}
+                        placeholder="مثال: KAFD1030 أو JEDD4420"
+                        value={recipientShortAddress}
+                        onChange={(e) => setRecipientShortAddress(e.target.value.toUpperCase().replace(/[^A-Z0-9]/gi, ''))}
+                        className="w-full rounded-xl border border-slate-250 bg-white py-2.5 pl-4 pr-10 text-xs font-black text-slate-800 transition focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-100 font-mono tracking-widest text-right"
+                      />
+                      <div className="absolute inset-y-0 right-3 flex items-center pointer-events-none text-sky-600 font-bold text-[11px]">
+                        ADDR
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1.5">العنوان التفصيلي للتوصيل</label>
+                <div className="relative">
+                  <textarea
+                    id="order-recipient-address"
+                    required
+                    rows={2}
+                    placeholder="امثلة: الرياض، حي الياسمين، شارع العليا، عمارة رقم 144، الطابق الثالث"
+                    value={recipientAddress}
+                    onChange={(e) => setRecipientAddress(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-4 pr-10 text-xs font-medium text-slate-800 transition focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
+                  />
+                  <div className="absolute top-3 right-3 text-slate-400">
+                    <MapPin className="h-4 w-4" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Checkbox to save address inside savedAddresses database */}
+              <label className="relative inline-flex items-center gap-2.5 select-none cursor-pointer mt-1">
+                <input
+                  type="checkbox"
+                  checked={shouldSaveAddress}
+                  onChange={(e) => setShouldSaveAddress(e.target.checked)}
+                  className="rounded text-blue-600 border-slate-200 focus:ring-blue-100 cursor-pointer"
+                />
+                <span className="text-[11px] font-bold text-slate-600">حفظ هذا المستلم في دفتر محفوظاتي ليسهل استدعاؤه بضغطة زر مستقبلاً</span>
+              </label>
+            </div>
+
+            {/* PICKUP DETAILS (وقت بيكاب الشحنة) */}
+            <div className="space-y-4 border-t border-slate-100 pt-4 text-right">
+              <h4 className="text-xs font-black text-slate-800 border-r-4 border-blue-600 pr-2 leading-none">ميعاد بيكاب الشحنة (تجهيز مندوب الاستلام)</h4>
+              
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1.5 flex items-center gap-1">
+                    <Calendar className="h-3.5 w-3.5 text-blue-500" />
+                    <span>تاريخ البيكاب (استلام الشحنة)</span>
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={pickupDate}
+                    onChange={(e) => setPickupDate(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs font-bold font-sans text-slate-800 focus:outline-none focus:border-blue-500 focus:bg-white"
+                  />
+                  <span className="text-[9px] text-slate-400 block mt-1 leading-none">* نرسل مندوب الاستلام لباب بيتك / مكتبك في التاريخ المحدد</span>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1.5 flex items-center gap-1">
+                    <Clock className="h-3.5 w-3.5 text-blue-500" />
+                    <span>فترة الاستلام المفضلة (Pickup window)</span>
+                  </label>
+                  <select
+                    value={pickupTime}
+                    onChange={(e) => setPickupTime(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs font-bold text-slate-800 cursor-pointer focus:outline-none focus:border-blue-500 focus:bg-white select-none"
+                  >
+                    <option value="صباحاً (9:00 ص - 12:00 م)">صباحاً (9:00 ص - 12:00 م)</option>
+                    <option value="بعد الظهر (12:00 م - 4:00 م)">بعد الظهر (12:00 م - 4:00 م)</option>
+                    <option value="مساءً (4:00 م - 8:50 م)">مساءً (4:00 م - 8:50 م)</option>
+                  </select>
+                  <span className="text-[9px] text-slate-400 block mt-1 leading-none">* يمكنك من التنسيق الأمثل ليتصل بك المندوب مسبقاً</span>
+                </div>
+              </div>
+            </div>
+
+            {/* SHIPMENT CONTENTS & ESTIMATED ITEMS COST SECTION */}
+            <div className="space-y-4 border-t border-slate-100 pt-4 text-right">
+              <h4 className="text-xs font-black text-slate-800 border-r-4 border-indigo-600 pr-2 leading-none">محتويات الشحنة وقيمة الأغراض الحقيقية</h4>
+              
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-650 mb-1.5 flex items-center gap-1.5">
+                    <span className="text-blue-600 font-extrabold text-sm">📦</span>
+                    <span>تفاصيل محتويات الشحنة / الأغراض</span>
+                  </label>
+                  <input
+                    id="order-shipment-content"
+                    type="text"
+                    required
+                    placeholder="مثال: ملابس جاهزة، هدايا، عطور، أدوات برمجية..."
+                    value={shipmentContent}
+                    onChange={(e) => setShipmentContent(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3.5 text-xs font-bold text-slate-800 placeholder-slate-400 transition focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
+                  />
+                  <span className="text-[9.5px] text-slate-400 block mt-1 leading-tight">الرجاء كتابة المحتويات بدقة لتجنب الغرامات أو تأخير التخليص الجمركي.</span>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-650 mb-1.5 flex items-center gap-1.5">
+                    <span className="text-blue-600 font-extrabold text-sm">﷼</span>
+                    <span>القيمة أو التكلفة التقريبية للأغراض (بالريالSA)</span>
+                  </label>
+                  <input
+                    id="order-items-cost"
+                    type="number"
+                    min="0"
+                    required
+                    placeholder="مثال: 500"
+                    value={itemsCost}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setItemsCost(val === '' ? '' : Number(val));
+                    }}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3.5 text-xs font-mono font-bold text-slate-850 placeholder-slate-400 transition focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
+                  />
+                  <span className="text-[9.5px] text-slate-400 block mt-1 leading-tight">القيمة الحقيقية للأغراض مهمة لحصص التأمين وحساب الرسوم والجمارك المسبقة.</span>
+                </div>
+              </div>
+            </div>
+
+            {/* CONDITIONAL PAYMENT MODE DESIGN CONTENT */}
+            {paymentMethod === 'bank' ? (
+              /* Bank details and Receipt Upload Section */
+              <div className="space-y-4 border-t border-slate-100 pt-4 text-right">
+                <h4 className="text-xs font-black text-slate-800 border-r-4 border-blue-600 pr-2 leading-none">بيانات الحساب البنكي لأجل التحويل</h4>
+                
+                {/* Bank Card Info */}
+                <div className="rounded-xl border border-slate-100 bg-slate-50 p-4 space-y-3 shadow-inner">
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 border-b border-slate-200/50 pb-2">
+                    <div className="text-xs font-bold text-blue-900">{bankDetails.bankName}</div>
+                    <div className="text-[10px] text-slate-550">اسم الحساب: {bankDetails.accountName}</div>
+                  </div>
+                  
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex justify-between items-center text-xs">
+                      <span className="text-slate-400 font-medium">رقم الحساب الجاري:</span>
+                      <span className="font-mono font-bold text-slate-800">{bankDetails.accountNumber}</span>
+                    </div>
+                    
+                    <div className="flex justify-between items-center text-xs">
+                      <span className="text-slate-400 font-medium">الآيبان الدولي (IBAN):</span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-mono font-bold text-slate-800 text-[11px] select-all">{bankDetails.iban}</span>
+                        <button
+                          id="copy-iban-btn"
+                          type="button"
+                          onClick={handleCopyIBAN}
+                          className="rounded bg-white p-1 text-slate-400 border border-slate-200/60 hover:text-blue-600 transition"
+                          title="نسخ رقم الآيبان"
+                        >
+                          {copyFeedback ? (
+                            <span className="text-[9px] text-emerald-600 font-bold px-1 font-sans">تم النسخ!</span>
+                          ) : (
+                            <Copy className="h-3 w-3" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Receipt File upload box */}
+                <div className="space-y-2">
+                  <label className="block text-xs font-bold text-slate-700">إرفاق صورة إيصال التحويل المصرفي</label>
+                  
+                  <div
+                    onDragEnter={handleDrag}
+                    onDragOver={handleDrag}
+                    onDragLeave={handleDrag}
+                    onDrop={handleDrop}
+                    onClick={() => fileInputRef.current?.click()}
+                    className={`border-2 border-dashed rounded-xl p-6 text-center cursor-pointer transition-all duration-200 ${
+                      dragActive
+                        ? 'border-blue-500 bg-blue-50/50'
+                        : receiptImage
+                        ? 'border-emerald-300 bg-emerald-50/10'
+                        : 'border-slate-200 hover:border-slate-350 bg-slate-50/10 hover:bg-slate-55/20'
+                    }`}
+                  >
+                    <input
+                      ref={fileInputRef}
+                      id="receipt-file-input"
+                      type="file"
+                      accept="image/*"
+                      onChange={handleFileChange}
+                      className="hidden"
+                    />
+                    
+                    {receiptImage ? (
+                      <div className="space-y-3" onClick={(e) => e.stopPropagation()}>
+                        <div className="relative mx-auto max-w-xs overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
+                          <img
+                            src={receiptImage}
+                            alt="إيصال التحويل"
+                            referrerPolicy="no-referrer"
+                            className="h-32 w-full object-contain p-1"
+                          />
+                          <button
+                            id="remove-receipt-img"
+                            type="button"
+                            onClick={() => setReceiptImage('')}
+                            className="absolute -top-1 -left-1 rounded-full bg-red-600 text-white p-1 hover:bg-red-700 shadow-sm"
+                            title="حذف الصورة"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                        <div className="text-xs font-bold text-emerald-700 flex items-center justify-center gap-1">
+                          <FileImage className="h-4 w-4" />
+                          <span>تم حفظ والتعرف على صورة الحوالة البنكية بنجاح</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => fileInputRef.current?.click()}
+                          className="text-[10px] font-bold text-blue-600 hover:underline font-sans"
+                        >
+                          تغيير صورة الإيصال
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-500">
+                          <Upload className="h-5 w-5" />
+                        </div>
+                        <div className="text-xs font-medium text-slate-600 font-sans">
+                          قم بسحب وإفلات صورة الإيصال البنكي هنا، أو انقر للتصفح من ملفاتك
+                        </div>
+                        <p className="text-[10px] text-slate-400">يدعم صيغ الصور: JPG، PNG، WEBP (الأقصى 4MB)</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              /* CARD INTUITIVE SANDBOX FOR THE FUTURE */
+              <div className="space-y-4 border-t border-slate-100 pt-4 text-right">
+                <div className="flex justify-between items-center bg-emerald-50/50 p-2.5 rounded-lg border border-emerald-100">
+                  <div className="text-[11px] font-bold text-emerald-850">💳 بوابة الدفع الإلكتروني بالبطاقة (مدى / فيزا)</div>
+                  <div className="flex items-center gap-1.5 grayscale shrink-0 scale-90">
+                    <span className="bg-white border text-slate-600 rounded px-1.5 py-0.5 text-[8px] font-black font-sans tracking-tight">MADA</span>
+                    <span className="bg-white border text-blue-800 rounded px-1.5 py-0.5 text-[8px] font-black font-sans tracking-tight">VISA</span>
+                    <span className="bg-white border text-amber-700 rounded px-1.5 py-0.5 text-[8px] font-black font-sans tracking-tight">MASTERCARD</span>
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-slate-200 bg-slate-50/30 p-4 space-y-4">
+                  <p className="text-[10.5px] leading-relaxed text-slate-600">
+                    يمكن للعملاء مستقبلاً الدفع فورياً عبر البطاقات أو <strong>Apple Pay</strong> لتوليد البوليصة تلقائياً بدون انتظار. يرجى ملء الحقول التجريبية أدناه لإجراء اختبار دفع وهمي كامل.
+                  </p>
+
+                  <div className="space-y-3 font-sans max-w-md mx-auto">
+                    {/* Card number */}
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 mb-1">رقم بطاقة مدى أو البطاقة الائتمانية</label>
+                      <div className="relative">
+                        <input
+                          type="text"
+                          maxLength={19}
+                          placeholder="4000 1234 5678 9010"
+                          value={cardNumber}
+                          onChange={(e) => {
+                            const val = e.target.value.replace(/\D/g, '').replace(/(\d{4})(?=\d)/g, '$1 ');
+                            setCardNumber(val);
+                          }}
+                          className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs font-mono font-bold text-slate-800 focus:outline-none focus:border-blue-500 text-right"
+                          required
+                        />
+                        <div className="absolute inset-y-0 left-3 flex items-center pointer-events-none text-slate-400">
+                          <CreditCard className="h-4 w-4" />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Expiry & CVC */}
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-500 mb-1">صلاحية البطاقة (MM/YY)</label>
+                        <input
+                          type="text"
+                          maxLength={5}
+                          placeholder="12/28"
+                          value={cardExpiry}
+                          onChange={(e) => {
+                            let val = e.target.value.replace(/\D/g, '');
+                            if (val.length > 2) {
+                              val = `${val.slice(0, 2)}/${val.slice(2, 4)}`;
+                            }
+                            setCardExpiry(val);
+                          }}
+                          className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs font-mono font-bold text-slate-800 text-center focus:outline-none focus:border-blue-500"
+                          required
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-500 mb-1">رمز التحقق الخلفي (CVC)</label>
+                        <input
+                          type="password"
+                          maxLength={3}
+                          placeholder="•••"
+                          value={cardCvc}
+                          onChange={(e) => setCardCvc(e.target.value.replace(/\D/g, ''))}
+                          className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs font-mono font-bold text-slate-850 text-center focus:outline-none focus:border-blue-500"
+                          required
+                        />
+                      </div>
+                    </div>
+
+                    {/* Cardholder name */}
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-500 mb-1">اسم حامل البطاقة (بالحروف الإنجليزية)</label>
+                      <input
+                        type="text"
+                        placeholder="MAZEN S ALSHEREFI"
+                        value={cardHolder}
+                        onChange={(e) => setCardHolder(e.target.value.toUpperCase())}
+                        className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs font-sans font-bold text-slate-800 focus:outline-none focus:border-blue-500 text-right"
+                        required
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Disclaimer & Submit Button */}
+            <div className="border-t border-slate-100 pt-5 space-y-4">
+              <p className="text-[10px] text-slate-400 leading-normal font-sans text-right">
+                بمجرد النقر فوق الزر أدناه للتأكيد، سيتم حجز الشحنة ونقلها في سجل إدارة شوب قيت كشحنة معلقة "Pending" لتدقيق البيانات والتحصيل المالي آلياً، ثم تزويد بوليصتك الرسمية وتحميلها مباشرة عبر حسابك فوراً.
+              </p>
+
+              <div className="flex gap-3">
+                <button
+                  id="confirm-checkout-btn"
+                  type="submit"
+                  className="flex-1 rounded-xl bg-[#163A6E] hover:bg-blue-700 text-white py-3 text-xs font-black transition duration-200 shadow-md shadow-blue-200 cursor-pointer"
+                >
+                  {paymentMethod === 'card' ? 'تأكيد ودفع قيمة الشحنة بالبطاقة فوراً' : 'تأكيد وإصدار طلب الشحن فورا'}
+                </button>
+                <button
+                  id="cancel-checkout-btn"
+                  type="button"
+                  onClick={onClose}
+                  className="rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 px-5 text-xs font-bold transition duration-200 cursor-pointer"
+                >
+                  تراجع
+                </button>
+              </div>
+            </div>
+          </form>
+        </motion.div>
+      </div>
+    </AnimatePresence>
+  );
+}

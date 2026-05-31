@@ -1,0 +1,992 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import React, { useState, useEffect } from 'react';
+import Header from './components/Header';
+import ShippingForm from './components/ShippingForm';
+import RateCalculator from './components/RateCalculator';
+import AdminPanel from './components/AdminPanel';
+import AuthModal from './components/AuthModal';
+import CheckoutModal from './components/CheckoutModal';
+import OrderSuccessModal from './components/OrderSuccessModal';
+import { ShippingRate, User, ShipmentEstimate, ShippingOrder, Carrier, CountryZone, ZoneRate } from './types';
+import { DEFAULT_SHIPPING_RATES, COUNTRIES, DEFAULT_COUNTRY_ZONES, DEFAULT_ZONE_RATES } from './data';
+import {
+  Globe,
+  Compass,
+  ShieldCheck,
+  Check,
+  Users,
+  Terminal,
+  HelpCircle,
+  TrendingUp,
+  History,
+  Clock,
+  CheckCircle2,
+  XCircle,
+  X,
+  Package,
+  MessageSquare,
+  PhoneCall,
+  Send,
+} from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
+
+const DEFAULT_CARRIERS: Carrier[] = [
+  {
+    id: 'aramex',
+    name: 'أرامكس (Aramex)',
+    subtitle: 'خيار الشحن الاقتصادي الأفضل والأكثر انتشاراً',
+    color: '#eb1c24',
+    logoChar: 'A',
+    isActive: true,
+    defaultBasePrice: 280,
+    defaultPricePerKg: 65,
+    defaultEstimatedDays: '6-9 أيام',
+  },
+  {
+    id: 'fedex',
+    name: 'فيدكس (FedEx)',
+    subtitle: 'السرعة والاعتمادية شحن متوازن لجميع السلع',
+    color: '#4d148c',
+    logoChar: 'F',
+    isActive: true,
+    defaultBasePrice: 380,
+    defaultPricePerKg: 85,
+    defaultEstimatedDays: '4-6 أيام',
+  },
+  {
+    id: 'dhl',
+    name: 'دي اتش ال (DHL Express)',
+    subtitle: 'الشحن السريع الفائق ذو الكفاءة والموثوقية المطلقة',
+    color: '#ffcc00',
+    logoChar: 'D',
+    isActive: true,
+    defaultBasePrice: 480,
+    defaultPricePerKg: 105,
+    defaultEstimatedDays: '3-5 أيام',
+  },
+];
+
+export default function App() {
+  // Notification configuration variables for Mazen/Administration
+  const [adminWhatsApp, setAdminWhatsApp] = useState<string>(() => {
+    return localStorage.getItem('shipgate_admin_whatsapp') || '966508381153';
+  });
+
+  const [adminEmail, setAdminEmail] = useState<string>(() => {
+    return localStorage.getItem('shipgate_admin_email') || 'shipgate2020@gmail.com';
+  });
+
+  const [bankName, setBankName] = useState<string>(() => {
+    return localStorage.getItem('shipgate_bank_name') || 'مصرف الراجحي (Al Rajhi Bank)';
+  });
+
+  const [bankAccountName, setBankAccountName] = useState<string>(() => {
+    return localStorage.getItem('shipgate_bank_acc_name') || 'مؤسسة بوابة شوب قيت للشحن اللوجستي (ShipGate)';
+  });
+
+  const [bankAccountNumber, setBankAccountNumber] = useState<string>(() => {
+    return localStorage.getItem('shipgate_bank_acc_num') || '4820000100060801053421';
+  });
+
+  const [bankIban, setBankIban] = useState<string>(() => {
+    return localStorage.getItem('shipgate_bank_iban') || 'SA824000004820000100060801053421';
+  });
+
+  // Persists notification options
+  useEffect(() => {
+    localStorage.setItem('shipgate_admin_whatsapp', adminWhatsApp);
+  }, [adminWhatsApp]);
+
+  useEffect(() => {
+    localStorage.setItem('shipgate_admin_email', adminEmail);
+  }, [adminEmail]);
+
+  // Persists bank info
+  useEffect(() => {
+    localStorage.setItem('shipgate_bank_name', bankName);
+  }, [bankName]);
+
+  useEffect(() => {
+    localStorage.setItem('shipgate_bank_acc_name', bankAccountName);
+  }, [bankAccountName]);
+
+  useEffect(() => {
+    localStorage.setItem('shipgate_bank_acc_num', bankAccountNumber);
+  }, [bankAccountNumber]);
+
+  useEffect(() => {
+    localStorage.setItem('shipgate_bank_iban', bankIban);
+  }, [bankIban]);
+
+  const [profitMargin, setProfitMargin] = useState<number>(() => {
+    const saved = localStorage.getItem('shipgate_profit_margin');
+    return saved !== null ? Number(saved) : 15;
+  });
+
+  useEffect(() => {
+    localStorage.setItem('shipgate_profit_margin', String(profitMargin));
+  }, [profitMargin]);
+
+  const [isBankTransferEnabled, setIsBankTransferEnabled] = useState<boolean>(() => {
+    const saved = localStorage.getItem('shipgate_bank_transfer_enabled');
+    return saved !== null ? saved === 'true' : true;
+  });
+
+  const [isCardPaymentEnabled, setIsCardPaymentEnabled] = useState<boolean>(() => {
+    const saved = localStorage.getItem('shipgate_card_payment_enabled');
+    return saved !== null ? saved === 'true' : true;
+  });
+
+  useEffect(() => {
+    localStorage.setItem('shipgate_bank_transfer_enabled', String(isBankTransferEnabled));
+  }, [isBankTransferEnabled]);
+
+  useEffect(() => {
+    localStorage.setItem('shipgate_card_payment_enabled', String(isCardPaymentEnabled));
+  }, [isCardPaymentEnabled]);
+
+  // Newly booked order reference for displaying success details and routing to WhatsApp
+  const [lastCreatedOrder, setLastCreatedOrder] = useState<ShippingOrder | null>(null);
+
+  // Floating Help Support Chat Widget States
+  const [isSupportOpen, setIsSupportOpen] = useState(false);
+  const [customSupportMsg, setCustomSupportMsg] = useState('');
+
+  // 1. Core pricing structure data - loaded from localStorage if custom, else defaults
+  const [rates, setRates] = useState<ShippingRate[]>(() => {
+    const saved = localStorage.getItem('shipgate_custom_rates') || localStorage.getItem('alkoon_custom_rates');
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch (e) {
+        console.error('Failed to parse saved rates', e);
+      }
+    }
+    return DEFAULT_SHIPPING_RATES;
+  });
+
+  // Track state changes to sync prices in real time (CMS)
+  useEffect(() => {
+    localStorage.setItem('shipgate_custom_rates', JSON.stringify(rates));
+  }, [rates]);
+
+  // 1.5. Dynamic carriers (shipping companies) state
+  const [carriers, setCarriers] = useState<Carrier[]>(() => {
+    const saved = localStorage.getItem('shipgate_saved_carriers');
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch (e) {
+        console.error('Failed to parse saved carriers', e);
+      }
+    }
+    return DEFAULT_CARRIERS;
+  });
+
+  useEffect(() => {
+    localStorage.setItem('shipgate_saved_carriers', JSON.stringify(carriers));
+  }, [carriers]);
+
+  // 2. Saved estimate logs (Shipment quotes saved by customer)
+  const [savedShipments, setSavedShipments] = useState<ShipmentEstimate[]>(() => {
+    const saved = localStorage.getItem('shipgate_saved_shipments') || localStorage.getItem('alkoon_saved_shipments');
+    return saved ? JSON.parse(saved) : [];
+  });
+
+  useEffect(() => {
+    localStorage.setItem('shipgate_saved_shipments', JSON.stringify(savedShipments));
+  }, [savedShipments]);
+
+  // 2.5 Country Zones database
+  const [countryZones, setCountryZones] = useState<CountryZone[]>(() => {
+    const saved = localStorage.getItem('shipgate_country_zones');
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch (e) {
+        console.error('Failed to parse saved country zones', e);
+      }
+    }
+    return DEFAULT_COUNTRY_ZONES;
+  });
+
+  useEffect(() => {
+    localStorage.setItem('shipgate_country_zones', JSON.stringify(countryZones));
+  }, [countryZones]);
+
+  // 2.6 Zone-to-Zone Weight rates
+  const [zoneRates, setZoneRates] = useState<ZoneRate[]>(() => {
+    const saved = localStorage.getItem('shipgate_zone_rates');
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch (e) {
+        console.error('Failed to parse saved zone rates', e);
+      }
+    }
+    return DEFAULT_ZONE_RATES;
+  });
+
+  useEffect(() => {
+    localStorage.setItem('shipgate_zone_rates', JSON.stringify(zoneRates));
+  }, [zoneRates]);
+
+  // 3. Authenticated user profile state
+  const [user, setUser] = useState<User | null>(() => {
+    const saved = localStorage.getItem('shipgate_user') || localStorage.getItem('alkoon_user');
+    if (saved) {
+      try {
+        const u = JSON.parse(saved) as User;
+        const assistantsStr = localStorage.getItem('shipgate_assistant_admins') || '[]';
+        let assistants: string[] = [];
+        try {
+          assistants = JSON.parse(assistantsStr);
+        } catch (e) {}
+        const adminEmail = localStorage.getItem('shipgate_admin_email') || 'shipgate2020@gmail.com';
+        
+        u.isAdmin = u.email.toLowerCase() === 'shipgate2020@gmail.com' || 
+                    u.email.toLowerCase() === adminEmail.toLowerCase() ||
+                    assistants.map((a: string) => a.toLowerCase()).includes(u.email.toLowerCase());
+        return u;
+      } catch (e) {
+        return null;
+      }
+    }
+    return null;
+  });
+
+  const handleLogin = (newUser: User) => {
+    const assistantsStr = localStorage.getItem('shipgate_assistant_admins') || '[]';
+    let assistants: string[] = [];
+    try {
+      assistants = JSON.parse(assistantsStr);
+    } catch (e) {}
+    const adminEmail = localStorage.getItem('shipgate_admin_email') || 'shipgate2020@gmail.com';
+
+    const freshUser = {
+      ...newUser,
+      isAdmin: newUser.email.toLowerCase() === 'shipgate2020@gmail.com' ||
+               newUser.email.toLowerCase() === adminEmail.toLowerCase() ||
+               assistants.map((a: string) => a.toLowerCase()).includes(newUser.email.toLowerCase())
+    };
+    setUser(freshUser);
+    localStorage.setItem('shipgate_user', JSON.stringify(freshUser));
+    // If logging in as an admin, automatically switch to admin CMS view to showcase feature
+    if (freshUser.isAdmin) {
+      setShowAdminPanel(true);
+    }
+  };
+
+  const handleLogout = () => {
+    setUser(null);
+    setShowAdminPanel(false);
+    localStorage.removeItem('shipgate_user');
+    localStorage.removeItem('alkoon_user');
+  };
+
+  // 4. Modals and Navigation Toggles
+  const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [showAdminPanel, setShowAdminPanel] = useState(false);
+
+  // 5. Shared interactive estimation state
+  const [estimate, setEstimate] = useState<{
+    fromCountry: string;
+    toCountry: string;
+    weight: number;
+    length: number;
+    width: number;
+    height: number;
+    volumetricWeight: number;
+    ratedWeight: number;
+    unit?: 'cm' | 'inch';
+  }>({
+    fromCountry: 'SA',
+    toCountry: 'EG',
+    weight: 2.5,
+    length: 30,
+    width: 20,
+    height: 20,
+    volumetricWeight: 2.4,
+    ratedWeight: 2.5,
+    unit: 'cm',
+  });
+
+  const handleSaveEstimate = (resData: {
+    fromCountry: string;
+    toCountry: string;
+    weight: number;
+    length: number;
+    width: number;
+    height: number;
+    volumetricWeight: number;
+    ratedWeight: number;
+    unit?: 'cm' | 'inch';
+    results: { carrier: string; price: number; days: string }[];
+  }) => {
+    const newRecord: ShipmentEstimate = {
+      ...resData,
+      id: `shipment_${Date.now()}`,
+      userEmail: user?.email,
+      createdAt: new Date().toISOString(),
+    };
+
+    setSavedShipments((prev) => [newRecord, ...prev]);
+  };
+
+  // 6. Registered and active bank deposit orders
+  const [orders, setOrders] = useState<ShippingOrder[]>(() => {
+    const saved = localStorage.getItem('shipgate_orders');
+    return saved ? JSON.parse(saved) : [];
+  });
+
+  useEffect(() => {
+    localStorage.setItem('shipgate_orders', JSON.stringify(orders));
+  }, [orders]);
+
+  const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
+  const [selectedCheckoutCarrier, setSelectedCheckoutCarrier] = useState<string>('aramex');
+  const [selectedCheckoutPrice, setSelectedCheckoutPrice] = useState<number>(0);
+  const [lightboxImgUrl, setLightboxImgUrl] = useState<string | null>(null);
+
+  const handleCheckoutInitiated = (carrier: string, price: number) => {
+    setSelectedCheckoutCarrier(carrier);
+    setSelectedCheckoutPrice(price);
+    setIsCheckoutOpen(true);
+  };
+
+  const handleCheckoutSubmit = (orderData: {
+    recipientName: string;
+    recipientPhone: string;
+    recipientAddress: string;
+    recipientShortAddress?: string;
+    senderName?: string;
+    senderPhone?: string;
+    senderAddress?: string;
+    pickupDate?: string;
+    pickupTime?: string;
+    receiptImage: string;
+    bankAccount: string;
+    shipmentContent?: string;
+    itemsCost?: number;
+  }) => {
+    if (!user) return;
+
+    const newOrder: ShippingOrder = {
+      id: `SG-ORD-${1000 + orders.length + 1}`,
+      userEmail: user.email,
+      fromCountry: estimate.fromCountry,
+      toCountry: estimate.toCountry,
+      recipientName: orderData.recipientName,
+      recipientPhone: orderData.recipientPhone,
+      recipientAddress: orderData.recipientAddress,
+      recipientShortAddress: orderData.recipientShortAddress,
+      senderName: orderData.senderName,
+      senderPhone: orderData.senderPhone,
+      senderAddress: orderData.senderAddress,
+      pickupDate: orderData.pickupDate,
+      pickupTime: orderData.pickupTime,
+      packages: estimate.packages, // Save all cartons!
+      shipmentContent: orderData.shipmentContent,
+      itemsCost: orderData.itemsCost,
+      carrier: selectedCheckoutCarrier,
+      price: selectedCheckoutPrice,
+      weight: estimate.weight,
+      length: estimate.length,
+      width: estimate.width,
+      height: estimate.height,
+      volumetricWeight: estimate.volumetricWeight,
+      ratedWeight: estimate.ratedWeight,
+      unit: estimate.unit || 'cm',
+      receiptImage: orderData.receiptImage,
+      bankAccount: orderData.bankAccount,
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+    };
+
+    setOrders((prev) => [newOrder, ...prev]);
+    setIsCheckoutOpen(false);
+    setLastCreatedOrder(newOrder);
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50/50 pb-20 font-sans text-slate-800 antialiased selection:bg-blue-150 selection:text-blue-800">
+      {/* Universal header navigation */}
+      <Header
+        user={user}
+        onLogout={handleLogout}
+        onOpenAuth={() => setIsAuthOpen(true)}
+        showAdminPanel={showAdminPanel}
+        setShowAdminPanel={setShowAdminPanel}
+      />
+
+      <main className="mx-auto max-w-7xl px-4 pt-8 sm:px-6 lg:px-8">
+        <AnimatePresence mode="wait">
+          {showAdminPanel && user?.isAdmin ? (
+            /* ================= ADMIN CMS DASHBOARD MODE ================= */
+            <motion.div
+              key="admin-cms-panel"
+              initial={{ opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -15 }}
+              transition={{ duration: 0.3 }}
+              className="space-y-6"
+            >
+              {/* Back to Calculator banner hint */}
+              <div className="flex items-center justify-between rounded-xl bg-indigo-50 p-4 border border-indigo-100" dir="rtl">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-sm font-sans font-bold">
+                    i
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-bold text-indigo-900">أنت تتصفح لوحة التحكم والأسعار حالياً</h4>
+                    <p className="text-[11px] text-indigo-700 leading-normal mt-0.5">
+                      تعديلاتك هنا على أرامكس، فيدكس، أو دي إتش إل تنعكس فورياً ولحظياً على محرك الحساب ومقارنة الأوزان.
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  id="header-back-calculator-btn"
+                  onClick={() => setShowAdminPanel(false)}
+                  className="rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 font-sans px-4 py-2 text-xs font-bold transition duration-200"
+                >
+                  العودة لحاسبة الأسعار
+                </button>
+              </div>
+
+              {/* Admin Panel content */}
+              <AdminPanel
+                rates={rates}
+                setRates={setRates}
+                savedShipments={savedShipments}
+                orders={orders}
+                setOrders={setOrders}
+                carriers={carriers}
+                setCarriers={setCarriers}
+                countryZones={countryZones}
+                setCountryZones={setCountryZones}
+                zoneRates={zoneRates}
+                setZoneRates={setZoneRates}
+                adminWhatsApp={adminWhatsApp}
+                setAdminWhatsApp={setAdminWhatsApp}
+                adminEmail={adminEmail}
+                setAdminEmail={setAdminEmail}
+                bankName={bankName}
+                setBankName={setBankName}
+                bankAccountName={bankAccountName}
+                setBankAccountName={setBankAccountName}
+                bankAccountNumber={bankAccountNumber}
+                setBankAccountNumber={setBankAccountNumber}
+                bankIban={bankIban}
+                setBankIban={setBankIban}
+                profitMargin={profitMargin}
+                setProfitMargin={setProfitMargin}
+                isBankTransferEnabled={isBankTransferEnabled}
+                setIsBankTransferEnabled={setIsBankTransferEnabled}
+                isCardPaymentEnabled={isCardPaymentEnabled}
+                setIsCardPaymentEnabled={setIsCardPaymentEnabled}
+              />
+            </motion.div>
+          ) : (
+            /* ================= CUSTOMER PORTAL MODE ================= */
+            <motion.div
+              key="customer-calculator-panel"
+              initial={{ opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -15 }}
+              transition={{ duration: 0.3 }}
+              className="space-y-8"
+            >
+              {/* Hero Banner Grid section */}
+              <div className="relative overflow-hidden rounded-3xl bg-slate-900 border border-slate-800 text-white shadow-2xl shadow-slate-950/20" dir="rtl">
+                {/* Visual highlights */}
+                <div className="absolute -top-40 -left-40 h-96 w-96 rounded-full bg-blue-500/10 blur-3xl"></div>
+                <div className="absolute -bottom-40 -right-40 h-96 w-96 rounded-full bg-cyan-500/10 blur-3xl"></div>
+
+                <div className="relative grid grid-cols-1 gap-8 p-8 md:grid-cols-2 md:p-12 items-center">
+                  <div className="space-y-5">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-500/10 border border-blue-500/20 px-3 py-1 text-xs font-bold text-blue-400">
+                      <span className="h-1.5 w-1.5 rounded-full bg-blue-400 animate-pulse"></span>
+                      بوابة التسعير والمقارنة الفورية للوزن الحجمي
+                    </span>
+
+                    <h2 className="text-3xl font-extrabold leading-tight text-white md:text-4xl tracking-tight">
+                      شحن ذكي وسهل عبر بوابة ShipGate
+                    </h2>
+                    
+                    <p className="text-slate-350 text-sm leading-relaxed max-w-lg">
+                      حاسبة أسعار شحن عالمية تتيح مقارنة الأسعار والخصومات لحظياً للشركات العملاقة <strong className="text-blue-400">Aramex</strong> و <strong className="text-blue-400">FedEx</strong> و <strong className="text-blue-400">DHL</strong>. احسب الوزن الحجمي بدقة لتفادي فروقات الرسوم المباغتة مع بوابة شوب قيت الرقمية.
+                    </p>
+
+                    {/* Simple features tag horizontal list */}
+                    <div className="flex flex-wrap gap-2 pt-2">
+                      <div className="flex items-center gap-1 bg-white/5 border border-white/10 px-2.5 py-1.5 rounded-lg text-xs text-slate-300">
+                        <Check className="h-3.5 w-3.5 text-emerald-400" />
+                        <span>أوزان حجمية ذكية</span>
+                      </div>
+                      <div className="flex items-center gap-1 bg-white/5 border border-white/10 px-2.5 py-1.5 rounded-lg text-xs text-slate-300">
+                        <Check className="h-3.5 w-3.5 text-emerald-400" />
+                        <span>تسعير أرامكس / فيدكس / DHL</span>
+                      </div>
+                      <div className="flex items-center gap-1 bg-white/5 border border-white/10 px-2.5 py-1.5 rounded-lg text-xs text-slate-300">
+                        <Check className="h-3.5 w-3.5 text-emerald-400" />
+                        <span>تحديث Excel فوري للأسعار</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Real-time stats sidebar component mockup */}
+                  <div className="bg-slate-950/60 border border-white/5 rounded-2xl p-6 space-y-4">
+                    <div className="flex items-center justify-between border-b border-white/5 pb-3">
+                      <span className="text-xs text-slate-400">مؤشرات تشغيلية فوريّة</span>
+                      <span className="text-[10px] text-blue-400 font-mono tracking-widest uppercase">SHIPGATE STATS</span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="bg-white/5 rounded-xl p-3 text-center border border-white/5">
+                        <div className="text-2xl font-black font-mono text-white">12</div>
+                        <div className="text-[10px] text-slate-400 mt-1">وجهات ودول تخديمية</div>
+                      </div>
+
+                      <div className="bg-white/5 rounded-xl p-3 text-center border border-white/5">
+                        <div className="text-2xl font-black font-mono text-white">3</div>
+                        <div className="text-[10px] text-slate-400 mt-1">شركات لوجستية رائدة</div>
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl bg-blue-500/5 border border-blue-500/10 p-3 flex items-start gap-2.5">
+                      <Compass className="h-4.5 w-4.5 text-blue-400 shrink-0 mt-0.5" />
+                      <div>
+                        <div className="text-xs font-bold text-white">الوزن الأكبر لحجم الشحنة</div>
+                        <div className="text-[10px] text-slate-400 leading-normal mt-0.5">
+                          تُقاس البضائع بالثقة، شركات النقل تقيد السعر بالوزن الفعلي أو الحجمي للطرود أيهما أعلى سعة.
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Customer Orders Tracking Section */}
+              {user && orders.filter(o => o.userEmail === user.email).length > 0 && (
+                <div className="rounded-3xl border border-slate-150 bg-white p-6 shadow-sm space-y-4" dir="rtl">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-100 pb-3 gap-2">
+                    <div className="flex items-center gap-2">
+                      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+                        <History className="h-4.5 w-4.5 animate-pulse" />
+                      </div>
+                      <div>
+                        <h4 className="text-sm font-black text-slate-800">طلبات الشحن وبوليسات التأكيد لحسابك</h4>
+                        <p className="text-[11px] text-slate-400 leading-none">تتبع حالة تأكيد الحوالات البنكية وتحميل البوليسات الجاهزة لطرودك.</p>
+                      </div>
+                    </div>
+                    <span className="text-[10px] font-mono font-bold text-slate-500 bg-slate-50 border border-slate-150 px-2 py-1 rounded max-w-fit self-start sm:self-auto leading-none">
+                      مجموع طلبات الحجز الفوري: {orders.filter(o => o.userEmail === user.email).length}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 font-sans">
+                    {orders.filter(o => o.userEmail === user.email).map((order) => (
+                      <div key={order.id} className="rounded-xl border border-slate-205 p-4 bg-slate-50/20 hover:bg-slate-50/50 transition">
+                        <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2 mb-2 select-none">
+                          <span className="font-mono text-xs font-bold text-blue-900">{order.id}</span>
+                          <span className={`rounded-md px-2 py-0.5 text-[9px] font-black uppercase inline-block leading-none ${
+                            order.carrier === 'aramex'
+                              ? 'bg-red-50 text-red-700 border border-red-100'
+                              : order.carrier === 'fedex'
+                              ? 'bg-indigo-50 text-indigo-700 border border-indigo-150'
+                              : 'bg-amber-50 text-amber-750 border border-amber-200'
+                          }`}>
+                            {order.carrier}
+                          </span>
+                        </div>
+
+                        <div className="space-y-1.5 text-xs">
+                          <div className="flex items-center justify-between">
+                            <span className="text-slate-450 text-[11px]">المستلم:</span>
+                            <span className="font-extrabold text-slate-700 truncate max-w-[130px]" title={order.recipientName}>{order.recipientName}</span>
+                          </div>
+
+                          {order.recipientShortAddress && (
+                            <div className="flex items-center justify-between">
+                              <span className="text-slate-400 text-[11px]">العنوان المختصر (🇸🇦):</span>
+                              <span className="font-mono font-bold text-sky-800 bg-sky-50 px-1 rounded border border-sky-100">{order.recipientShortAddress}</span>
+                            </div>
+                          )}
+
+                          {order.pickupDate && (
+                            <div className="flex items-center justify-between">
+                              <span className="text-slate-400 text-[11px]">موعد البيكاب (🚚):</span>
+                              <span className="font-bold text-indigo-800 bg-indigo-50/50 px-1 rounded">{order.pickupDate} {order.pickupTime && `(${order.pickupTime})`}</span>
+                            </div>
+                          )}
+                          
+                          <div className="flex items-center justify-between">
+                            <span className="text-slate-450 text-[11px]">الوزن الدقيق:</span>
+                            <span className="font-mono font-semibold text-slate-650 bg-white border border-slate-100 px-1 rounded">
+                              {order.weight} كجم {order.packages && order.packages.length > 1 ? `(${order.packages.length} كرتون)` : `(${order.length}×${order.width}×${order.height} {order.unit})`}
+                            </span>
+                          </div>
+
+                          {order.packages && order.packages.length > 1 && (
+                            <div className="border-t border-slate-100/50 pt-1 mt-1 font-mono text-[9px] text-slate-500 space-y-0.5">
+                              {order.packages.map((pkg, idx) => (
+                                <div key={pkg.id} className="flex justify-between">
+                                  <span>كرتون رقم {idx+1}:</span>
+                                  <span>{pkg.weight} كجم ({pkg.length}×{pkg.width}×{pkg.height} {order.unit})</span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+
+                          <div className="flex items-center justify-between">
+                            <span className="text-slate-455 text-[11px]">قيمة الفاتورة:</span>
+                            <span className="font-mono font-black text-[#163A6E] bg-blue-50/30 px-1 rounded">{order.price} ر.س</span>
+                          </div>
+
+                          {order.shipmentContent && (
+                            <div className="flex items-center justify-between">
+                              <span className="text-slate-450 text-[11px]">📋 محتوى الشحنة:</span>
+                              <span className="font-bold text-slate-700 truncate max-w-[150px]" title={order.shipmentContent}>{order.shipmentContent}</span>
+                            </div>
+                          )}
+
+                          {order.itemsCost !== undefined && order.itemsCost !== null && (
+                            <div className="flex items-center justify-between">
+                              <span className="text-slate-450 text-[11px]">💰 قيمة الأغراض:</span>
+                              <span className="font-mono font-semibold text-slate-750 bg-slate-100 px-1 rounded">{order.itemsCost} ر.س</span>
+                            </div>
+                          )}
+
+                          <div className="flex items-center justify-between border-t border-slate-100 pt-2 mt-2 leading-none">
+                            <span className="text-slate-450 text-[11px]">حالة الطلب والحوالة:</span>
+                            {order.status === 'confirmed' ? (
+                              <span className="inline-flex items-center gap-0.5 text-[10px] font-black text-emerald-700 border border-emerald-100 bg-emerald-50 rounded px-1.5 py-0.5">
+                                <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+                                <span>تم التأكيد وإصدار البوليصة</span>
+                              </span>
+                            ) : order.status === 'cancelled' ? (
+                              <span className="inline-flex items-center gap-0.5 text-[10px] font-black text-red-700 border border-red-150 bg-red-50 rounded px-1.5 py-0.5">
+                                <XCircle className="h-3 w-3 text-red-650" />
+                                <span>الطلب ملغي ومرفوض</span>
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-0.5 text-[10px] font-black text-amber-700 border border-amber-100 bg-amber-50 rounded px-1.5 py-0.5 animate-pulse">
+                                <Clock className="h-3 w-3 text-amber-600" />
+                                <span>جاري التدقيق البنكي</span>
+                              </span>
+                            )}
+                          </div>
+
+                          {order.status === 'confirmed' && order.waybillNumber && (
+                            <div className="mt-2.5 p-2 bg-slate-900 text-white rounded-lg border border-slate-850 space-y-1">
+                              <div className="flex items-center justify-between text-[11px]">
+                                <span className="text-slate-350 font-bold shrink-0 text-[10px]">رقم البوليصة:</span>
+                                <span className="font-mono font-black text-emerald-400 select-all tracking-wide">{order.waybillNumber}</span>
+                              </div>
+                              {order.waybillFile && (
+                                <button
+                                  type="button"
+                                  onClick={() => setLightboxImgUrl(order.waybillFile || null)}
+                                  className="w-full text-center text-[10px] text-blue-300 hover:text-white transition hover:underline pt-1.5 border-t border-white/5 font-extrabold block"
+                                >
+                                  معاينة مستند البوليصة (أيقونة)
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Main Interactive Calculation Columns Grid */}
+              <div className="grid grid-cols-1 gap-8 lg:grid-cols-5 items-start">
+                {/* Inputs area Left-side (3 columns width) */}
+                <div className="col-span-1 lg:col-span-3 space-y-6">
+                  {/* Dynamic Arabic Calculator Form inputs */}
+                  <ShippingForm onCalculate={setEstimate} />
+
+                  {/* Interactive Quick Advice / Help Box */}
+                  <div className="rounded-2xl border border-blue-50 bg-blue-50/10 p-5 flex gap-4 items-start" dir="rtl">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-500/10 text-blue-600 shrink-0">
+                      <HelpCircle className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <h4 className="text-xs font-bold text-slate-800">كيف تؤثر أبعاد العلبة على الفاتورة النهائية؟</h4>
+                      <p className="text-xs text-slate-500 leading-relaxed mt-1">
+                        إذا قمت بشحن وسادة تزن 1 كجم ولكن في كرتونة حجمها <code className="bg-slate-100 px-1 py-0.5 rounded text-blue-600 font-mono">50x50x50</code> سم، فسيصبح وزنها الحجمي المحسوب <strong className="text-slate-800 font-mono">25 كجم</strong>! وبالتالي ستتم محاسبتك على سعر 25 كجم بدلاً من 1 كجم. احرص دائماً على تقليص الفراغات وحجم الطرود.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Outputs Live Calculation side (2 columns weight) */}
+                <div className="col-span-1 lg:col-span-2 rounded-2xl border border-slate-100 bg-slate-50/50 p-1">
+                  {/* Visual design representation of the box dimensions */}
+                  <div className="bg-white p-5 rounded-xl border border-slate-100/60 shadow-sm mb-4" dir="rtl">
+                    <h4 className="text-xs font-bold text-slate-700 mb-3">حجم الطرد الافتراضي الحالي</h4>
+                    
+                    <div className="relative h-28 bg-slate-50 rounded-xl flex items-center justify-center border border-slate-100 overflow-hidden">
+                      {/* Box shape scale simulation */}
+                      <div
+                        className="border border-slate-400 bg-slate-200/50 rounded-lg flex items-center justify-center relative transition-all duration-300"
+                        style={{
+                          width: `${Math.min(90, Math.max(30, estimate.length * 1.5))}px`,
+                          height: `${Math.min(75, Math.max(25, estimate.height * 1.5))}px`,
+                        }}
+                      >
+                        <span className="text-[9px] text-slate-500 font-mono font-bold leading-none px-1 text-center">
+                          {estimate.length}×{estimate.width}×{estimate.height} {estimate.unit === 'inch' ? 'إنش' : 'سم'}
+                        </span>
+                      </div>
+                      
+                      {/* Scale metadata details absolute */}
+                      <div className="absolute bottom-2 right-2 flex items-center gap-1.5 text-[9px] font-mono text-slate-400 bg-white px-1.5 py-0.5 rounded border border-slate-100">
+                        <span>الوزن الحجمي المبرمج:</span>
+                        <strong className="text-slate-700">{estimate.volumetricWeight} كجم</strong>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Summary rates of countries matching selection */}
+                  <div className="bg-white p-5 rounded-xl border border-slate-100/60 shadow-sm" dir="rtl">
+                    <h4 className="text-xs font-bold text-slate-700 mb-2">المسار النشط للاستعلام</h4>
+                    <div className="flex items-center gap-3 bg-slate-50 p-3 rounded-lg border border-slate-100/50 font-sans">
+                      <div className="text-sm font-bold text-slate-800">
+                        {(() => {
+                          const c = COUNTRIES.find((x) => x.code === estimate.fromCountry);
+                          return c ? `${c.flag} ${c.nameAr}` : estimate.fromCountry;
+                        })()}
+                      </div>
+                      
+                      <div className="text-slate-400">←</div>
+
+                      <div className="text-sm font-bold text-slate-800">
+                        {(() => {
+                          const c = COUNTRIES.find((x) => x.code === estimate.toCountry);
+                          return c ? `${c.flag} ${c.nameAr}` : estimate.toCountry;
+                        })()}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Dynamic Rates results side-by-side / complete calculation module */}
+              <RateCalculator
+                fromCountry={estimate.fromCountry}
+                toCountry={estimate.toCountry}
+                weight={estimate.weight}
+                length={estimate.length}
+                width={estimate.width}
+                height={estimate.height}
+                volumetricWeight={estimate.volumetricWeight}
+                ratedWeight={estimate.ratedWeight}
+                rates={rates}
+                user={user}
+                onSaveEstimate={handleSaveEstimate}
+                onCheckoutInitiated={handleCheckoutInitiated}
+                carriers={carriers}
+                countryZones={countryZones}
+                zoneRates={zoneRates}
+                profitMargin={profitMargin}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </main>
+
+      {/* Checkout Booking bank transfer portal */}
+      <CheckoutModal
+        isOpen={isCheckoutOpen}
+        onClose={() => setIsCheckoutOpen(false)}
+        onSubmit={handleCheckoutSubmit}
+        estimate={estimate}
+        carrier={selectedCheckoutCarrier}
+        price={selectedCheckoutPrice}
+        carriers={carriers}
+        bankName={bankName}
+        bankAccountName={bankAccountName}
+        bankAccountNumber={bankAccountNumber}
+        bankIban={bankIban}
+        isBankTransferEnabled={isBankTransferEnabled}
+        isCardPaymentEnabled={isCardPaymentEnabled}
+      />
+
+      {/* Lightbox Overlay */}
+      {lightboxImgUrl && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm shadow-2xl" onClick={() => setLightboxImgUrl(null)}>
+          <div className="relative max-w-3xl w-full rounded-2xl overflow-hidden bg-white p-2" onClick={(e) => e.stopPropagation()}>
+            <img
+              src={lightboxImgUrl}
+              alt="معاينة مستند المسار"
+              referrerPolicy="no-referrer"
+              className="max-h-[80vh] w-full object-contain mx-auto rounded"
+            />
+            <button
+              id="close-user-lightbox"
+              type="button"
+              onClick={() => setLightboxImgUrl(null)}
+              className="absolute top-4 left-4 h-8 w-8 rounded-full bg-slate-900 text-white flex items-center justify-center hover:bg-slate-850 transition shadow"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Simulated Footer trust badges */}
+      <footer className="mt-20 border-t border-slate-100 bg-white py-12 text-slate-600 font-sans" dir="rtl">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
+            <div className="space-y-3">
+              <h4 className="text-sm font-bold text-slate-900">شوب قيت | بوابة الشحن الذكية الفورية (ShipGate)</h4>
+              <p className="text-xs text-slate-400 leading-normal max-w-xs">
+                موقع شحن ومقارنة أسعار ديناميكي يدعم أوزان الطرود الفعلية والحجمية. فحص مباشر وتحديث فوري للوحة التحكم وإدارة أسعار إكسل.
+              </p>
+            </div>
+
+            <div className="space-y-4">
+              <h4 className="text-sm font-bold text-slate-900">المزايا والشركات اللوجستية المدمجة</h4>
+              <ul className="text-xs text-slate-500 space-y-2">
+                <li>• أرامكس للشحن الداخلي والخليجي الاقتصادي السلس</li>
+                <li>• فيدكس للشحن الدولي السريع والمؤمن</li>
+                <li>• دي اتش ال إكسبريس للشحن الجوي فائق السرعة</li>
+              </ul>
+            </div>
+
+            <div className="space-y-3">
+              <h4 className="text-sm font-black text-indigo-700 flex items-center gap-1">
+                <span>🔥 أسعار خاصة للمتاجر والشركات</span>
+              </h4>
+              <p className="text-xs text-slate-550 leading-relaxed font-sans">
+                هل تملك متجراً إلكترونياً أو أعمالاً شاحنة؟ انضم إلينا اليوم لتحصل على تسعيرات شحن مخفضة وحصرية وعقود لوجستية مخصصة للربط الفوري. شحن طرودك وتواصلك المباشر مع أرامكس، دي اتش ال، وفيدكس بأقل تكلفة تشغيلية لتزيد من هوامش أرباحك وتكسب رضاء عملائك!
+              </p>
+              <div className="text-[10px] text-slate-400 font-mono mt-2">
+                التواصل اللوجستي الحصري: Shipgate2020@gmail.com
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-12 border-t border-slate-100 pt-8 text-center text-xs text-slate-400">
+            &copy; {new Date().getFullYear()} بوابة شوب قيت (ShipGate) لخدمات الشحن واللوجستيات الرقمية. جميع الحقوق محفوظة لشركات أرامكس، فيدكس، ودي اتش ال لعلاماتها التجارية.
+          </div>
+        </div>
+      </footer>
+
+      {/* Auth Register Login trigger */}
+      <AuthModal
+        isOpen={isAuthOpen}
+        onClose={() => setIsAuthOpen(false)}
+        onLogin={handleLogin}
+      />
+
+      {/* Order Success Modal - triggers on checkout submission */}
+      <OrderSuccessModal
+        isOpen={lastCreatedOrder !== null}
+        onClose={() => setLastCreatedOrder(null)}
+        order={lastCreatedOrder}
+        adminWhatsApp={adminWhatsApp}
+        adminEmail={adminEmail}
+      />
+
+      {/* Floating Assistance WhatsApp Widget */}
+      <div className="fixed bottom-6 left-6 z-50 flex flex-col items-end gap-3 font-sans" dir="rtl">
+        <AnimatePresence>
+          {isSupportOpen && (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 10 }}
+              className="w-80 rounded-2xl border border-slate-100 bg-white shadow-2xl overflow-hidden text-right"
+            >
+              {/* Widget Header */}
+              <div className="bg-[#128C7E] text-white p-4 flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className="relative w-9 h-9">
+                    <span className="absolute bottom-0 right-0 h-2 w-2 rounded-full bg-emerald-400 border border-white"></span>
+                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-white/20 select-none">
+                      <span className="text-xs font-black">SG</span>
+                    </div>
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-black text-white">الدعم المباشر | شوب قيت</h4>
+                    <span className="text-[9px] text-emerald-100 font-bold block mt-0.5">متصل الآن • يجيب خلال دقيقة</span>
+                  </div>
+                </div>
+                <button
+                  id="close-support-bubble"
+                  onClick={() => setIsSupportOpen(false)}
+                  className="rounded-lg p-1 text-white hover:bg-white/10 transition"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              {/* Chat messages */}
+              <div className="p-4 space-y-3.5 bg-slate-50 min-h-[140px] text-xs">
+                <div className="bg-white rounded-2xl rounded-tr-none p-3 shadow-sm text-slate-700 leading-relaxed font-bold border border-slate-100 max-w-[90%]">
+                  مرحباً بك في شوب قيت! 👋 
+                  <br />
+                  نهتم بمساعدتك في تفاصيل الشحن والوزن وحساب تكلفتك. اكتب استفسارك بالأسفل لبدء التحدث مباشرة معنا على الوتساب:
+                </div>
+
+                <div className="relative mt-2">
+                  <textarea
+                    id="support-textarea"
+                    rows={2}
+                    value={customSupportMsg}
+                    onChange={(e) => setCustomSupportMsg(e.target.value)}
+                    placeholder="اكتب رسالتك أو استفسارك هنا..."
+                    className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs text-slate-800 transition focus:border-[#128C7E] focus:outline-none focus:ring-1 focus:ring-[#128C7E]/40"
+                  />
+                </div>
+              </div>
+
+              {/* Chat action footer */}
+              <div className="p-3 border-t border-slate-100 bg-white">
+                <button
+                  id="launch-support-wa"
+                  onClick={() => {
+                    const cleanPhone = adminWhatsApp.replace(/[\s\+\-]/g, '');
+                    const defaultMsg = customSupportMsg.trim() || 'مرحباً شوب قيت، أرغب في الاستفسار عن خدمات ومقارنة أسعار الشحن المتاحة.';
+                    window.open(`https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(defaultMsg)}`, '_blank', 'noreferrer,noopener');
+                    setCustomSupportMsg('');
+                    setIsSupportOpen(false);
+                  }}
+                  className="w-full rounded-xl bg-[#25D366] hover:bg-[#20ba59] text-white py-2.5 font-black transition text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-md shadow-emerald-500/10"
+                >
+                  <Send className="h-3.5 w-3.5 text-white" />
+                  <span>بدء التحدث عبر الوتساب</span>
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Support floating button */}
+        <motion.button
+          id="toggle-floating-support"
+          onClick={() => setIsSupportOpen(!isSupportOpen)}
+          whileHover={{ scale: 1.05 }}
+          whileTap={{ scale: 0.95 }}
+          className="flex h-12 items-center gap-2 rounded-full bg-[#25D366] px-4 text-white shadow-xl hover:bg-[#20ba59] transition cursor-pointer select-none"
+        >
+          <div className="relative">
+            <span className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-red-500 animate-ping"></span>
+            <span className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-red-500"></span>
+            <MessageSquare className="h-5 w-5 text-white" />
+          </div>
+          <span className="text-xs font-black tracking-wide text-white">مساعدة وتساب</span>
+        </motion.button>
+      </div>
+    </div>
+  );
+}

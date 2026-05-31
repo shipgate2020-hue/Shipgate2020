@@ -1,0 +1,6 @@
+{
+  "name": "Shipgate Portal",
+  "description": "بوابة شوب قيت (Shipgate) لحساب أسعار الشحن ومقارنة الأوزان الفعلية والحجمية لشركات أرامكس وفيدكس ودي إتش إل مع لوحة تحكم تتيح تحديث الأسعار والـ CMS من خلال ملفات Excel.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

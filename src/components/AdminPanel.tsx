@@ -1,0 +1,4232 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import React, { useState, useRef } from 'react';
+import { ShippingRate, ShipmentEstimate, Country, ShippingOrder, Carrier, CountryZone, ZoneRate } from '../types';
+import {
+  COUNTRIES,
+  exportRatesToCsv,
+  parseCsvToRates,
+  exportCountryZonesToCsv,
+  parseCsvToCountryZones,
+  exportZoneRatesToCsv,
+  parseCsvToZoneRates,
+} from '../data';
+import {
+  FileSpreadsheet,
+  Download,
+  Upload,
+  Edit2,
+  Trash2,
+  Check,
+  Search,
+  Plus,
+  RefreshCw,
+  Database,
+  History,
+  Info,
+  CreditCard,
+  CheckCircle2,
+  XCircle,
+  Clock,
+  Eye,
+  FileText,
+  Save,
+  X,
+  ToggleLeft,
+  ToggleRight,
+  Sparkles,
+  Compass,
+  Phone,
+  TrendingUp,
+  Globe,
+  Key,
+} from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
+
+interface AdminPanelProps {
+  rates: ShippingRate[];
+  setRates: React.Dispatch<React.SetStateAction<ShippingRate[]>>;
+  savedShipments: ShipmentEstimate[];
+  orders: ShippingOrder[];
+  setOrders: React.Dispatch<React.SetStateAction<ShippingOrder[]>>;
+  carriers: Carrier[];
+  setCarriers: React.Dispatch<React.SetStateAction<Carrier[]>>;
+  countryZones: CountryZone[];
+  setCountryZones: React.Dispatch<React.SetStateAction<CountryZone[]>>;
+  zoneRates: ZoneRate[];
+  setZoneRates: React.Dispatch<React.SetStateAction<ZoneRate[]>>;
+  adminWhatsApp: string;
+  setAdminWhatsApp: React.Dispatch<React.SetStateAction<string>>;
+  adminEmail: string;
+  setAdminEmail: React.Dispatch<React.SetStateAction<string>>;
+  bankName: string;
+  setBankName: React.Dispatch<React.SetStateAction<string>>;
+  bankAccountName: string;
+  setBankAccountName: React.Dispatch<React.SetStateAction<string>>;
+  bankAccountNumber: string;
+  setBankAccountNumber: React.Dispatch<React.SetStateAction<string>>;
+  bankIban: string;
+  setBankIban: React.Dispatch<React.SetStateAction<string>>;
+  profitMargin: number;
+  setProfitMargin: React.Dispatch<React.SetStateAction<number>>;
+  isBankTransferEnabled: boolean;
+  setIsBankTransferEnabled: React.Dispatch<React.SetStateAction<boolean>>;
+  isCardPaymentEnabled: boolean;
+  setIsCardPaymentEnabled: React.Dispatch<React.SetStateAction<boolean>>;
+}
+
+export default function AdminPanel({
+  rates,
+  setRates,
+  savedShipments,
+  orders,
+  setOrders,
+  carriers,
+  setCarriers,
+  countryZones,
+  setCountryZones,
+  zoneRates,
+  setZoneRates,
+  adminWhatsApp,
+  setAdminWhatsApp,
+  adminEmail,
+  setAdminEmail,
+  bankName,
+  setBankName,
+  bankAccountName,
+  setBankAccountName,
+  bankAccountNumber,
+  setBankAccountNumber,
+  bankIban,
+  setBankIban,
+  profitMargin,
+  setProfitMargin,
+  isBankTransferEnabled,
+  setIsBankTransferEnabled,
+  isCardPaymentEnabled,
+  setIsCardPaymentEnabled,
+}: AdminPanelProps) {
+  const [activeTab, setActiveTab] = useState<'rates' | 'zones' | 'orders' | 'shipments' | 'carriers' | 'users' | 'payments'>('zones');
+  const [apiCardExpandedId, setApiCardExpandedId] = useState<string | null>(null);
+  const [profitCardExpandedId, setProfitCardExpandedId] = useState<string | null>(null);
+  
+  // Tab 1 (Rates Management) State
+  const [searchFrom, setSearchFrom] = useState('');
+  const [searchTo, setSearchTo] = useState('');
+  const [searchCarrier, setSearchCarrier] = useState('');
+  const [editingRateId, setEditingRateId] = useState<string | null>(null);
+  const [editBasePrice, setEditBasePrice] = useState<number>(0);
+  const [editPricePerKg, setEditPricePerKg] = useState<number>(0);
+  const [editDays, setEditDays] = useState<string>('');
+
+  // Manual rating creators
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [newFromCountry, setNewFromCountry] = useState('SA');
+  const [newToCountry, setNewToCountry] = useState('EG');
+  const [newCarrier, setNewCarrier] = useState<string>('aramex');
+  const [newBasePrice, setNewBasePrice] = useState(50);
+  const [newPricePerKg, setNewPricePerKg] = useState(15);
+  const [newDays, setNewDays] = useState('4-6 أيام');
+
+  // Multi-Company Upload Controller State
+  const [uploadStatus, setUploadStatus] = useState<{ type: 'done' | 'fail'; msg: string } | null>(null);
+  const [carrierUploadTarget, setCarrierUploadTarget] = useState<string | null>(null);
+  const carrierFileInputRef = useRef<HTMLInputElement>(null);
+
+  // New Zones Pricing management states
+  const [zoneCountrySearchText, setZoneCountrySearchText] = useState('');
+  const [zoneRateSearchFromZone, setZoneRateSearchFromZone] = useState('');
+  const [zoneRateSearchToZone, setZoneRateSearchToZone] = useState('');
+  const [zoneRateSearchCarrier, setZoneRateSearchCarrier] = useState('');
+  
+  const [editingZoneRateId, setEditingZoneRateId] = useState<string | null>(null);
+  const [editZonePrice, setEditZonePrice] = useState<number>(0);
+  const [editZoneWeightLimit, setEditZoneWeightLimit] = useState<number>(0);
+  const [editZoneDays, setEditZoneDays] = useState<string>('');
+
+  const [showBracketCreateForm, setShowBracketCreateForm] = useState(false);
+  const [bracketFromZone, setBracketFromZone] = useState('1');
+  const [bracketToZone, setBracketToZone] = useState('2');
+  const [bracketCarrier, setBracketCarrier] = useState('aramex');
+  const [bracketWeight, setBracketWeight] = useState(1.0);
+  const [bracketPrice, setBracketPrice] = useState(150);
+  const [bracketDays, setBracketDays] = useState('5-7 أيام');
+
+  const countryZonesFileInputRef = useRef<HTMLInputElement>(null);
+  const zoneRatesFileInputRef = useRef<HTMLInputElement>(null);
+
+  // Tab 2 (Orders Management) State
+  const [orderSearchText, setOrderSearchText] = useState('');
+  const [orderFilterStatus, setOrderFilterStatus] = useState<string>('');
+  const [orderFilterCarrier, setOrderFilterCarrier] = useState<string>('');
+  
+  // Image Lightbox Overlay State
+  const [lightboxImageUrl, setLightboxImageUrl] = useState<string | null>(null);
+
+  // Confirming Order Overlay State
+  const [confirmingOrder, setConfirmingOrder] = useState<ShippingOrder | null>(null);
+  const [waybillNumInput, setWaybillNumInput] = useState('');
+  const [waybillFileInputBase64, setWaybillFileInputBase64] = useState('');
+  const [waybillFileName, setWaybillFileName] = useState('');
+  const waybillUploadRef = useRef<HTMLInputElement>(null);
+
+  // Editing Order details State
+  const [editingOrder, setEditingOrder] = useState<ShippingOrder | null>(null);
+  const [editOrderRecipient, setEditOrderRecipient] = useState('');
+  const [editOrderPhone, setEditOrderPhone] = useState('');
+  const [editOrderAddress, setEditOrderAddress] = useState('');
+  const [editOrderSenderName, setEditOrderSenderName] = useState('');
+  const [editOrderSenderPhone, setEditOrderSenderPhone] = useState('');
+  const [editOrderSenderAddress, setEditOrderSenderAddress] = useState('');
+  const [editOrderPrice, setEditOrderPrice] = useState<number>(0);
+  const [editOrderStatus, setEditOrderStatus] = useState<'pending' | 'confirmed' | 'cancelled'>('pending');
+  const [editOrderWaybillNum, setEditOrderWaybillNum] = useState('');
+
+  // ================= ADMIN CUSTOMERS & INVOICES MANAGEMENT STATES =================
+  const [userAccounts, setUserAccounts] = useState<any[]>(() => {
+    const saved = localStorage.getItem('shipgate_user_accounts');
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch (e) {}
+    }
+    const demoAccounts = [
+      {
+        email: 'mazenphone@gmail.com',
+        fullName: 'مازن الشريفي (صاحب الحساب)',
+        phone: '0508381155',
+        registeredAt: '2026-05-20T10:00:00Z',
+        status: 'active',
+        notes: 'عميل مميز للشركة ومؤسس البوابة - يرجى تسريع تسليم بوليصاته باستمرار.'
+      },
+      {
+        email: 'ahmed.saudi@gmail.com',
+        fullName: 'أحمد بن عبد الرحمن الماجد',
+        phone: '0551122334',
+        registeredAt: '2026-05-24T12:30:00Z',
+        status: 'active',
+        notes: 'تاجر عطور من الرياض - يشحن كرتونات وطرود ثقيلة تتجاوز 20 كجم لجدة ومصر.'
+      },
+      {
+        email: 'fatima.jeddah@outlook.com',
+        fullName: 'فاطمة محمد الغامدي',
+        phone: '0544567890',
+        registeredAt: '2026-05-28T15:40:00Z',
+        status: 'active',
+        notes: 'سيدة أعمال متجر أزياء - تشحن هدايا وملابس عبر دي اتش ال كشريك لوجستي مفضل.'
+      }
+    ];
+    localStorage.setItem('shipgate_user_accounts', JSON.stringify(demoAccounts));
+    return demoAccounts;
+  });
+
+  const [selectedUserEmail, setSelectedUserEmail] = useState<string | null>(null);
+
+  // States for Editing/Adding User notes & fields
+  const [editingUser, setEditingUser] = useState<any | null>(null);
+  const [editUserFullName, setEditUserFullName] = useState('');
+  const [editUserPhone, setEditUserPhone] = useState('');
+  const [editUserNotes, setEditUserNotes] = useState('');
+  const [editUserStatus, setEditUserStatus] = useState<'active' | 'suspended'>('active');
+
+  // Shipment Selection for building Invoice
+  const [selectedShipmentIds, setSelectedShipmentIds] = useState<Record<string, boolean>>({});
+
+  // Generated Invoice State Overlay
+  const [generatedInvoice, setGeneratedInvoice] = useState<any | null>(null);
+
+  // Search filter for users list
+  const [userSearchText, setUserSearchText] = useState('');
+
+  // ================= ADMIN SECURITY & ASSISTANT DELEGATES STATES =================
+  const [showAdminSettingsWorkspace, setShowAdminSettingsWorkspace] = useState(true);
+  
+  const [assistantAdmins, setAssistantAdmins] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem('shipgate_assistant_admins');
+      return saved ? JSON.parse(saved) : [];
+    } catch (e) {
+      return [];
+    }
+  });
+
+  const [adminChangeTargetEmail, setAdminChangeTargetEmail] = useState('shipgate2020@gmail.com');
+  const [adminNewPassword, setAdminNewPassword] = useState('');
+  const [adminConfirmPassword, setAdminConfirmPassword] = useState('');
+  const [adminPassStatusMsg, setAdminPassStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const [assistantEmailInput, setAssistantEmailInput] = useState('');
+  const [assistantPasswordInput, setAssistantPasswordInput] = useState('');
+  const [assistantFullNameInput, setAssistantFullNameInput] = useState('');
+  const [assistantPhoneInput, setAssistantPhoneInput] = useState('');
+  const [assistantStatusMsg, setAssistantStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  // ================= DYNAMIC COUNTRIES STATE & HANDLERS =================
+  const [panelCountries, setPanelCountries] = useState<any[]>(() => {
+    return [...COUNTRIES];
+  });
+  
+  const [newCountryCode, setNewCountryCode] = useState('');
+  const [newCountryNameAr, setNewCountryNameAr] = useState('');
+  const [newCountryNameEn, setNewCountryNameEn] = useState('');
+  const [newCountryFlag, setNewCountryFlag] = useState('');
+  const [newCountryZone, setNewCountryZone] = useState('غير محدد');
+  const [newCountryStatusMsg, setNewCountryStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const handleAddNewCountry = (e: React.FormEvent) => {
+    e.preventDefault();
+    setNewCountryStatusMsg(null);
+    
+    const code = newCountryCode.trim().toUpperCase();
+    const nameAr = newCountryNameAr.trim();
+    const nameEn = newCountryNameEn.trim();
+    const flag = newCountryFlag.trim() || '🏳️';
+    
+    if (code.length !== 2) {
+      setNewCountryStatusMsg({ type: 'error', text: 'رمز الدولة يجب أن يتكون من حرفين فقط (ISO 2). مثال: TR' });
+      return;
+    }
+    
+    if (!nameAr || !nameEn) {
+      setNewCountryStatusMsg({ type: 'error', text: 'يرجى إدخال اسم الدولة باللغة العربية والإنجليزية.' });
+      return;
+    }
+    
+    if (panelCountries.some(c => c.code.toUpperCase() === code)) {
+      setNewCountryStatusMsg({ type: 'error', text: `الدولة ذات الرمز (${code}) مضافة بالفعل مسبقاً بالنظام.` });
+      return;
+    }
+    
+    const newCountryObj = { code, nameAr, nameEn, flag };
+    
+    // Push directly in memory
+    COUNTRIES.push(newCountryObj);
+    
+    // Save to localStorage
+    const updatedList = [...panelCountries, newCountryObj];
+    localStorage.setItem('shipgate_countries_list', JSON.stringify(updatedList));
+    
+    setPanelCountries(updatedList);
+    
+    // Automatically map to zone if selected
+    if (newCountryZone && newCountryZone !== 'غير محدد') {
+      updateIndividualCountryZone(code, newCountryZone);
+    }
+    
+    setNewCountryStatusMsg({ type: 'success', text: `تم إضافة دولة "${nameAr} (${code})" وتثبيتها بنجاح!` });
+    
+    // Clear inputs
+    setNewCountryCode('');
+    setNewCountryNameAr('');
+    setNewCountryNameEn('');
+    setNewCountryFlag('');
+    setNewCountryZone('غير محدد');
+  };
+
+  // Persists assistant admins
+  React.useEffect(() => {
+    localStorage.setItem('shipgate_assistant_admins', JSON.stringify(assistantAdmins));
+  }, [assistantAdmins]);
+
+  // Persists user accounts
+  React.useEffect(() => {
+    localStorage.setItem('shipgate_user_accounts', JSON.stringify(userAccounts));
+  }, [userAccounts]);
+
+  const handleUpdateAdminPassword = (targetEmail: string, newPass: string) => {
+    let updated = false;
+    const nextAccounts = userAccounts.map(account => {
+      if (account.email.toLowerCase() === targetEmail.toLowerCase()) {
+        updated = true;
+        return { ...account, password: newPass };
+      }
+      return account;
+    });
+
+    if (updated) {
+      setUserAccounts(nextAccounts);
+    } else {
+      // If the admin user wasn't in userAccounts list yet, let's add them
+      const newAdminRecord = {
+        email: targetEmail.toLowerCase(),
+        password: newPass,
+        fullName: targetEmail.toLowerCase() === 'shipgate2020@gmail.com' ? 'المدير العام الرئيسي' : 'حساب إداري مساعد',
+        phone: '0500000000',
+        registeredAt: new Date().toISOString(),
+        status: 'active',
+        notes: 'حساب إداري مضاف للنظام'
+      };
+      setUserAccounts([...userAccounts, newAdminRecord]);
+    }
+  };
+
+  const handleAdminResetPasswordSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setAdminPassStatusMsg(null);
+
+    const emailToChange = adminChangeTargetEmail.trim().toLowerCase();
+    if (!emailToChange || !emailToChange.includes('@')) {
+      setAdminPassStatusMsg({ type: 'error', text: 'يرجى إدخال بريد إلكتروني صحيح لتعديل كلمة مروره.' });
+      return;
+    }
+
+    if (!adminNewPassword || adminNewPassword.length < 4) {
+      setAdminPassStatusMsg({ type: 'error', text: 'يجب أن تتكون كلمة المرور الجديدة من 4 خانات على الأقل.' });
+      return;
+    }
+
+    if (adminNewPassword !== adminConfirmPassword) {
+      setAdminPassStatusMsg({ type: 'error', text: 'كلمتا المرور غير متابقتين. يرجى تأكيد معرَّف الإدخال بدقة.' });
+      return;
+    }
+
+    // Call update helper
+    handleUpdateAdminPassword(emailToChange, adminNewPassword);
+    setAdminPassStatusMsg({ type: 'success', text: `تم تغيير كلمة المرور للحساب ${emailToChange} بنجاح وآمن بالنظام!` });
+    
+    setAdminNewPassword('');
+    setAdminConfirmPassword('');
+  };
+
+  const handleAddAssistantAdminSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setAssistantStatusMsg(null);
+
+    const emailToAdd = assistantEmailInput.trim().toLowerCase();
+    const passToAdd = assistantPasswordInput.trim();
+    const nameToAdd = assistantFullNameInput.trim();
+    const phoneToAdd = assistantPhoneInput.trim();
+
+    if (!emailToAdd || !emailToAdd.includes('@')) {
+      setAssistantStatusMsg({ type: 'error', text: 'يرجى إدخال بريد إلكتروني صحيح للمساعد الجديد.' });
+      return;
+    }
+
+    if (!passToAdd || passToAdd.length < 4) {
+      setAssistantStatusMsg({ type: 'error', text: 'يرجى كتابة كلمة مرور من 4 خانات أو أكثر للمساعد.' });
+      return;
+    }
+
+    if (!nameToAdd) {
+      setAssistantStatusMsg({ type: 'error', text: 'يرجى إدخال الاسم الكامل للمساعد.' });
+      return;
+    }
+
+    // Check if duplicate assistant
+    if (assistantAdmins.map(a => a.toLowerCase()).includes(emailToAdd) || emailToAdd === 'shipgate2020@gmail.com') {
+      setAssistantStatusMsg({ type: 'error', text: 'حساب هذا المسؤول أو المساعد مضاف مسبقاً بالنظام كصاحب صلاحية.' });
+      return;
+    }
+
+    // 1. Add email to assistant emails list
+    setAssistantAdmins(prev => [...prev, emailToAdd]);
+
+    // 2. Add full user record in userAccounts (which saves to shipgate_user_accounts) so they can log in
+    const alreadyExists = userAccounts.find(u => u.email.toLowerCase() === emailToAdd);
+    if (!alreadyExists) {
+      const newUserRecord = {
+        email: emailToAdd,
+        password: passToAdd,
+        fullName: nameToAdd,
+        phone: phoneToAdd || 'غير متوفر',
+        registeredAt: new Date().toISOString(),
+        status: 'active',
+        notes: '🤖 حساب إداري مساعد مرخص بجميع الصلاحيات'
+      };
+      setUserAccounts(prev => [...prev, newUserRecord]);
+    } else {
+      // If user exists, elevate them and update password!
+      setUserAccounts(prev => prev.map(u => {
+        if (u.email.toLowerCase() === emailToAdd) {
+          return {
+            ...u,
+            password: passToAdd,
+            fullName: nameToAdd,
+            phone: phoneToAdd || u.phone || 'غير متوفر',
+            notes: '🤖 حساب إداري مساعد مرخص بجميع الصلاحيات'
+          };
+        }
+        return u;
+      }));
+    }
+
+    setAssistantStatusMsg({ type: 'success', text: `تمت إضافة المساعد الجديد ${nameToAdd} بنجاح ومنحه صلاحيات الإدارة!` });
+
+    // Clear inputs
+    setAssistantEmailInput('');
+    setAssistantPasswordInput('');
+    setAssistantFullNameInput('');
+    setAssistantPhoneInput('');
+  };
+
+  const handleRevokeAssistantAdmin = (email: string) => {
+    // 1. Remove from assistant permissions list
+    setAssistantAdmins(prev => prev.filter(a => a.toLowerCase() !== email.toLowerCase()));
+
+    // 2. Demote or delete user notes
+    setUserAccounts(prev => prev.map(u => {
+      if (u.email.toLowerCase() === email.toLowerCase()) {
+        return {
+          ...u,
+          notes: 'كان مساعد إداري وتم سحب صلاحياته اللوجستية للعموم.'
+        };
+      }
+      return u;
+    }));
+  };
+
+  const handleEditUserClick = (client: any) => {
+    setEditingUser(client);
+    setEditUserFullName(client.fullName || '');
+    setEditUserPhone(client.phone || '');
+    setEditUserNotes(client.notes || '');
+    setEditUserStatus(client.status || 'active');
+  };
+
+  const handleSaveUserEdit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingUser) return;
+    
+    setUserAccounts(prev => prev.map(acc => {
+      if (acc.email === editingUser.email) {
+        return {
+          ...acc,
+          fullName: editUserFullName,
+          phone: editUserPhone,
+          notes: editUserNotes,
+          status: editUserStatus,
+        };
+      }
+      return acc;
+    }));
+    
+    setEditingUser(null);
+  };
+
+  const handleDeleteUserAccount = (email: string) => {
+    if (window.confirm(`هل أنت متأكد من حذف حساب العميل ${email} بشكل نهائي من النظام؟`)) {
+      setUserAccounts(prev => prev.filter(acc => acc.email !== email));
+      if (selectedUserEmail === email) setSelectedUserEmail(null);
+    }
+  };
+
+  // Toggles selected status of shipment in invoicing
+  const handleToggleShipmentSelection = (id: string) => {
+    setSelectedShipmentIds(prev => ({
+      ...prev,
+      [id]: !prev[id],
+    }));
+  };
+
+  // Generates combined invoice
+  const handleGenerateInvoice = (email: string) => {
+    const client = userAccounts.find(x => x.email === email);
+    const clientName = client ? client.fullName || client.email : email;
+    const clientPhone = client ? client.phone || 'غير مسجل' : 'غير مسجل';
+
+    // Get the shipments for this client that are SELECTED
+    const clientOrders = orders.filter(o => o.userEmail === email && selectedShipmentIds[o.id]);
+    
+    if (clientOrders.length === 0) {
+      alert('الرجاء اختيار شحنة واحدة على الأقل لإصدار الفاتورة الموحدة للعميل.');
+      return;
+    }
+
+    const totalBasePrice = clientOrders.reduce((sum, o) => sum + o.price, 0);
+    const netTotal = totalBasePrice;
+
+    setGeneratedInvoice({
+      invoiceNo: `INV-${Date.now().toString().slice(-6)}`,
+      date: new Date().toLocaleDateString('ar-EG', { year: 'numeric', month: 'numeric', day: 'numeric' }),
+      clientName,
+      clientEmail: email,
+      clientPhone,
+      items: clientOrders.map(o => ({
+        id: o.id,
+        carrier: o.carrier,
+        ratedWeight: o.ratedWeight,
+        from: o.fromCountry,
+        to: o.toCountry,
+        price: o.price,
+      })),
+      totalSub: totalBasePrice,
+      total: netTotal,
+    });
+  };
+
+  // Country code to flag helper
+  const getCountryName = (code: string) => {
+    const c = COUNTRIES.find((x) => x.code === code);
+    return c ? `${c.flag} ${c.nameAr}` : code;
+  };
+
+  // 1. Rates CMS inline triggers
+  const startEdit = (rate: ShippingRate) => {
+    setEditingRateId(rate.id);
+    setEditBasePrice(rate.basePrice);
+    setEditPricePerKg(rate.pricePerKg);
+    setEditDays(rate.estimatedDays);
+  };
+
+  const saveEdit = (id: string) => {
+    setRates((prev) =>
+      prev.map((r) =>
+        r.id === id
+          ? {
+              ...r,
+              basePrice: editBasePrice,
+              pricePerKg: editPricePerKg,
+              estimatedDays: editDays.trim(),
+            }
+          : r
+      )
+    );
+    setEditingRateId(null);
+  };
+
+  const deleteRate = (id: string) => {
+    if (confirm('هل أنت متأكد من حذف سعر الشحن هذا؟')) {
+      setRates((prev) => prev.filter((r) => r.id !== id));
+    }
+  };
+
+  const handleCreateRate = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newFromCountry === newToCountry) {
+      alert('لا يمكن إعداد سعر شحن لنفس البلد المرسل والمستلم.');
+      return;
+    }
+
+    const exists = rates.some(
+      (r) =>
+        r.fromCountry === newFromCountry &&
+        r.toCountry === newToCountry &&
+        r.carrier === newCarrier
+    );
+
+    if (exists) {
+      alert('يوجد تسعيرة بالفعل لهذا المسار ونفس شركة الشحن! يرجى تعديلها في الجدول.');
+      return;
+    }
+
+    const newRate: ShippingRate = {
+      id: `custom_${Date.now()}`,
+      fromCountry: newFromCountry,
+      toCountry: newToCountry,
+      carrier: newCarrier,
+      basePrice: newBasePrice,
+      pricePerKg: newPricePerKg,
+      estimatedDays: newDays,
+    };
+
+    setRates((prev) => [newRate, ...prev]);
+    setShowCreateForm(false);
+    alert('تمت إضافة خط التسعير الجديد بنجاح!');
+  };
+
+  // Tab 4 (Carriers Management) State
+  const [newCarrierId, setNewCarrierId] = useState('');
+  const [newCarrierName, setNewCarrierName] = useState('');
+  const [newCarrierSubtitle, setNewCarrierSubtitle] = useState('');
+  const [newCarrierColor, setNewCarrierColor] = useState('#2563eb');
+  const [newCarrierLogoChar, setNewCarrierLogoChar] = useState('');
+  const [newCarrierBasePrice, setNewCarrierBasePrice] = useState(40);
+  const [newCarrierPricePerKg, setNewCarrierPricePerKg] = useState(10);
+  const [newCarrierEstimatedDays, setNewCarrierEstimatedDays] = useState('3-5 أيام');
+
+  const toggleCarrierStatus = (id: string) => {
+    setCarriers((prev) =>
+      prev.map((c) => (c.id === id ? { ...c, isActive: !c.isActive } : c))
+    );
+  };
+
+  const updateCarrierDetails = (
+    id: string,
+    fields: Partial<Carrier>
+  ) => {
+    setCarriers((prev) =>
+      prev.map((c) => (c.id === id ? { ...c, ...fields } : c))
+    );
+  };
+
+  const deleteCarrier = (id: string) => {
+    if (confirm('هل أنت متأكد من رغبتك في حذف شريك الشحن هذا بالكامل؟ سيتم مسح كافة الأسعار المسجلة باسمه في النظام.')) {
+      setCarriers((prev) => prev.filter((c) => c.id !== id));
+      setRates((prev) => prev.filter((r) => r.carrier !== id));
+    }
+  };
+
+  const handleCreateCarrierSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const idClean = newCarrierId.toLowerCase().replace(/\s+/g, '-').trim();
+    if (!idClean || !newCarrierName || !newCarrierLogoChar) {
+      alert('الرجاء كتابة الحقول المطلوبة: المعرّف، الاسم، ورمز الشعار.');
+      return;
+    }
+    if (carriers.some((c) => c.id === idClean)) {
+      alert('مُعرّف شركة الشحن موجود بالفعل! يرجى اختيار معرّف فريد ومختلف.');
+      return;
+    }
+
+    const newC: Carrier = {
+      id: idClean,
+      name: newCarrierName.trim(),
+      subtitle: newCarrierSubtitle.trim() || 'شريك شحن مخصص معتمد',
+      color: newCarrierColor,
+      logoChar: newCarrierLogoChar.trim().substring(0, 1).toUpperCase(),
+      isActive: true,
+      isCustom: true,
+      defaultBasePrice: newCarrierBasePrice,
+      defaultPricePerKg: newCarrierPricePerKg,
+      defaultEstimatedDays: newCarrierEstimatedDays.trim() || '4-7 أيام',
+    };
+
+    setCarriers((prev) => [...prev, newC]);
+    setNewCarrierId('');
+    setNewCarrierName('');
+    setNewCarrierSubtitle('');
+    setNewCarrierColor('#2563eb');
+    setNewCarrierLogoChar('');
+    alert('تم تسجيل وإطلاق بوابة شركة الشحن الجديدة بنجاح!');
+  };
+
+  // CSV Global Export
+  const triggerCsvExport = () => {
+    const csvContent = exportRatesToCsv(rates);
+    const blob = new Blob([`\ufeff${csvContent}`], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', 'shipgate_shipping_rates.csv');
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  // Carrier Specific File Selection
+  const triggerCarrierFileInput = (carrier: string) => {
+    setCarrierUploadTarget(carrier);
+    setTimeout(() => {
+      carrierFileInputRef.current?.click();
+    }, 50);
+  };
+
+  const handleCarrierFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!carrierUploadTarget) return;
+    if (e.target.files && e.target.files[0]) {
+      const file = e.target.files[0];
+      const reader = new FileReader();
+      reader.onload = (loadEvent) => {
+        const text = loadEvent.target?.result as string;
+        processCarrierCsvUpload(text, carrierUploadTarget);
+      };
+      reader.readAsText(file, 'UTF-8');
+      
+      // Reset input value to allow uploading same file
+      e.target.value = '';
+    }
+  };
+
+  const processCarrierCsvUpload = (content: string, carrier: string) => {
+    try {
+      const parsedRates = parseCsvToRates(content);
+      if (parsedRates.length === 0) {
+        setUploadStatus({
+          type: 'fail',
+          msg: `الملف المدخل لشركة ${carrier.toUpperCase()} فارغ أو لا يحتوي على مسارات تسعير صالحة.`,
+        });
+        return;
+      }
+
+      // Convert all parsed rows to this shipping company target to override correctly
+      const normalizedRates = parsedRates.map(r => ({
+        ...r,
+        carrier
+      }));
+
+      setRates((prev) => {
+        // Filter out all current rates for this carrier
+        const unmodifiedCarriersRates = prev.filter(r => r.carrier !== carrier);
+        // Combine with the new ones
+        return [...unmodifiedCarriersRates, ...normalizedRates];
+      });
+
+      setUploadStatus({
+        type: 'done',
+        msg: `تم بنجاح تحديث واستيراد ${normalizedRates.length} خط أسعار جديد خاص بشركة ${carrier.toUpperCase()}!`,
+      });
+      setTimeout(() => setUploadStatus(null), 5000);
+    } catch (err: any) {
+      setUploadStatus({
+        type: 'fail',
+        msg: `فشل تحليل البيانات لشركة ${carrier.toUpperCase()}. يرجى التأكد من اتباع نموذج الأعمدة المعتمد. (${err.message})`,
+      });
+    }
+  };
+
+  const resetToFactoryDefaults = () => {
+    if (confirm('هل أنت متأكد من رغبتك في إعادة ضبط جميع الأسعار للقيم الافتراضية للمنصة؟')) {
+      localStorage.removeItem('shipgate_custom_rates');
+      window.location.reload();
+    }
+  };
+
+  // Filter rates list based on inputs
+  const filteredRates = rates.filter((rate) => {
+    const matchFrom = !searchFrom || rate.fromCountry.toUpperCase() === searchFrom.toUpperCase();
+    const matchTo = !searchTo || rate.toCountry.toUpperCase() === searchTo.toUpperCase();
+    const matchCarrier = !searchCarrier || rate.carrier === searchCarrier;
+    return matchFrom && matchTo && matchCarrier;
+  });
+
+  // Filter orders based on state
+  const filteredOrders = orders.filter((order) => {
+    const query = orderSearchText.toLowerCase().trim();
+    const matchQuery = !query || 
+      order.id.toLowerCase().includes(query) ||
+      order.userEmail.toLowerCase().includes(query) ||
+      order.recipientName.toLowerCase().includes(query) ||
+      (order.senderName && order.senderName.toLowerCase().includes(query));
+      
+    const matchStatus = !orderFilterStatus || order.status === orderFilterStatus;
+    const matchCarrier = !orderFilterCarrier || order.carrier === orderFilterCarrier;
+    
+    return matchQuery && matchStatus && matchCarrier;
+  });
+
+
+  // 2. Order Confirmation Functions
+  const handleOpenConfirmOverlay = (order: ShippingOrder) => {
+    setConfirmingOrder(order);
+    setWaybillNumInput(order.waybillNumber || `SG-WAY-${Math.floor(Date.now() / 1000)}`);
+    setWaybillFileInputBase64(order.waybillFile || '');
+    setWaybillFileName(order.waybillFile ? 'بوليصة_مرفوعة.png' : '');
+  };
+
+  const handleConfirmOrderSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!confirmingOrder) return;
+    if (!waybillNumInput.trim()) {
+      alert('الرجاء كتابة رقم البوليصة.');
+      return;
+    }
+
+    setOrders((prev) => 
+      prev.map((ord) => 
+        ord.id === confirmingOrder.id 
+          ? {
+              ...ord,
+              status: 'confirmed',
+              waybillNumber: waybillNumInput.trim(),
+              waybillFile: waybillFileInputBase64 || undefined,
+            }
+          : ord
+      )
+    );
+
+    setConfirmingOrder(null);
+    alert(`تم تأكيد الطلب ${confirmingOrder.id} بنجاح وإصدار بوليصة شحن رقم (${waybillNumInput})!`);
+  };
+
+  const handleWaybillDocUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      const file = e.target.files[0];
+      setWaybillFileName(file.name);
+      const reader = new FileReader();
+      reader.onload = (loadEvent) => {
+        if (loadEvent.target?.result) {
+          setWaybillFileInputBase64(loadEvent.target.result as string);
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const deleteOrder = (id: string) => {
+    if (confirm(`هل أنت متأكد من حذف وإزالة الطلب رقم ${id} نهائياً؟`)) {
+      setOrders(prev => prev.filter(o => o.id !== id));
+    }
+  };
+
+   // 3. Dynamic Edit Order Details (تأكيد الطلب وتعديل عليها في حال يحتاج التعديل)
+  const handleOpenEditOrder = (order: ShippingOrder) => {
+    setEditingOrder(order);
+    setEditOrderRecipient(order.recipientName);
+    setEditOrderPhone(order.recipientPhone);
+    setEditOrderAddress(order.recipientAddress);
+    setEditOrderSenderName(order.senderName || '');
+    setEditOrderSenderPhone(order.senderPhone || '');
+    setEditOrderSenderAddress(order.senderAddress || '');
+    setEditOrderPrice(order.price);
+    setEditOrderStatus(order.status);
+    setEditOrderWaybillNum(order.waybillNumber || '');
+  };
+
+  const handleSaveOrderEditing = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingOrder) return;
+
+    setOrders(prev =>
+      prev.map(ord =>
+        ord.id === editingOrder.id
+          ? {
+              ...ord,
+              recipientName: editOrderRecipient.trim(),
+              recipientPhone: editOrderPhone.trim(),
+              recipientAddress: editOrderAddress.trim(),
+              senderName: editOrderSenderName.trim() || undefined,
+              senderPhone: editOrderSenderPhone.trim() || undefined,
+              senderAddress: editOrderSenderAddress.trim() || undefined,
+              price: editOrderPrice,
+              status: editOrderStatus,
+              waybillNumber: editOrderWaybillNum.trim() || undefined,
+            }
+          : ord
+      )
+    );
+
+    setEditingOrder(null);
+    alert(`تم حفظ التعديلات على الطلب ${editingOrder.id} بنجاح!`);
+  };
+
+  const cancelOrderPayment = (order: ShippingOrder) => {
+    if (confirm(`هل أنت متأكد من رغبتك في إلغاء وتجميد الطلب ${order.id}؟`)) {
+      setOrders(prev =>
+        prev.map(ord =>
+          ord.id === order.id ? { ...ord, status: 'cancelled' } : ord
+        )
+      );
+    }
+  };
+
+  // ================= ZONE-TO-ZONE MANAGEMENT HELPERS =================
+  const startEditZoneRate = (zr: ZoneRate) => {
+    setEditingZoneRateId(zr.id);
+    setEditZonePrice(zr.price);
+    setEditZoneWeightLimit(zr.weightLimit);
+    setEditZoneDays(zr.estimatedDays);
+  };
+
+  const saveEditZoneRate = (id: string) => {
+    setZoneRates((prev) =>
+      prev.map((zr) =>
+        zr.id === id
+          ? {
+              ...zr,
+              price: editZonePrice,
+              weightLimit: editZoneWeightLimit,
+              estimatedDays: editZoneDays.trim(),
+            }
+          : zr
+      )
+    );
+    setEditingZoneRateId(null);
+  };
+
+  const deleteZoneRate = (id: string) => {
+    if (confirm('هل أنت متأكد من حذف سعر شريحة الوزن للزون هذا؟')) {
+      setZoneRates((prev) => prev.filter((zr) => zr.id !== id));
+    }
+  };
+
+  const handleCreateZoneRate = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!bracketFromZone.trim() || !bracketToZone.trim()) {
+      alert('الرجاء التأكد من كتابة أرقام زون المنشأ وزون الوجهة.');
+      return;
+    }
+
+    const newBracketRule: ZoneRate = {
+      id: `zr_custom_${Date.now()}`,
+      fromZone: bracketFromZone.trim(),
+      toZone: bracketToZone.trim(),
+      carrier: bracketCarrier,
+      weightLimit: bracketWeight,
+      price: bracketPrice,
+      estimatedDays: bracketDays,
+    };
+
+    setZoneRates((prev) => [newBracketRule, ...prev]);
+    setShowBracketCreateForm(false);
+    alert('تمت إضافة شريحة التسعير اليدوية للزونات بنجاح!');
+  };
+
+  const handleCountryZonesUploadTrigger = () => {
+    countryZonesFileInputRef.current?.click();
+  };
+
+  const handleCountryZonesFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      const file = e.target.files[0];
+      const reader = new FileReader();
+      reader.onload = (loadEvent) => {
+        const text = loadEvent.target?.result as string;
+        try {
+          const parsed = parseCsvToCountryZones(text);
+          if (parsed.length === 0) {
+            alert('الملف فارغ أو لا يحتوي على تنسيق صالح لترميز زونات الدول (CountryCode,Zone).');
+            return;
+          }
+          setCountryZones(parsed);
+          alert(`تم بنجاح ربط واستيراد ${parsed.length} زونات دولة جديدة من ملف الإكسل!`);
+        } catch (err: any) {
+          alert(`فشل التحليل للملف: ${err.message}`);
+        }
+      };
+      reader.readAsText(file, 'UTF-8');
+      e.target.value = '';
+    }
+  };
+
+  const handleZoneRatesUploadTrigger = () => {
+    zoneRatesFileInputRef.current?.click();
+  };
+
+  const handleZoneRatesFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      const file = e.target.files[0];
+      const reader = new FileReader();
+      reader.onload = (loadEvent) => {
+        const text = loadEvent.target?.result as string;
+        try {
+          const parsed = parseCsvToZoneRates(text);
+          if (parsed.length === 0) {
+            alert('الملف فارغ أو لا يحتوي على تنسيق صالح لأسعار الزونات والأوزان.');
+            return;
+          }
+          setZoneRates(parsed);
+          alert(`تم بنجاح تحديث وتغذية ${parsed.length} تعرفة أوزان وزونات جديدة في النظام للحسابات!`);
+        } catch (err: any) {
+          alert(`فشل التحليل للملف: ${err.message}`);
+        }
+      };
+      reader.readAsText(file, 'UTF-8');
+      e.target.value = '';
+    }
+  };
+
+  const downloadCountryZonesTemplate = () => {
+    const csvContent = exportCountryZonesToCsv(countryZones);
+    const blob = new Blob([`\ufeff${csvContent}`], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', 'shipgate_country_zones_template.csv');
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const downloadZoneRatesTemplate = () => {
+    const csvContent = exportZoneRatesToCsv(zoneRates);
+    const blob = new Blob([`\ufeff${csvContent}`], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', 'shipgate_zone_rates_template.csv');
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const updateIndividualCountryZone = (code: string, zoneNum: string) => {
+    setCountryZones((prev) => {
+      const exists = prev.some((x) => x.countryCode === code);
+      if (exists) {
+        return prev.map((x) => (x.countryCode === code ? { ...x, zone: zoneNum } : x));
+      } else {
+        return [...prev, { countryCode: code, zone: zoneNum }];
+      }
+    });
+  };
+
+
+  return (
+    <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm" dir="rtl">
+      {/* CMS main title */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-5 mb-6">
+        <div>
+          <h2 className="text-xl font-extrabold text-slate-800 flex items-center gap-2">
+            <Database className="h-6 w-6 text-[#163A6E]" />
+            <span>لوحة الإدارة والتحكم الشاملة (CMS)</span>
+          </h2>
+          <p className="text-xs text-slate-400 mt-1">
+            إدارة مسارات أسعار شركات الشحن بشكل مستقل، ومراجعة ومعاينة إيصالات التحويل البنكي وتأكيد الطلبات وإصدار البوليسات وتعديلها.
+          </p>
+        </div>
+
+        {/* Tab Selection */}
+        <div className="flex gap-1.5 rounded-xl bg-slate-50 p-1.5 border border-slate-100/60 max-w-fit">
+          <button
+            id="tab-zones-btn"
+            type="button"
+            onClick={() => setActiveTab('zones')}
+            className={`rounded-lg px-4 py-1.5 text-xs font-bold leading-normal transition-all duration-200 ${
+              activeTab === 'zones'
+                ? 'bg-white text-indigo-700 shadow-sm'
+                : 'text-slate-500 hover:text-slate-850'
+            }`}
+          >
+            حساب زونات وأوزان الدول
+          </button>
+          
+          <button
+            id="tab-orders-btn"
+            type="button"
+            onClick={() => setActiveTab('orders')}
+            className={`rounded-lg px-4 py-1.5 text-xs font-bold leading-normal transition-all duration-200 relative ${
+              activeTab === 'orders'
+                ? 'bg-white text-[#163A6E] shadow-sm'
+                : 'text-slate-500 hover:text-slate-850'
+            }`}
+          >
+            طلبات الشحنات والتحصيل ({orders.length})
+            {orders.filter(o => o.status === 'pending').length > 0 && (
+              <span className="absolute -top-1 -left-1 h-2 w-2 rounded-full bg-red-500 animate-ping" />
+            )}
+          </button>
+
+          <button
+            id="tab-shipments-btn"
+            type="button"
+            onClick={() => setActiveTab('shipments')}
+            className={`rounded-lg px-4 py-1.5 text-xs font-bold leading-normal transition-all duration-200 ${
+              activeTab === 'shipments'
+                ? 'bg-white text-slate-800 shadow-sm'
+                : 'text-slate-500 hover:text-slate-850'
+            }`}
+          >
+            سجل الاستعلامات ({savedShipments.length})
+          </button>
+
+          <button
+            id="tab-carriers-btn"
+            type="button"
+            onClick={() => setActiveTab('carriers')}
+            className={`rounded-lg px-4 py-1.5 text-xs font-bold leading-normal transition-all duration-200 ${
+              activeTab === 'carriers'
+                ? 'bg-white text-indigo-700 shadow-sm'
+                : 'text-slate-500 hover:text-slate-850'
+            }`}
+          >
+            إدارة شركات الشحن والشركاء ({carriers.length})
+          </button>
+
+          <button
+            id="tab-users-btn"
+            type="button"
+            onClick={() => setActiveTab('users')}
+            className={`rounded-lg px-4 py-1.5 text-xs font-bold leading-normal transition-all duration-200 ${
+              activeTab === 'users'
+                ? 'bg-white text-emerald-700 shadow-sm'
+                : 'text-slate-500 hover:text-slate-850'
+            }`}
+          >
+            إدارة الحسابات والعملاء ({userAccounts.length})
+          </button>
+
+          <button
+            id="tab-payments-btn"
+            type="button"
+            onClick={() => setActiveTab('payments')}
+            className={`rounded-lg px-4 py-1.5 text-xs font-bold leading-normal transition-all duration-200 ${
+              activeTab === 'payments'
+                ? 'bg-white text-amber-700 shadow-sm'
+                : 'text-slate-500 hover:text-slate-850'
+            }`}
+          >
+            إعدادات بوابات الدفع
+          </button>
+        </div>
+      </div>
+
+      {activeTab === 'rates' ? (
+        /* RATES & CSV MANAGEMENT SUB-TAB */
+        <div className="space-y-6">
+          <div className="rounded-xl border border-blue-50 bg-blue-50/20 p-4 space-y-2">
+            <h4 className="text-xs font-black text-slate-800 flex items-center gap-1.5">
+              <FileSpreadsheet className="h-4.5 w-4.5 text-emerald-600" />
+              <span>إدارة ملفات الإكسل (CSV) المحدثة لكل شركة شحن على حدة</span>
+            </h4>
+            <p className="text-[11px] text-slate-500 leading-normal">
+              ارفع ملف التسعير لكل شركة شحن بشكل منفصل. تحديث ملف إحدى الشركات يستبدل فقط مسارات تلك الشركة في الحسابات، مما يمنع حدوث تداخلات في جداول التسعير.
+            </p>
+            
+            <div className="flex gap-2.5 pt-1">
+              <button
+                id="export-csv-btn"
+                type="button"
+                onClick={triggerCsvExport}
+                className="rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-150 py-1.5 px-3.5 text-xs font-bold flex items-center gap-1.5 transition"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>إجازة وتصدير ملف الأسعار الحالي (CSV)</span>
+              </button>
+              
+              <button
+                id="reset-rates-btn"
+                type="button"
+                onClick={resetToFactoryDefaults}
+                className="rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-650 py-1.5 px-3 text-xs font-semibold flex items-center gap-1.5 transition"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                <span>إعادة ضبط المصنع</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Dynamic Columns for Per-Company Spreadsheets */}
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            {carriers.map((carrier) => {
+              const mainColor = carrier.color.startsWith('#') ? carrier.color : '#1e3a8a';
+              return (
+                <div
+                  key={`upload-card-${carrier.id}`}
+                  className="rounded-xl border p-4 space-y-2.5 hover:shadow-md transition duration-150 flex flex-col justify-between"
+                  style={{
+                    borderColor: carrier.color.startsWith('#') ? `${carrier.color}30` : '#e2e8f0',
+                    backgroundColor: carrier.color.startsWith('#') ? `${carrier.color}03` : '#f8fafc03',
+                  }}
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span
+                        className="text-[10px] font-bold uppercase px-2 py-0.5 rounded border text-white"
+                        style={{
+                          backgroundColor: mainColor,
+                          borderColor: `${mainColor}40`,
+                        }}
+                      >
+                        {carrier.id}
+                      </span>
+                      <span className="text-[10px] text-slate-400 font-bold">
+                        {carrier.isCustom ? 'شراكة إضافية' : 'شريك افتراضي'}
+                      </span>
+                    </div>
+                    <h5 className="text-xs font-bold text-slate-800">تحديث جداول أسعار {carrier.name}</h5>
+                    <p className="text-[10px] text-slate-400 leading-relaxed">
+                      ارفع ملف CSV لتسعيرات {carrier.name} ومساراتها. سيتم تصفية مسارات الناقل واستبدالها بالبيانات الجديدة.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => triggerCarrierFileInput(carrier.id)}
+                    className="w-full rounded-lg text-white font-bold py-2 text-[10px] text-center transition flex items-center justify-center gap-1.5 cursor-pointer"
+                    style={{ backgroundColor: mainColor }}
+                  >
+                    <Upload className="h-3.5 w-3.5" />
+                    <span>رفع ملف {carrier.id}.csv</span>
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Hidden unified file input that acts conditionally for company */}
+          <input
+            ref={carrierFileInputRef}
+            type="file"
+            accept=".csv,text/csv,text/plain"
+            onChange={handleCarrierFileChange}
+            className="hidden"
+          />
+
+          {uploadStatus && (
+            <motion.div
+              initial={{ opacity: 0, y: -5 }}
+              animate={{ opacity: 1, y: 0 }}
+              className={`rounded-xl p-4 text-xs font-bold border ${
+                uploadStatus.type === 'done'
+                  ? 'border-emerald-100 bg-emerald-50 text-emerald-800'
+                  : 'border-red-100 bg-red-50 text-red-800'
+              }`}
+            >
+              {uploadStatus.msg}
+            </motion.div>
+          )}
+
+          {/* Manual rate creator trigger & Search list */}
+          <div className="border-t border-slate-100 pt-5 space-y-4">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-slate-50 p-4 rounded-xl border border-slate-100">
+              <div className="flex flex-wrap items-center gap-2 flex-1">
+                <Search className="h-4 w-4 text-slate-400 shrink-0" />
+                
+                <select
+                  id="filter-from-select"
+                  value={searchFrom}
+                  onChange={(e) => setSearchFrom(e.target.value)}
+                  className="rounded-lg border border-slate-250 bg-white p-1.5 text-xs text-slate-700"
+                >
+                  <option value="">بلد المنشأ (الكل)</option>
+                  {panelCountries.map((c) => (
+                    <option key={`filter-from-${c.code}`} value={c.code}>
+                      {c.flag} {c.nameAr}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  id="filter-to-select"
+                  value={searchTo}
+                  onChange={(e) => setSearchTo(e.target.value)}
+                  className="rounded-lg border border-slate-250 bg-white p-1.5 text-xs text-slate-700"
+                >
+                  <option value="">بلد الوجهة (الكل)</option>
+                  {panelCountries.map((c) => (
+                    <option key={`filter-to-${c.code}`} value={c.code}>
+                      {c.flag} {c.nameAr}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  id="filter-carrier-select"
+                  value={searchCarrier}
+                  onChange={(e) => setSearchCarrier(e.target.value)}
+                  className="rounded-lg border border-slate-250 bg-white p-1.5 text-xs text-slate-700"
+                >
+                  <option value="">شركة الشحن (الكل)</option>
+                  {carriers.map((c) => (
+                    <option key={`filter-carrier-opt-${c.id}`} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <button
+                id="show-create-form-btn"
+                type="button"
+                onClick={() => setShowCreateForm(!showCreateForm)}
+                className="rounded-lg bg-blue-600 hover:bg-blue-700 text-white py-1.5 px-4 text-xs font-bold flex items-center gap-1"
+              >
+                <Plus className="h-4 w-4" />
+                <span>إضافة مسار تسعير يدوي</span>
+              </button>
+            </div>
+
+            {showCreateForm && (
+              <form onSubmit={handleCreateRate} className="rounded-xl border border-blue-100 bg-blue-50/20 p-5 space-y-4">
+                <h4 className="text-xs font-bold text-blue-800">إدخال سعر شحن تفصيلي جديد</h4>
+                <div className="grid grid-cols-2 gap-4 md:grid-cols-6 items-end">
+                  <div>
+                    <label className="block text-[10px] text-slate-500 mb-1">المنشأ</label>
+                    <select
+                      value={newFromCountry}
+                      onChange={(e) => setNewFromCountry(e.target.value)}
+                      className="w-full rounded-lg border border-slate-200 bg-white p-2 text-xs text-slate-800"
+                    >
+                      {panelCountries.map((c) => (
+                        <option key={`new-from-${c.code}`} value={c.code}>
+                          {c.flag} {c.nameAr}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] text-slate-500 mb-1">الوجهة</label>
+                    <select
+                      value={newToCountry}
+                      onChange={(e) => setNewToCountry(e.target.value)}
+                      className="w-full rounded-lg border border-slate-200 bg-white p-2 text-xs text-slate-800"
+                    >
+                      {panelCountries.map((c) => (
+                        <option key={`new-to-${c.code}`} value={c.code}>
+                          {c.flag} {c.nameAr}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] text-slate-500 mb-1">الناقل</label>
+                    <select
+                      value={newCarrier}
+                      onChange={(e) => setNewCarrier(e.target.value)}
+                      className="w-full rounded-lg border border-slate-200 bg-white p-2 text-xs text-slate-800"
+                    >
+                      {carriers.map((c) => (
+                        <option key={`newrate-carrier-opt-${c.id}`} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] text-slate-500 mb-1">أساسي (أول كجم)</label>
+                    <input
+                      type="number"
+                      value={newBasePrice}
+                      onChange={(e) => setNewBasePrice(parseInt(e.target.value) || 0)}
+                      className="w-full rounded-lg border border-slate-200 bg-white p-2 text-xs font-mono text-center text-slate-800"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] text-slate-500 mb-1">الزائد (لكل كجم)</label>
+                    <input
+                      type="number"
+                      value={newPricePerKg}
+                      onChange={(e) => setNewPricePerKg(parseInt(e.target.value) || 0)}
+                      className="w-full rounded-lg border border-slate-200 bg-white p-2 text-xs font-mono text-center text-slate-800"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] text-slate-500 mb-1">المدة التقريبية</label>
+                    <input
+                      type="text"
+                      value={newDays}
+                      onChange={(e) => setNewDays(e.target.value)}
+                      className="w-full rounded-lg border border-slate-200 bg-white p-2 text-xs text-slate-850 font-bold"
+                    />
+                  </div>
+                </div>
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowCreateForm(false)}
+                    className="rounded-lg border border-slate-200 px-4 py-2 text-xs text-slate-500 hover:bg-slate-50 transition"
+                  >
+                    إلغاء التراجع
+                  </button>
+                  <button
+                    type="submit"
+                    className="rounded-lg bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 text-xs font-bold"
+                  >
+                    حفظ وتسجيل الآن
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* Rates GRID Table */}
+            <div className="overflow-x-auto rounded-xl border border-slate-100 shadow-sm bg-white">
+              <table className="w-full text-right text-xs border-collapse">
+                <thead>
+                  <tr className="bg-slate-50 text-slate-500 border-b border-slate-100">
+                    <th className="p-4 font-semibold">المسار (من ⇄ إلى)</th>
+                    <th className="p-4 font-semibold">شركة الشحن</th>
+                    <th className="p-4 font-semibold">سعر أساسي (أول كجم)</th>
+                    <th className="p-4 font-semibold">سعر الوزن الزائد (/كجم)</th>
+                    <th className="p-4 font-semibold">مدة التوصيل المبرمجة</th>
+                    <th className="p-4 font-semibold text-center w-24">إجراءات التحكم</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredRates.length > 0 ? (
+                    filteredRates.map((rate) => {
+                      const isEditing = editingRateId === rate.id;
+
+                      return (
+                        <tr key={rate.id} className="hover:bg-slate-50/20 transition">
+                          <td className="p-4 whitespace-nowrap">
+                            <div className="flex items-center gap-1">
+                              <span className="font-semibold text-slate-800">{getCountryName(rate.fromCountry)}</span>
+                              <span className="text-slate-400">←</span>
+                              <span className="font-semibold text-slate-800">{getCountryName(rate.toCountry)}</span>
+                            </div>
+                          </td>
+                          <td className="p-4 whitespace-nowrap">
+                            <span
+                              className={`rounded-md px-2 py-0.5 text-[10px] font-black uppercase inline-block ${
+                                rate.carrier === 'aramex'
+                                  ? 'bg-red-50 text-red-700 border border-red-100'
+                                  : rate.carrier === 'fedex'
+                                  ? 'bg-indigo-50 text-indigo-700 border border-indigo-150'
+                                  : 'bg-amber-50 text-amber-700 border border-amber-200'
+                              }`}
+                            >
+                              {rate.carrier}
+                            </span>
+                          </td>
+                          <td className="p-4 whitespace-nowrap font-mono">
+                            {isEditing ? (
+                              <div className="flex items-center gap-1 max-w-[80px]">
+                                <input
+                                  type="number"
+                                  value={editBasePrice}
+                                  onChange={(e) => setEditBasePrice(parseInt(e.target.value) || 0)}
+                                  className="w-full rounded border border-slate-300 bg-white p-1 text-center font-bold text-slate-850"
+                                />
+                                <span className="text-slate-400">ر.س</span>
+                              </div>
+                            ) : (
+                              <span className="font-bold text-slate-700">{rate.basePrice} ر.س</span>
+                            )}
+                          </td>
+                          <td className="p-4 whitespace-nowrap font-mono">
+                            {isEditing ? (
+                              <div className="flex items-center gap-1 max-w-[80px]">
+                                <input
+                                  type="number"
+                                  value={editPricePerKg}
+                                  onChange={(e) => setEditPricePerKg(parseInt(e.target.value) || 0)}
+                                  className="w-full rounded border border-slate-300 bg-white p-1 text-center font-bold text-slate-850"
+                                />
+                                <span className="text-slate-400">ر.س</span>
+                              </div>
+                            ) : (
+                              <span className="text-slate-650">{rate.pricePerKg} ر.س</span>
+                            )}
+                          </td>
+                          <td className="p-4 whitespace-nowrap">
+                            {isEditing ? (
+                              <input
+                                type="text"
+                                value={editDays}
+                                onChange={(e) => setEditDays(e.target.value)}
+                                className="rounded border border-slate-350 bg-white p-1 text-slate-850 max-w-[100px] text-center"
+                              />
+                            ) : (
+                              <span className="font-bold text-slate-500">{rate.estimatedDays}</span>
+                            )}
+                          </td>
+                          <td className="p-4 whitespace-nowrap text-center">
+                            {isEditing ? (
+                              <div className="flex justify-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => saveEdit(rate.id)}
+                                  className="rounded-md bg-emerald-50 text-emerald-600 hover:bg-emerald-100 p-1"
+                                >
+                                  <Check className="h-4 w-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingRateId(null)}
+                                  className="rounded-md border border-slate-200 text-slate-405 p-1"
+                                >
+                                  <X className="h-4 w-4" />
+                                </button>
+                              </div>
+                            ) : (
+                              <div className="flex justify-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => startEdit(rate)}
+                                  className="rounded hover:bg-slate-100 text-blue-600 p-1"
+                                  title="تعديل السعر"
+                                >
+                                  <Edit2 className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => deleteRate(rate.id)}
+                                  className="rounded hover:bg-red-50 text-red-500 p-1"
+                                  title="حذف"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  ) : (
+                    <tr>
+                      <td colSpan={6} className="p-8 text-center text-slate-400 font-bold">
+                        لا توجد أسعار تسعير معلنة تطابق مرشحات البحث الحالية.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      ) : activeTab === 'zones' ? (
+        /* ZONES & BRACKETS PRICING SUB-TAB */
+        <div className="space-y-6">
+          {/* Informational Guidelines Header */}
+          <div className="rounded-xl border border-indigo-150 bg-indigo-50/20 p-5 space-y-2.5">
+            <h4 className="text-sm font-black text-slate-800 flex items-center gap-1.5">
+              <Compass className="h-5 w-5 text-indigo-600 animate-pulse" />
+              <span>نظام تسعير شحنات زونات وأوزان الدول (Zone-to-Zone Pricing Control)</span>
+            </h4>
+            <p className="text-xs text-slate-600 leading-relaxed font-normal">
+              يتيح لك هذا النظام تعريف تسعير متقدم مستند إلى زونات الشحن (Zones) بدلاً من تعريف أسعار فردية لكل دولة. 
+              يتم ترقيم الدول إلى زونات مخصصة (مثال: دول الخليج في زون 1، مصر والأردن في زون 2, إلخ)، ثم يتم تسعير الشحن من زون إلى زون مقابل شرائح الوزن بدقة متناهية.
+            </p>
+            <div className="text-[11px] text-indigo-800 bg-indigo-50/50 p-2.5 rounded-lg border border-indigo-100 flex items-center gap-2">
+              <span className="font-bold">آلية عمل الحساب:</span>
+              <span>يبحث النظام عن زون بلد المرسل وزون بلد المستلم، ثم يستعلم عن أفضل شريحة وزن ملائمة للوزن المقارن للطرود ليحسب التكلفة الإجمالية والمدة فورياً!</span>
+            </div>
+          </div>
+
+          {/* Excel Export & Import Core Dual Action Panel */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            
+            {/* Step 1: Countries to Zones sheet */}
+            <div className="rounded-xl border border-slate-100 bg-white p-5 space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-50 pb-2">
+                <h5 className="text-xs font-black text-slate-800 flex items-center gap-1.5">
+                  <Database className="h-4 w-4 text-emerald-600" />
+                  <span>خطوة 1: ملف ربط وترقيم الدول إلى زونات (CSV)</span>
+                </h5>
+                <span className="text-[10px] bg-slate-100 text-slate-500 font-bold px-2 py-0.5 rounded">
+                  المجموع: {countryZones.length} دول
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-400 leading-normal">
+                قم بتصدير أو استيراد ملف الإكسل (CSV) لربط كل دولة برقم زون مخصص.
+                تنسيق الأعمدة المطلوبة بالترتيب: <code className="font-mono bg-slate-50 px-1 rounded text-slate-600 font-bold">countryCode,zone</code>.
+              </p>
+              
+              <div className="flex flex-col sm:flex-row gap-2">
+                <button
+                  id="download-cz-btn"
+                  type="button"
+                  onClick={downloadCountryZonesTemplate}
+                  className="flex-1 rounded-lg border border-[#163A6E] text-[#163A6E] hover:bg-slate-50 py-2 px-3 text-[10px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer font-sans"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>تحميل نموذج زونات الدول</span>
+                </button>
+                
+                <button
+                  id="upload-cz-btn"
+                  type="button"
+                  onClick={handleCountryZonesUploadTrigger}
+                  className="flex-1 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 py-2 px-3 text-[10px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer font-sans"
+                >
+                  <Upload className="h-3.5 w-3.5" />
+                  <span>رفع ملف الزونات المحدث</span>
+                </button>
+              </div>
+              
+              {/* Hidden input */}
+              <input
+                ref={countryZonesFileInputRef}
+                type="file"
+                accept=".csv,text/csv"
+                onChange={handleCountryZonesFileChange}
+                className="hidden"
+              />
+            </div>
+
+            {/* Step 2: Zone weight-bracket prices sheet */}
+            <div className="rounded-xl border border-slate-100 bg-white p-5 space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-50 pb-2">
+                <h5 className="text-xs font-black text-slate-800 flex items-center gap-1.5">
+                  <FileSpreadsheet className="h-4 w-4 text-violet-600" />
+                  <span>خطوة 2: ملف تسعير الأوزان والزونات (CSV)</span>
+                </h5>
+                <span className="text-[10px] bg-indigo-50 text-indigo-700 font-bold px-2 py-0.5 rounded">
+                  المجموع: {zoneRates.length} شرائح
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-400 leading-normal">
+                ملف أسعار أرامكس وفيدكس ودي إتش إل للوزن مقابل الزون.
+                أعمدة الملف: <code className="font-mono bg-slate-50 px-1 rounded text-slate-600 font-bold">id,fromZone,toZone,carrier,weightLimit,price,estimatedDays</code>.
+              </p>
+              
+              <div className="flex flex-col sm:flex-row gap-2">
+                <button
+                  id="download-zr-btn"
+                  type="button"
+                  onClick={downloadZoneRatesTemplate}
+                  className="flex-1 rounded-lg border border-[#163A6E] text-[#163A6E] hover:bg-slate-50 py-2 px-3 text-[10px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer font-sans"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>تحميل نموذج الأسعار الحالي</span>
+                </button>
+                
+                <button
+                  id="upload-zr-btn"
+                  type="button"
+                  onClick={handleZoneRatesUploadTrigger}
+                  className="flex-1 rounded-lg text-white hover:bg-indigo-700 py-2 px-3 text-[10px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer font-sans"
+                  style={{ backgroundColor: '#4f46e5' }}
+                >
+                  <Upload className="h-3.5 w-3.5" />
+                  <span>رفع ملف تسعير الأوزان المحدث</span>
+                </button>
+              </div>
+              
+              {/* Hidden input */}
+              <input
+                ref={zoneRatesFileInputRef}
+                type="file"
+                accept=".csv,text/csv"
+                onChange={handleZoneRatesFileChange}
+                className="hidden"
+              />
+            </div>
+            
+          </div>
+
+          {/* Two Interactive Tables split view */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            {/* Country Zones Interactive list - taking 4 cols */}
+            <div className="lg:col-span-4 rounded-xl border border-slate-100 bg-white p-4 space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-50 pb-2">
+                <h5 className="text-xs font-bold text-slate-800">تعديل زونات الدول الفردية</h5>
+                <span className="text-[10px] bg-slate-50 text-slate-600 px-2 py-0.5 rounded font-extrabold font-mono">
+                  {panelCountries.length} دولة
+                </span>
+              </div>
+              
+              <input
+                id="zone-country-search"
+                type="text"
+                placeholder="ابحث عن دولة..."
+                value={zoneCountrySearchText}
+                onChange={(e) => setZoneCountrySearchText(e.target.value)}
+                className="w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-700 focus:outline-none focus:border-indigo-500 font-sans"
+              />
+              
+              <div className="overflow-y-auto max-h-[280px] divide-y divide-slate-50 pr-1">
+                {panelCountries.filter(c => 
+                  c.nameAr.includes(zoneCountrySearchText) || 
+                  c.nameEn.toLowerCase().includes(zoneCountrySearchText.toLowerCase()) ||
+                  c.code.toLowerCase().includes(zoneCountrySearchText.toLowerCase())
+                ).map((c) => {
+                  const currentMappedZone = countryZones.find(cz => cz.countryCode === c.code)?.zone || 'غير محدد';
+                  return (
+                    <div key={`cz-row-${c.code}`} className="flex items-center justify-between py-2 text-xs">
+                      <div className="flex items-center gap-2">
+                        <span className="text-base">{c.flag}</span>
+                        <span className="font-bold text-slate-700">{c.nameAr}</span>
+                        <span className="text-[10px] text-slate-400 uppercase font-mono">({c.code})</span>
+                      </div>
+                      
+                      <select
+                        value={currentMappedZone}
+                        onChange={(e) => updateIndividualCountryZone(c.code, e.target.value)}
+                        className={`rounded-lg border border-slate-200 p-1 text-[11px] font-bold ${currentMappedZone === 'غير محدد' ? 'bg-amber-50 text-amber-800 font-semibold' : 'bg-indigo-50 text-indigo-900 border-indigo-100 font-extrabold'}`}
+                      >
+                        <option value="غير محدد">بلا زون</option>
+                        <option value="1">زون 1 (Zone 1)</option>
+                        <option value="2">زون 2 (Zone 2)</option>
+                        <option value="3">زون 3 (Zone 3)</option>
+                        <option value="4">زون 4 (Zone 4)</option>
+                        <option value="5">زون 5 (Zone 5)</option>
+                        <option value="6">زون 6 (Zone 6)</option>
+                        <option value="7">زون 7 (Zone 7)</option>
+                        <option value="8">زون 8 (Zone 8)</option>
+                        <option value="9">زون 9 (Zone 9)</option>
+                        <option value="10">زون 10 (Zone 10)</option>
+                      </select>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Add New Country Action Panel */}
+              <div className="border-t border-slate-100 pt-3.5 space-y-3">
+                <div className="flex items-center gap-1">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                  <span className="text-[11px] font-black text-slate-800">➕ إضافة دولة جديدة للنظام والموقع:</span>
+                </div>
+
+                <form onSubmit={handleAddNewCountry} className="space-y-3.5 bg-slate-50/40 p-3 rounded-xl border border-slate-100 text-right">
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[9px] font-semibold text-slate-500 mb-1">رمز ISO الثنائي (TR, CA...):</label>
+                      <input
+                        type="text"
+                        value={newCountryCode}
+                        onChange={(e) => setNewCountryCode(e.target.value)}
+                        placeholder="مثال: IQ"
+                        maxLength={2}
+                        className="w-full rounded-lg border border-slate-200 bg-white p-1.5 text-xs text-center font-mono font-bold uppercase text-slate-800 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[9px] font-semibold text-slate-500 mb-1">علم الدولة (Emoji):</label>
+                      <input
+                        type="text"
+                        value={newCountryFlag}
+                        onChange={(e) => setNewCountryFlag(e.target.value)}
+                        placeholder="مثال: 🇮🇶"
+                        className="w-full rounded-lg border border-slate-200 bg-white p-1.5 text-xs text-center text-slate-800 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div>
+                      <label className="block text-[9px] font-semibold text-slate-500 mb-1">اسم الدولة (بالعربية):</label>
+                      <input
+                        type="text"
+                        value={newCountryNameAr}
+                        onChange={(e) => setNewCountryNameAr(e.target.value)}
+                        placeholder="مثال: جمهورية العراق"
+                        className="w-full rounded-lg border border-slate-200 bg-white py-1.5 px-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[9px] font-semibold text-slate-500 mb-1">اسم الدولة (بالأجنبية En):</label>
+                      <input
+                        type="text"
+                        value={newCountryNameEn}
+                        onChange={(e) => setNewCountryNameEn(e.target.value)}
+                        placeholder="مثال: Iraq"
+                        className="w-full rounded-lg border border-slate-200 bg-white py-1.5 px-2.5 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[9px] font-semibold text-slate-500 mb-1">تعيين زون الشحن الافتراضي:</label>
+                    <select
+                      value={newCountryZone}
+                      onChange={(e) => setNewCountryZone(e.target.value)}
+                      className="w-full rounded-lg border border-slate-200 bg-white p-1.5 text-[11px] font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    >
+                      <option value="غير محدد">بلا زون حالياً</option>
+                      <option value="1">زون 1 (Zone 1)</option>
+                      <option value="2">زون 2 (Zone 2)</option>
+                      <option value="3">زون 3 (Zone 3)</option>
+                      <option value="4">زون 4 (Zone 4)</option>
+                      <option value="5">زون 5 (Zone 5)</option>
+                      <option value="6">زون 6 (Zone 6)</option>
+                      <option value="7">زون 7 (Zone 7)</option>
+                      <option value="8">زون 8 (Zone 8)</option>
+                      <option value="9">زون 9 (Zone 9)</option>
+                      <option value="10">زون 10 (Zone 10)</option>
+                    </select>
+                  </div>
+
+                  {newCountryStatusMsg && (
+                    <div className={`p-2 rounded-lg text-[10px] font-bold flex items-center gap-1.5 border ${
+                      newCountryStatusMsg.type === 'success'
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-100'
+                        : 'bg-red-50 text-red-800 border-red-100'
+                    }`}>
+                      <span>{newCountryStatusMsg.text}</span>
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    className="w-full rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold py-2 text-[11px] transition flex items-center justify-center gap-1 border-0 shadow-sm cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>تسجيل الدولة وتنشيط مساراتها</span>
+                  </button>
+                </form>
+              </div>
+
+            </div>
+
+            {/* Zone rates Weight bracket pricing - taking 8 cols */}
+            <div className="lg:col-span-8 rounded-xl border border-slate-100 bg-white p-4 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-50 pb-2">
+                <div>
+                  <h5 className="text-xs font-bold text-slate-800">تعرفة شرائح الأوزان المعتمدة بين الزونات</h5>
+                  <p className="text-[10px] text-slate-400 mt-0.5">تسعير الزون من وإلى مقابل الوزن للناقل</p>
+                </div>
+                
+                <button
+                  id="trigger-show-bracket-form"
+                  type="button"
+                  onClick={() => setShowBracketCreateForm(!showBracketCreateForm)}
+                  className="rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-1 px-3 text-[10px] flex items-center gap-1.5 transition shadow-sm font-sans"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>إضافة سعر شريحة وزن للزون</span>
+                </button>
+              </div>
+
+              {/* Bracket creation Manual Form Overlay */}
+              {showBracketCreateForm && (
+                <form onSubmit={handleCreateZoneRate} className="rounded-xl border border-indigo-150 bg-indigo-50/20 p-4 space-y-4">
+                  <h6 className="text-[11px] font-bold text-indigo-900 border-b border-indigo-100/50 pb-1">إضافة سعر شريحة للزون يدوياً</h6>
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-6 items-end">
+                    <div>
+                      <label className="block text-[9px] text-slate-500 mb-0.5 font-sans">من زون (From Zone)</label>
+                      <input
+                        type="text"
+                        value={bracketFromZone}
+                        onChange={(e) => setBracketFromZone(e.target.value)}
+                        placeholder="مثال: 1"
+                        className="w-full rounded border border-slate-200 bg-white p-1.5 text-xs text-center font-bold text-slate-800 font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[9px] text-slate-500 mb-0.5 font-sans">إلى زون (To Zone)</label>
+                      <input
+                        type="text"
+                        value={bracketToZone}
+                        onChange={(e) => setBracketToZone(e.target.value)}
+                        placeholder="مثال: 2"
+                        className="w-full rounded border border-slate-200 bg-white p-1.5 text-xs text-center font-bold text-slate-800 font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[9px] text-slate-500 mb-0.5 font-sans">الناقل</label>
+                      <select
+                        value={bracketCarrier}
+                        onChange={(e) => setBracketCarrier(e.target.value)}
+                        className="w-full rounded border border-slate-200 bg-white p-1.5 text-[11px] text-slate-850"
+                      >
+                        {carriers.map(c => (
+                          <option key={`bq-carrier-${c.id}`} value={c.id}>{c.name}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[9px] text-slate-500 mb-0.5 font-sans">أقصى وزن شريحة (كجم)</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        value={bracketWeight}
+                        onChange={(e) => setBracketWeight(parseFloat(e.target.value) || 0.5)}
+                        className="w-full rounded border border-slate-200 bg-white p-1.5 text-xs text-center font-mono font-bold text-slate-800"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[9px] text-slate-500 mb-0.5 font-sans">السعر الإجمالي (ر.س)</label>
+                      <input
+                        type="number"
+                        value={bracketPrice}
+                        onChange={(e) => setBracketPrice(parseInt(e.target.value) || 0)}
+                        className="w-full rounded border border-slate-200 bg-white p-1.5 text-xs text-center font-mono font-bold text-slate-800"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[9px] text-slate-500 mb-0.5 font-sans">المدة المتوقعة</label>
+                      <input
+                        type="text"
+                        value={bracketDays}
+                        onChange={(e) => setBracketDays(e.target.value)}
+                        className="w-full rounded border border-slate-200 bg-white p-1.5 text-xs font-bold text-slate-800"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex justify-end gap-2 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setShowBracketCreateForm(false)}
+                      className="rounded border border-slate-200 px-3 py-1 bg-white text-slate-500 hover:bg-slate-50 font-sans"
+                    >
+                      تراجع
+                    </button>
+                    <button
+                      type="submit"
+                      className="rounded bg-indigo-600 text-white px-4 py-1 font-bold hover:bg-indigo-700 font-sans"
+                    >
+                      حفظ وتسجيل السعر المخصص
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {/* Filters Search controls */}
+              <div className="flex flex-wrap items-center gap-2 bg-slate-50 p-2.5 rounded-lg border border-slate-100/50">
+                <Search className="h-3.5 w-3.5 text-slate-400" />
+                
+                <input
+                  id="search-from-zone-input"
+                  type="text"
+                  placeholder="من زون..."
+                  value={zoneRateSearchFromZone}
+                  onChange={(e) => setZoneRateSearchFromZone(e.target.value)}
+                  className="rounded border border-slate-200 bg-white px-2 py-1 text-xs w-20 text-center font-bold font-mono"
+                />
+
+                <input
+                  id="search-to-zone-input"
+                  type="text"
+                  placeholder="إلى زون..."
+                  value={zoneRateSearchToZone}
+                  onChange={(e) => setZoneRateSearchToZone(e.target.value)}
+                  className="rounded border border-slate-200 bg-white px-2 py-1 text-xs w-20 text-center font-bold font-mono"
+                />
+
+                <select
+                  value={zoneRateSearchCarrier}
+                  onChange={(e) => setZoneRateSearchCarrier(e.target.value)}
+                  className="rounded border border-slate-200 bg-white p-1 text-xs select-none"
+                >
+                  <option value="">كل الشركات (الكل)</option>
+                  {carriers.map(c => (
+                    <option key={`f-zr-carrier-${c.id}`} value={c.id}>{c.name}</option>
+                  ))}
+                </select>
+                
+                <span className="text-[10px] text-slate-400 font-bold mr-auto font-sans">
+                  المطابقة: {
+                    zoneRates.filter(zr => {
+                      const matchFrom = !zoneRateSearchFromZone || zr.fromZone.toString() === zoneRateSearchFromZone.trim();
+                      const matchTo = !zoneRateSearchToZone || zr.toZone.toString() === zoneRateSearchToZone.trim();
+                      const matchCarrier = !zoneRateSearchCarrier || zr.carrier === zoneRateSearchCarrier;
+                      return matchFrom && matchTo && matchCarrier;
+                    }).length
+                  } شرائح وزن
+                </span>
+              </div>
+
+              {/* Brackets Grid Table */}
+              <div className="overflow-x-auto rounded-xl border border-slate-100 shadow-sm bg-white">
+                <table className="w-full text-right text-xs border-collapse">
+                  <thead>
+                    <tr className="bg-slate-50 text-slate-500 border-b border-slate-100">
+                      <th className="p-3 font-semibold text-center">خط الزونات (من ⇄ إلى)</th>
+                      <th className="p-3 font-semibold text-center">الشركة</th>
+                      <th className="p-3 font-semibold text-center">أقصى وزن شريحة (كجم)</th>
+                      <th className="p-3 font-semibold text-center">السعر الإجمالي</th>
+                      <th className="p-3 font-semibold text-center">المدة الملتزم بها</th>
+                      <th className="p-3 font-semibold text-center w-24">إجراءات</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-center">
+                    {zoneRates.filter(zr => {
+                      const matchFrom = !zoneRateSearchFromZone || zr.fromZone.toString() === zoneRateSearchFromZone.trim();
+                      const matchTo = !zoneRateSearchToZone || zr.toZone.toString() === zoneRateSearchToZone.trim();
+                      const matchCarrier = !zoneRateSearchCarrier || zr.carrier === zoneRateSearchCarrier;
+                      return matchFrom && matchTo && matchCarrier;
+                    }).map((rate) => {
+                      const isEditing = editingZoneRateId === rate.id;
+                      return (
+                        <tr key={rate.id} className="hover:bg-slate-50/10 transition">
+                          <td className="p-3 whitespace-nowrap">
+                            <div className="flex items-center justify-center gap-1 font-bold font-sans">
+                              <span className="rounded bg-slate-100 text-slate-700 px-1.5 py-0.5 text-[10px]">Zone {rate.fromZone}</span>
+                              <span className="text-slate-400">⇄</span>
+                              <span className="rounded bg-indigo-50 text-indigo-700 px-1.5 py-0.5 text-[10px]">Zone {rate.toZone}</span>
+                            </div>
+                          </td>
+                          <td className="p-3 whitespace-nowrap">
+                            <span className="rounded px-2 py-0.5 font-bold uppercase text-[9px] bg-slate-100 text-slate-650 border font-sans">
+                              {rate.carrier}
+                            </span>
+                          </td>
+                          <td className="p-3 whitespace-nowrap font-mono">
+                            {isEditing ? (
+                              <input
+                                type="number"
+                                step="0.01"
+                                value={editZoneWeightLimit}
+                                onChange={(e) => setEditZoneWeightLimit(parseFloat(e.target.value) || 0)}
+                                className="w-16 rounded border text-center p-1 font-mono font-bold text-slate-850"
+                              />
+                            ) : (
+                              <span className="font-bold text-slate-700">حتى {rate.weightLimit} كجم</span>
+                            )}
+                          </td>
+                          <td className="p-3 whitespace-nowrap font-mono">
+                            {isEditing ? (
+                              <input
+                                type="number"
+                                value={editZonePrice}
+                                onChange={(e) => setEditZonePrice(parseInt(e.target.value) || 0)}
+                                className="w-16 rounded border text-center p-1 font-mono font-bold text-[#163A6E]"
+                              />
+                            ) : (
+                              <span className="font-extrabold text-[#163A6E]">{rate.price} ر.س</span>
+                            )}
+                          </td>
+                          <td className="p-3 whitespace-nowrap">
+                            {isEditing ? (
+                              <input
+                                type="text"
+                                value={editZoneDays}
+                                onChange={(e) => setEditZoneDays(e.target.value)}
+                                className="w-20 rounded border text-center p-1 text-slate-850 font-bold"
+                              />
+                            ) : (
+                              <span className="text-slate-405 font-bold">{rate.estimatedDays}</span>
+                            )}
+                          </td>
+                          <td className="p-3 whitespace-nowrap text-center">
+                            {isEditing ? (
+                              <div className="flex justify-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => saveEditZoneRate(rate.id)}
+                                  className="rounded bg-emerald-50 text-emerald-600 p-1"
+                                >
+                                  <Check className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingZoneRateId(null)}
+                                  className="rounded border text-slate-400 p-1 bg-white"
+                                >
+                                  <X className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            ) : (
+                              <div className="flex justify-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => startEditZoneRate(rate)}
+                                  className="rounded text-blue-600 hover:bg-slate-50 p-1"
+                                >
+                                  <Edit2 className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => deleteZoneRate(rate.id)}
+                                  className="rounded text-red-500 hover:bg-slate-50 p-1"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+          </div>
+
+        </div>
+      ) : activeTab === 'orders' ? (
+        /* CUSTOMER ORDERS & PAYMENTS MANAGEMENT SUB-TAB */
+        <div className="space-y-4">
+          <div className="flex items-center gap-2 text-slate-500 p-4 rounded-xl border border-blue-50 bg-blue-50/20 text-xs text-slate-650 leading-relaxed mb-1">
+            <Info className="h-5 w-5 text-blue-600 shrink-0" />
+            <span>
+              قائمة طلبات الشحن المصرفية المقدمة من العملاء. يمكنك التحقق من صورة الإيصال وإصدار بوليصة شحن أو تعديل معلومات الشحنة والأسعار بما تقتضيه المصلحة التشغيلية واللوجستية.
+            </span>
+          </div>
+
+          {/* Filters Bar */}
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-slate-50 p-4 rounded-xl border border-slate-100 select-none">
+            <div className="flex flex-wrap items-center gap-2 flex-1">
+              <Search className="h-4 w-4 text-slate-400 shrink-0" />
+              
+              <input
+                id="search-order-input"
+                type="text"
+                placeholder="البحث برقم الطلب، اسم المستلم، البريد..."
+                value={orderSearchText}
+                onChange={(e) => setOrderSearchText(e.target.value)}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-705 w-full md:w-64 focus:outline-none focus:ring-1 focus:ring-blue-300"
+              />
+
+              <select
+                id="order-status-filter"
+                value={orderFilterStatus}
+                onChange={(e) => setOrderFilterStatus(e.target.value)}
+                className="rounded-lg border border-slate-200 bg-white p-1.5 text-xs text-slate-700"
+              >
+                <option value="">كل حالات الدفع (الكل)</option>
+                <option value="pending">في انتظار التدقيق ومراجعة الحوالة</option>
+                <option value="confirmed">تم التأكيد وإصدار البوليصة</option>
+                <option value="cancelled">ملغي ومرفوض</option>
+              </select>
+
+              <select
+                id="order-carrier-filter"
+                value={orderFilterCarrier}
+                onChange={(e) => setOrderFilterCarrier(e.target.value)}
+                className="rounded-lg border border-slate-200 bg-white p-1.5 text-xs text-slate-700"
+              >
+                <option value="">كل شركات الناقل (الكل)</option>
+                {carriers.map((c) => (
+                  <option key={`order-filter-carrier-${c.id}`} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            
+            <div className="text-[10px] text-slate-400 font-bold">
+              مجموع الطلبات المفلترة: {filteredOrders.length}
+            </div>
+          </div>
+
+          {/* Orders Table Grid */}
+          <div className="overflow-x-auto rounded-xl border border-slate-100 shadow-sm bg-white">
+            <table className="w-full text-right text-xs border-collapse">
+              <thead>
+                <tr className="bg-slate-50 text-slate-500 border-b border-slate-100">
+                  <th className="p-4 font-black">رقم وتاريخ الطلب</th>
+                  <th className="p-4 font-black">العميل والمستلم ودليل التوصيل</th>
+                  <th className="p-4 font-black">تفاصيل الطرد والناقل</th>
+                  <th className="p-4 font-black">إيصال الدفع البنكي</th>
+                  <th className="p-4 font-black">التكلفة والرسوم</th>
+                  <th className="p-4 font-black">الحالة والبوليصة</th>
+                  <th className="p-4 font-black text-center w-36">إجراءات التحكم والتدقيق</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredOrders.length > 0 ? (
+                  filteredOrders.map((order) => (
+                    <tr key={order.id} className="hover:bg-slate-50/10 transition duration-150">
+                      {/* ID & Date */}
+                      <td className="p-4 whitespace-nowrap">
+                        <div className="font-bold text-blue-900 leading-tight text-xs font-mono">{order.id}</div>
+                        <div className="text-[10px] text-slate-400 mt-1 font-mono">
+                          {new Date(order.createdAt).toLocaleString('ar-EG', {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            year: 'numeric',
+                            month: 'numeric',
+                            day: 'numeric',
+                          })}
+                        </div>
+                      </td>
+
+                      {/* Customer & Recipient */}
+                      <td className="p-4 whitespace-normal max-w-xs">
+                        {/* Sender details */}
+                        <div className="rounded-lg bg-indigo-50/40 border border-indigo-100 p-2 mb-2 space-y-0.5 text-right text-xs">
+                          <span className="text-[9px] font-black text-indigo-800 block mb-0.5">📦 من (المرسل):</span>
+                          {order.senderName ? (
+                            <>
+                              <div className="font-black text-slate-800 text-[10px] leading-tight">{order.senderName}</div>
+                              <div className="text-[9.5px] text-slate-600 font-mono leading-none">{order.senderPhone}</div>
+                              <div className="text-[9.5px] text-slate-500 leading-normal max-w-xs line-clamp-2" title={order.senderAddress}>{order.senderAddress}</div>
+                            </>
+                          ) : (
+                            <span className="text-[9.5px] text-slate-400 italic">بدون بيانات مرسل إضافية</span>
+                          )}
+                          <div className="text-[9px] text-slate-400 font-mono pt-1 border-t border-slate-100 mt-1">
+                            حساب المرسل: {order.userEmail}
+                          </div>
+                        </div>
+
+                        {/* Recipient details */}
+                        <div className="rounded-lg bg-blue-50/30 border border-blue-100 p-2 space-y-0.5 text-right text-xs">
+                          <span className="text-[9px] font-black text-blue-800 block mb-0.5">📍 إلى (المستلم):</span>
+                          <div className="font-black text-slate-800 text-[10px] leading-tight">{order.recipientName}</div>
+                          <div className="text-[9.5px] text-slate-600 font-mono leading-none">{order.recipientPhone}</div>
+                          <div className="text-[9.5px] text-slate-500 leading-normal max-w-xs line-clamp-2" title={order.recipientAddress}>{order.recipientAddress}</div>
+                        </div>
+
+                        {order.recipientShortAddress && (
+                          <div className="mt-1 font-bold text-[9px] text-sky-700 bg-sky-50 px-1.5 py-0.5 rounded border border-sky-200/40 max-w-max flex items-center gap-0.5">
+                            <span>🇸🇦 العنوان المختصر:</span>
+                            <span className="font-mono">{order.recipientShortAddress}</span>
+                          </div>
+                        )}
+                        {order.pickupDate && (
+                          <div className="mt-1 font-bold text-[9px] text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-150/40 max-w-max flex items-center gap-0.5">
+                            <span>📅 بيكاب:</span>
+                            <span>{order.pickupDate} ({order.pickupTime})</span>
+                          </div>
+                        )}
+                        {order.shipmentContent && (
+                          <div className="mt-1 font-medium text-[9.5px] text-slate-800 bg-slate-100 px-2 py-0.5 rounded border border-slate-200 max-w-max flex items-center gap-1">
+                            <span className="font-bold text-slate-500">📋 المحتوى:</span>
+                            <span>{order.shipmentContent}</span>
+                          </div>
+                        )}
+                        {order.itemsCost !== undefined && order.itemsCost !== null && (
+                          <div className="mt-1 font-medium text-[9.5px] text-slate-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100 max-w-max flex items-center gap-1">
+                            <span className="font-bold text-emerald-600">💰 القيمة:</span>
+                            <span className="font-mono font-bold text-emerald-700">{order.itemsCost} ريال</span>
+                          </div>
+                        )}
+                      </td>
+
+                      {/* Package and Carrier Details */}
+                      <td className="p-4 whitespace-nowrap">
+                        {(() => {
+                          const c = carriers.find((ca) => ca.id === order.carrier);
+                          const isHex = c?.color.startsWith('#');
+                          const mainColor = isHex ? c?.color : undefined;
+                          return (
+                            <span
+                              className="rounded-md px-2 py-0.5 text-[10px] font-black uppercase inline-block border pr-1.5"
+                              style={{
+                                backgroundColor: isHex ? `${mainColor}10` : undefined,
+                                color: isHex ? mainColor : undefined,
+                                borderColor: isHex ? `${mainColor}25` : undefined,
+                              }}
+                            >
+                              {c ? c.name : order.carrier.toUpperCase()}
+                            </span>
+                          );
+                        })()}
+                        
+                        <div className="font-mono text-[11px] font-bold text-slate-700 mt-1.5 flex items-center gap-1">
+                          <span>{order.weight} كجم</span>
+                          {(order.packages && order.packages.length > 1) && (
+                            <span className="text-[9px] text-blue-700 bg-blue-50 px-1 py-0.2 rounded font-sans">
+                              ({order.packages.length} كرتون)
+                            </span>
+                          )}
+                        </div>
+                        {order.packages && order.packages.length > 1 ? (
+                          <div className="space-y-0.5 mt-1 border-t border-slate-100 pt-1 text-[9px] text-slate-500 font-mono">
+                            {order.packages.map((pkg, idx) => (
+                              <div key={pkg.id}>
+                                ك{idx+1}: {pkg.weight}كج ({pkg.length}×{pkg.width}×{pkg.height} {order.unit === 'inch' ? 'إنش' : 'سم'})
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <div className="text-[10px] text-slate-400 mt-0.5 font-sans leading-none">
+                            {order.length}×{order.width}×{order.height} {order.unit === 'inch' ? 'إنش' : 'سم'}
+                          </div>
+                        )}
+                      </td>
+
+                      {/* Bank Receipt (Interactive Lightbox) */}
+                      <td className="p-4 whitespace-nowrap">
+                        {order.receiptImage ? (
+                          <div className="relative group overflow-hidden h-12 w-16 rounded border border-slate-200 bg-slate-50 cursor-zoom-in" onClick={() => setLightboxImageUrl(order.receiptImage)}>
+                            <img
+                              src={order.receiptImage}
+                              alt="إيصال"
+                              referrerPolicy="no-referrer"
+                              className="h-full w-full object-cover group-hover:scale-105 transition"
+                            />
+                            <div className="absolute inset-0 bg-slate-900/10 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
+                              <Eye className="h-4.5 w-4.5 text-white drop-shadow-sm font-semibold" />
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="text-[10px] text-red-500 font-bold border border-red-100 bg-red-50 py-1 px-2 rounded max-w-fit leading-none">لا يوجد إيصال!</div>
+                        )}
+                      </td>
+
+                      {/* Price / Bank */}
+                      <td className="p-4 whitespace-nowrap font-mono text-right">
+                        <div className="font-black text-slate-800 text-xs text-[#163A6E]">{order.price} ر.س</div>
+                        <div className="text-[9px] text-slate-400 font-sans mt-1 leading-normal max-w-[120px] truncate" title={order.bankAccount}>
+                          {order.bankAccount.split(' - ')[0]}
+                        </div>
+                      </td>
+
+                      {/* Status Badges and Waybill Info */}
+                      <td className="p-4 whitespace-normal">
+                        {order.status === 'confirmed' ? (
+                          <div className="space-y-1">
+                            <span className="inline-flex items-center gap-1 rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-black text-emerald-700 border border-emerald-100">
+                              <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+                              <span>تم التأكيد والشحن</span>
+                            </span>
+                            
+                            {order.waybillNumber && (
+                              <div className="rounded bg-slate-50 border border-slate-200 p-1 text-[10px] text-slate-700 max-w-[160px]">
+                                <div className="font-bold flex items-center justify-between gap-1 leading-none">
+                                  <span className="shrink-0 text-[8px] text-slate-400">البوليصة:</span>
+                                  <span className="font-mono text-slate-800 select-all font-bold">{order.waybillNumber}</span>
+                                </div>
+                                {order.waybillFile && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setLightboxImageUrl(order.waybillFile || null)}
+                                    className="text-[9px] text-blue-600 hover:underline mt-1 font-bold flex items-center gap-0.5 justify-center leading-none"
+                                  >
+                                    <FileText className="h-2.5 w-2.5" />
+                                    <span>معاينة مستند المسار</span>
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        ) : order.status === 'cancelled' ? (
+                          <span className="inline-flex items-center gap-1 rounded bg-red-50 px-2 py-0.5 text-[10px] font-black text-red-700 border border-red-100">
+                            <XCircle className="h-3 w-3 text-red-600" />
+                            <span>طلب شحن ملغي</span>
+                          </span>
+                        ) : (
+                          <div className="space-y-1">
+                            <span className="inline-flex items-center gap-1 rounded bg-amber-50 px-2 py-0.5 text-[10px] font-black text-amber-700 border border-amber-100 animate-pulse">
+                              <Clock className="h-3 w-3 text-amber-600" />
+                              <span>بانتظار التحصيل ومراجعة الحوالة</span>
+                            </span>
+                          </div>
+                        )}
+                      </td>
+
+                      {/* Interactive Controls & Waybill Management Area */}
+                      <td className="p-4 whitespace-nowrap text-center">
+                        <div className="flex flex-col gap-1 md:flex-row md:justify-center">
+                          {/* Confirm Payment trigger */}
+                          {order.status !== 'confirmed' && (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenConfirmOverlay(order)}
+                              className="rounded bg-blue-600 hover:bg-blue-700 text-white py-1 px-2 text-[10px] font-bold transition flex items-center justify-center gap-1"
+                            >
+                              <CheckCircle2 className="h-3 w-3" />
+                              <span>تأكيد وإصدار بوليصة</span>
+                            </button>
+                          )}
+                          
+                          {/* Edit Details Trigger */}
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEditOrder(order)}
+                            className="rounded border border-slate-200 hover:bg-slate-50 text-slate-655 py-1 px-2 text-[10px] font-bold transition flex items-center justify-center gap-1"
+                            title="تعديل تفاصيل الطلب والبوليصة"
+                          >
+                            <Edit2 className="h-3 w-3 text-blue-600" />
+                            <span>تعديل الطلب</span>
+                          </button>
+
+                          {/* Cancel Order trigger */}
+                          {order.status === 'pending' && (
+                            <button
+                              type="button"
+                              onClick={() => cancelOrderPayment(order)}
+                              className="rounded border border-red-100 hover:bg-red-50 text-red-500 py-1 px-2 text-[10px] font-bold transition flex items-center justify-center"
+                              title="رفض الحوالة وإلغاء الطلب"
+                            >
+                              إلغاء
+                            </button>
+                          )}
+
+                          {/* Delete Order completely */}
+                          <button
+                            type="button"
+                            onClick={() => deleteOrder(order.id)}
+                            className="rounded hover:bg-slate-100 text-slate-400 p-1 flex items-center justify-center"
+                            title="حذف السجل نهائياً"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={7} className="p-12 text-center text-slate-400 font-bold">
+                      لا توجد طلبات مصرفية حالية مسجلة تطابق محركات البحث الحالية.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : activeTab === 'shipments' ? (
+        /* SAVED REQUESTS LOG PANEL SUB-TAB (Estimates log) */
+        <div className="space-y-4">
+          <div className="flex items-center gap-2 text-slate-500 p-4 rounded-xl border border-blue-50 bg-blue-50/20 text-xs text-slate-600 leading-normal mb-2">
+            <Info className="h-5 w-5 text-blue-500 shrink-0" />
+            <span>
+              قائمة التوثيق بجميع الشحنات التي قام العملاء باستعلامها وحفظها كخيارات شحن ملهمة.
+            </span>
+          </div>
+
+          <div className="overflow-x-auto rounded-xl border border-slate-100 shadow-sm">
+            <table className="w-full text-right text-xs border-collapse">
+              <thead>
+                <tr className="bg-slate-50 text-slate-500 border-b border-slate-100 select-none">
+                  <th className="p-4 font-semibold">بريد المستخدم</th>
+                  <th className="p-4 font-semibold">المنشأ ⇄ الوجهة</th>
+                  <th className="p-4 font-semibold">أبعاد الطرد والوزن الدقيق</th>
+                  <th className="p-4 font-semibold">الوزن المعتمد للتسعير</th>
+                  <th className="p-4 font-semibold">الأسعار المصاحبة (الشركاء المتاحين)</th>
+                  <th className="p-4 font-semibold text-left">تاريخ الطلب والتوثيق</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {savedShipments.length > 0 ? (
+                  savedShipments.map((ship) => (
+                    <tr key={ship.id} className="hover:bg-slate-50/50 transition">
+                      <td className="p-4 whitespace-nowrap font-mono font-bold text-slate-705 text-blue-700">
+                        {ship.userEmail || 'ضيف مجهول'}
+                      </td>
+                      <td className="p-4 whitespace-nowrap">
+                        <div className="flex items-center gap-1">
+                          <span>{getCountryName(ship.fromCountry)}</span>
+                          <span className="text-slate-400">⇄</span>
+                          <span>{getCountryName(ship.toCountry)}</span>
+                        </div>
+                      </td>
+                      <td className="p-4 font-mono text-slate-550 whitespace-nowrap">
+                        <div className="font-semibold text-slate-800">{ship.weight} كجم</div>
+                        <div className="text-[10px] text-slate-400 mt-0.5">
+                          {ship.length} × {ship.width} × {ship.height} {ship.unit === 'inch' ? 'إنش' : 'سم'}
+                        </div>
+                      </td>
+                      <td className="p-4 font-mono whitespace-nowrap text-emerald-700 font-bold">
+                        <div>{ship.ratedWeight} كجم</div>
+                        <div className="text-[9px] text-slate-400 font-sans mt-0.5">
+                          حجمي: {ship.volumetricWeight} كجم
+                        </div>
+                      </td>
+                      <td className="p-4 whitespace-nowrap font-mono">
+                        <div className="flex flex-col gap-1 text-[10px]">
+                          {ship.results.map((res) => (
+                            <div key={`${ship.id}-${res.carrier}`} className="flex justify-between gap-3 text-[11px] leading-none">
+                              <span className="font-bold text-slate-400 uppercase">{res.carrier}:</span>
+                              <span className="font-bold text-slate-800">{res.price} ر.س</span>
+                            </div>
+                          ))}
+                        </div>
+                      </td>
+                      <td className="p-4 whitespace-nowrap font-mono text-slate-400 text-left">
+                        {new Date(ship.createdAt).toLocaleString('ar-EG', {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                          year: 'numeric',
+                          month: 'numeric',
+                          day: 'numeric',
+                        })}
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={6} className="p-8 text-center text-slate-400 font-medium">
+                      لا توجد شحنات محفوظة مسجلة في سجل النظام حتى الآن.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : (
+        /* CARRIERS & DYNAMIC PARTNERS MANAGEMENT SUB-TAB */
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3" dir="rtl">
+          {/* List of registered carriers */}
+          <div className="lg:col-span-2 space-y-4">
+            <div className="flex items-center gap-2 text-slate-500 p-4 rounded-xl border border-blue-50 bg-blue-50/20 text-xs text-slate-650 leading-relaxed mb-1">
+              <Info className="h-5 w-5 text-blue-600 shrink-0" />
+              <span>
+                إدارة بوابات شركات الشحن المفعلة على محرك الأسعار في شوب قيت. يمكنك إيقاف تفعيل أي شركة مؤقتاً لحجبها عن العملاء، أو دمج شراكات نقل جديدة بكامل خياراتها الافتراضية.
+              </span>
+            </div>
+
+            {/* NEW: Global & Carrier Specific Profit Margin Settings Panel */}
+            <div className="rounded-2xl border border-sky-100 bg-gradient-to-br from-sky-50 to-white p-5 shadow-sm space-y-4 mb-4 text-right">
+              <div className="flex items-center justify-between border-b border-sky-100 pb-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="h-9 w-9 rounded-xl bg-sky-600 text-white flex items-center justify-center shadow-sm">
+                    <TrendingUp className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-black text-slate-850">إعدادات هوامش الأرباح المضافة للمنصة والشركات (Mazen Margins)</h4>
+                    <p className="text-[10px] text-slate-400">تعديل النسبة التلقائي والمخصص المفروض عند احتساب عروض الأسعار للعملاء</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Grid: Global Margins + Company Specifics */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                
+                {/* Right: Master Margin (Used as default fallback) */}
+                <div className="lg:col-span-4 bg-white/70 p-4 rounded-xl border border-sky-100/60 space-y-3">
+                  <span className="text-[11px] font-black text-slate-700 block">📢 الهامش الافتراضي للمنصة (الاحتياطي)</span>
+                  <p className="text-[10px] text-slate-500 leading-relaxed font-sans">
+                    يُطبق تلقائياً كـ (نسبة مئوية) على أي ناقل شحن لم يتم تحديد هامش مخصص له في الجدول المجاور.
+                  </p>
+                  <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl p-2 select-none">
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={profitMargin}
+                      onChange={(e) => setProfitMargin(Math.max(0, parseFloat(e.target.value) || 0))}
+                      className="w-full text-center font-mono font-black text-slate-800 bg-transparent focus:outline-none text-sm"
+                      placeholder="15"
+                    />
+                    <span className="text-xs text-slate-450 font-bold shrink-0 border-r pr-2">% نسبة</span>
+                  </div>
+                </div>
+
+                {/* Left: Per Carrier Specific Margins Grid */}
+                <div className="lg:col-span-8 bg-white/80 p-4 rounded-xl border border-sky-150/60 space-y-3.5 w-full">
+                  <span className="text-[11px] font-black text-slate-700 block">💼 هوامش الأرباح المخصصة لكل شركة شحن على حدة</span>
+                  
+                  <div className="space-y-3 max-h-[280px] overflow-y-auto pr-1">
+                    {carriers.map((carrier) => {
+                      const isHex = carrier.color.startsWith('#');
+                      const bgCol = isHex ? carrier.color : '#2563eb';
+                      const pType = carrier.profitType || 'percentage';
+                      const pVal = carrier.profitValue !== undefined ? carrier.profitValue : '';
+
+                      return (
+                        <div key={`profit-setting-${carrier.id}`} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-2.5 rounded-lg border border-slate-100 bg-slate-50/40 hover:bg-slate-50 transition">
+                          <div className="flex items-center gap-2.5">
+                            <div 
+                              className="h-8 w-8 rounded-lg flex items-center justify-center text-white font-extrabold text-xs shrink-0"
+                              style={{ backgroundColor: bgCol }}
+                            >
+                              {carrier.logoChar}
+                            </div>
+                            <div>
+                              <span className="text-xs font-bold text-slate-800 block leading-tight">{carrier.name}</span>
+                              <span className="text-[9px] text-slate-400 font-mono block">معرف: {carrier.id}</span>
+                            </div>
+                          </div>
+
+                          {/* Control Controls */}
+                          <div className="flex items-center gap-2 self-end sm:self-center">
+                            {/* Type toggle */}
+                            <div className="flex rounded-lg bg-white border p-0.5 shrink-0 font-sans">
+                              <button
+                                type="button"
+                                onClick={() => updateCarrierDetails(carrier.id, { profitType: 'percentage' })}
+                                className={`px-2 py-0.5 text-[8px] font-bold rounded-md transition ${pType !== 'fixed' ? 'bg-sky-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
+                              >
+                                نسبة (%)
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => updateCarrierDetails(carrier.id, { profitType: 'fixed' })}
+                                className={`px-2 py-0.5 text-[8px] font-bold rounded-md transition ${pType === 'fixed' ? 'bg-sky-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
+                              >
+                                ثابت (ر.س)
+                              </button>
+                            </div>
+
+                            {/* Value input */}
+                            <div className="flex items-center gap-1 bg-white border rounded-lg p-1 w-28">
+                              <input
+                                type="number"
+                                min={0}
+                                value={pVal}
+                                onChange={(e) => {
+                                  const val = e.target.value === '' ? undefined : Math.max(0, parseFloat(e.target.value) || 0);
+                                  updateCarrierDetails(carrier.id, { profitValue: val });
+                                }}
+                                className="w-full text-center font-mono font-bold text-slate-800 focus:outline-none text-[11px]"
+                                placeholder={`العام: ${profitMargin}`}
+                              />
+                              <span className="text-[9px] text-slate-400 font-medium shrink-0">
+                                {pType === 'fixed' ? 'ر.س' : '%'}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <p className="text-[9px] text-slate-450 leading-relaxed font-sans">
+                    💡 <strong>ملاحظة:</strong> إذا تركت قيمة هامش الربح لإحدى الشركات فارغة أو 0، فسيعتمد النظام تلقائياً على <strong>الهامش الاحتياطي العام للمنصة ({profitMargin}%)</strong>.
+                  </p>
+                </div>
+
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {carriers.map((carrier) => {
+                const isHex = carrier.color.startsWith('#');
+                const mainColor = isHex ? carrier.color : '#2563eb';
+                return (
+                  <div
+                    key={`carrier-manage-card-${carrier.id}`}
+                    className={`rounded-2xl border bg-white p-5 space-y-4 flex flex-col justify-between transition duration-200 ${
+                      carrier.isActive ? 'shadow-sm border-slate-100' : 'opacity-60 bg-slate-50 border-slate-250'
+                    }`}
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          <div
+                            className="h-10 w-10 rounded-xl flex items-center justify-center text-white font-extrabold shadow-sm text-sm"
+                            style={{ backgroundColor: mainColor }}
+                          >
+                            {carrier.logoChar}
+                          </div>
+                          <div>
+                            <h4 className="text-xs font-black text-slate-800 flex items-center gap-1.5 font-sans">
+                              <span>{carrier.name}</span>
+                              {carrier.isCustom && (
+                                <span className="text-[8px] bg-slate-100 text-slate-500 px-1 py-0.5 rounded border">شريك مخصص</span>
+                              )}
+                              {carrier.apiActive && (
+                                <span className="text-[8px] bg-emerald-50 text-emerald-600 px-1 py-0.5 rounded border border-emerald-100 font-bold">API نشط</span>
+                              )}
+                            </h4>
+                            <span className="text-[10px] text-slate-400 font-mono font-bold uppercase">{carrier.id}</span>
+                          </div>
+                        </div>
+
+                        {/* Toggle Pill status */}
+                        <button
+                          type="button"
+                          onClick={() => toggleCarrierStatus(carrier.id)}
+                          className="focus:outline-none cursor-pointer"
+                          title={carrier.isActive ? 'انقر لتعطيل الشركة' : 'انقر لتفعيل الشركة'}
+                        >
+                          {carrier.isActive ? (
+                            <div className="flex items-center gap-1 text-[10px] text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-100 font-bold">
+                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                              <span>نشط ومعتمد</span>
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-1 text-[10px] text-slate-400 bg-slate-100 px-2.5 py-1 rounded-full border border-slate-200 font-bold">
+                              <span>معطّل ومحجوب</span>
+                            </div>
+                          )}
+                        </button>
+                      </div>
+
+                      <p className="text-[10px] text-slate-400 leading-normal">{carrier.subtitle}</p>
+
+                      <div className="border-t border-slate-50 pt-3 space-y-1.5 select-none text-[10px]">
+                        <div className="flex justify-between">
+                          <span className="text-slate-400">التسعير بالوزن الإضافي:</span>
+                          <span className="font-mono font-bold text-slate-700">{carrier.defaultPricePerKg} ر.س / كجم زائد</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-slate-400">التسعير الأساسي المتوقع:</span>
+                          <span className="font-mono font-bold text-slate-705">{carrier.defaultBasePrice} ر.س (لأول كجم)</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-slate-400">المدة التقريبية للتوصيل:</span>
+                          <span className="font-bold text-slate-800">{carrier.defaultEstimatedDays}</span>
+                        </div>
+                      </div>
+
+                      {/* API Settings Section Toggle & Collapsible form */}
+                      <div className="mt-3 border-t border-slate-100 pt-3 space-y-2">
+                        <button
+                          type="button"
+                          onClick={() => setApiCardExpandedId(apiCardExpandedId === carrier.id ? null : carrier.id)}
+                          className={`w-full text-center text-[10px] font-bold py-1.5 rounded-lg flex items-center justify-center gap-1 border transition ${
+                            carrier.apiActive
+                              ? 'text-emerald-700 bg-emerald-50 border-emerald-200 hover:bg-emerald-100/50'
+                              : apiCardExpandedId === carrier.id
+                              ? 'text-indigo-700 bg-indigo-50 border-indigo-200'
+                              : 'text-slate-600 bg-slate-50 border-slate-200 hover:bg-slate-100'
+                          }`}
+                        >
+                          <Globe className="h-3 w-3 text-current shrink-0" />
+                          <span>إعدادات ربط API والربط التلقائي {carrier.apiActive ? '● نشط' : ''}</span>
+                        </button>
+
+                        {apiCardExpandedId === carrier.id && (
+                          <div className="bg-slate-50 p-3 rounded-xl border border-slate-200/50 space-y-2 text-right">
+                            <div className="flex items-center justify-between">
+                              <span className="text-[10px] text-slate-500 font-bold">بوابة تسعير API الحية</span>
+                              <label className="relative inline-flex items-center cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={!!carrier.apiActive}
+                                  onChange={(e) => updateCarrierDetails(carrier.id, { apiActive: e.target.checked })}
+                                  className="sr-only peer"
+                                />
+                                <div className="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-350 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-emerald-600"></div>
+                              </label>
+                            </div>
+
+                            <div className="space-y-1.5">
+                              <div>
+                                <label className="block text-[9px] text-slate-400 font-bold mb-0.5 font-sans">رابط خادم الاتصال (Endpoint URL)</label>
+                                <input
+                                  type="text"
+                                  placeholder="https://api.carrier.com/v1/rates"
+                                  value={carrier.apiEndpoint || ''}
+                                  onChange={(e) => updateCarrierDetails(carrier.id, { apiEndpoint: e.target.value })}
+                                  className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-[10px] font-mono text-left focus:outline-none"
+                                />
+                              </div>
+
+                              <div className="grid grid-cols-2 gap-2">
+                                <div>
+                                  <label className="block text-[9px] text-slate-400 font-bold mb-0.5 font-sans">مفتاح الوصول API Key</label>
+                                  <input
+                                    type="password"
+                                    placeholder="••••••••••••••"
+                                    value={carrier.apiKey || ''}
+                                    onChange={(e) => updateCarrierDetails(carrier.id, { apiKey: e.target.value })}
+                                    className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-[10px] font-mono focus:outline-none"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-[9px] text-slate-400 font-bold mb-0.5 font-sans">اسم المستخدم / المعرف</label>
+                                  <input
+                                    type="text"
+                                    placeholder="Username / ID"
+                                    value={carrier.apiUserName || ''}
+                                    onChange={(e) => updateCarrierDetails(carrier.id, { apiUserName: e.target.value })}
+                                    className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-[10px] font-mono focus:outline-none"
+                                  />
+                                </div>
+                              </div>
+
+                              <div className="grid grid-cols-2 gap-2">
+                                <div>
+                                  <label className="block text-[9px] text-slate-400 font-bold mb-0.5 font-sans">كلمة مرور البوابة</label>
+                                  <input
+                                    type="password"
+                                    placeholder="••••••••"
+                                    value={carrier.apiPassword || ''}
+                                    onChange={(e) => updateCarrierDetails(carrier.id, { apiPassword: e.target.value })}
+                                    className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-[10px] font-mono focus:outline-none"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block text-[9px] text-slate-400 font-bold mb-0.5 font-sans font-sans">رقم الحساب لدى الناقل</label>
+                                  <input
+                                    type="text"
+                                    placeholder="ACC1020304"
+                                    value={carrier.apiAccountNumber || ''}
+                                    onChange={(e) => updateCarrierDetails(carrier.id, { apiAccountNumber: e.target.value })}
+                                    className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-[10px] font-mono focus:outline-none"
+                                  />
+                                </div>
+                              </div>
+                            </div>
+
+                            <p className="text-[8.5px] text-slate-400 leading-tight font-sans">
+                              * تفعيل ربط API يلغي التسعيرة يدويًا ويقوم بحساب عروض الأسعار حياً وتحديثها مع إضافة هامش ربح الإدارة تلقائياً.
+                            </p>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Carrier Specific Profit Settings Toggle & Collapsible form */}
+                      <div className="mt-2 border-t border-slate-100 pt-2.5 space-y-2">
+                        <button
+                          type="button"
+                          onClick={() => setProfitCardExpandedId(profitCardExpandedId === carrier.id ? null : carrier.id)}
+                          className={`w-full text-center text-[10px] font-bold py-1.5 rounded-lg flex items-center justify-center gap-1 border transition ${
+                            (carrier.profitValue && carrier.profitValue > 0)
+                              ? 'text-sky-700 bg-sky-50 border-sky-200 hover:bg-sky-100/50'
+                              : profitCardExpandedId === carrier.id
+                              ? 'text-indigo-700 bg-indigo-50 border-indigo-200'
+                              : 'text-slate-600 bg-slate-50 border-slate-200 hover:bg-slate-100'
+                          }`}
+                        >
+                          <TrendingUp className="h-3 w-3 text-current shrink-0" />
+                          <span>تعديل هامش ربح {carrier.name} {(carrier.profitValue && carrier.profitValue > 0) ? `● (${carrier.profitValue} ${carrier.profitType === 'fixed' ? 'ر.س' : '%'})` : '● افتراضي'}</span>
+                        </button>
+
+                        {profitCardExpandedId === carrier.id && (
+                          <div className="bg-slate-50 p-3 rounded-xl border border-slate-200/50 space-y-3.5 text-right">
+                            <div className="flex items-center justify-between">
+                              <span className="text-[10px] text-slate-500 font-bold">طريقة حساب الربح للشركة</span>
+                              <div className="flex rounded-lg bg-white border p-0.5 max-w-xs shrink-0 font-sans">
+                                <button
+                                  type="button"
+                                  onClick={() => updateCarrierDetails(carrier.id, { profitType: 'percentage' })}
+                                  className={`px-2 py-0.5 text-[9px] font-bold rounded-md transition ${carrier.profitType !== 'fixed' ? 'bg-sky-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
+                                >
+                                  نسبة مئوية (%)
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => updateCarrierDetails(carrier.id, { profitType: 'fixed' })}
+                                  className={`px-2 py-0.5 text-[9px] font-bold rounded-md transition ${carrier.profitType === 'fixed' ? 'bg-sky-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
+                                >
+                                  مبلغ ثابت (ر.س)
+                                </button>
+                              </div>
+                            </div>
+
+                            <div>
+                              <div className="flex items-center justify-between gap-2">
+                                <label className="block text-[9px] text-slate-400 font-bold mb-0.5 font-sans">قيمة الهامش المضاف لهذه الشركة</label>
+                                <span className="text-[9px] text-sky-600 font-bold">
+                                  {carrier.profitType === 'fixed' ? 'مبلغ ثابت يضاف على الشحنة' : 'نسبة مئوية تضاف على قيمة الشحنة'}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-2 bg-white border rounded-xl p-2 select-none">
+                                <input
+                                  type="number"
+                                  min={0}
+                                  value={carrier.profitValue !== undefined ? carrier.profitValue : ''}
+                                  onChange={(e) => {
+                                    const val = Math.max(0, parseFloat(e.target.value) || 0);
+                                    updateCarrierDetails(carrier.id, { profitValue: val });
+                                  }}
+                                  className="w-full text-center font-mono font-black text-slate-800 focus:outline-none text-xs"
+                                  placeholder={carrier.profitType === 'fixed' ? 'مثال: 50' : 'مثال: 15'}
+                                />
+                                <span className="text-[10px] text-slate-450 font-bold shrink-0 border-r pr-2">
+                                  {carrier.profitType === 'fixed' ? 'ر.س ثابت' : '% نسبة مئوية'}
+                                </span>
+                              </div>
+                            </div>
+
+                            <p className="text-[8px] text-slate-450 leading-tight font-sans">
+                              * سيتم استخدام هذا الهامش المخصص لهذه الشركة بدلاً من هامش ربح المنصة الافتراضي الموحد ({profitMargin}%).
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-3 border-t border-slate-50/50 mt-1">
+                      <button
+                        type="button"
+                        onClick={() => toggleCarrierStatus(carrier.id)}
+                        className="text-[10px] font-bold text-indigo-600 hover:underline flex items-center gap-1 pr-1 font-sans"
+                      >
+                        {carrier.isActive ? 'إلغاء التفعيل المباشر' : 'تفعيل البوابة الآن'}
+                      </button>
+
+                      {carrier.isCustom && (
+                        <button
+                          type="button"
+                          onClick={() => deleteCarrier(carrier.id)}
+                          className="text-[10px] font-bold text-red-500 hover:text-red-700 flex items-center gap-1 pl-1 font-sans"
+                          title="حذف شركة الشحن نهائياً"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          <span>حذف الشراكة</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Form to create new dynamic carrier */}
+          <div className="rounded-2xl border border-slate-150/60 bg-white p-5 shadow-sm space-y-4">
+            <div className="border-b border-slate-100 pb-3">
+              <h4 className="text-xs font-black text-[#163A6E] flex items-center gap-1">
+                <Sparkles className="h-4.5 w-4.5 text-indigo-650" />
+                <span>تسجيل بوابة شريك شحن إضافي</span>
+              </h4>
+              <p className="text-[10px] text-slate-400 mt-1 leading-normal">
+                قم بتعبئة بيانات شريك الشحن لإدراجه فاعلاً في حساب الفروقات وتحديثات الأسعار المباشرة.
+              </p>
+            </div>
+
+            <form onSubmit={handleCreateCarrierSubmit} className="space-y-3.5 text-right">
+              <div>
+                <label className="block text-[10px] text-slate-500 mb-1 font-bold">المُعرّف بالإنجليزية (بدون مسافات)*</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="مثال: smsa, dhl-express"
+                  value={newCarrierId}
+                  onChange={(e) => setNewCarrierId(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50/10 px-3 py-1.5 text-xs font-mono text-left font-bold text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-400"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] text-slate-500 mb-1 font-bold">اسم الشركة المعتمد بالعربية*</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="مثال: سمسا إكسبريس - SMSA"
+                  value={newCarrierName}
+                  onChange={(e) => setNewCarrierName(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50/10 px-3 py-1.5 text-xs text-slate-800 font-bold focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-400"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] text-slate-500 mb-1 font-bold">الوصف التعريفي (البطاقة)</label>
+                <input
+                  type="text"
+                  placeholder="مثال: شحن اقتصادي وسريع لجميع مناطق ومحافظات المملكة"
+                  value={newCarrierSubtitle}
+                  onChange={(e) => setNewCarrierSubtitle(e.target.value)}
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50/10 px-3 py-1.5 text-xs text-slate-650 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-400"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[10px] text-slate-500 mb-1 font-bold">حرف شعار الشركة (1 حرف)*</label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={1}
+                    placeholder="مثال: S"
+                    value={newCarrierLogoChar}
+                    onChange={(e) => setNewCarrierLogoChar(e.target.value)}
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50/10 py-1.5 text-center text-xs font-extrabold uppercase text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-400"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] text-slate-500 mb-1 font-bold">لون الهوية البصرية الأساسية</label>
+                  <div className="flex gap-1">
+                    <input
+                      type="color"
+                      value={newCarrierColor}
+                      onChange={(e) => setNewCarrierColor(e.target.value)}
+                      className="h-7 w-8 rounded border border-slate-200 cursor-pointer p-0.5"
+                    />
+                    <input
+                      type="text"
+                      value={newCarrierColor}
+                      onChange={(e) => setNewCarrierColor(e.target.value)}
+                      className="w-full rounded-lg border border-slate-200 py-1 font-mono text-[10px] text-center text-slate-600"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="border-t border-slate-100/60 pt-3.5 my-1 text-slate-500 text-[10px]">خيارات التسعير الافتراضية كاحتياط</div>
+
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className="block text-[9px] text-slate-400 mb-1 leading-none">أساسي (لأول كجم)*</label>
+                  <input
+                    type="number"
+                    required
+                    value={newCarrierBasePrice}
+                    onChange={(e) => setNewCarrierBasePrice(parseInt(e.target.value) || 0)}
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50/10 p-1 text-center font-mono text-xs font-bold text-slate-800"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[9px] text-slate-400 mb-1 leading-none">زائد (لكل كجم مضاف)*</label>
+                  <input
+                    type="number"
+                    required
+                    value={newCarrierPricePerKg}
+                    onChange={(e) => setNewCarrierPricePerKg(parseInt(e.target.value) || 0)}
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50/10 p-1 text-center font-mono text-xs font-bold text-slate-800"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[9px] text-slate-450 mb-1 leading-none">المدة (عربي)*</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="مثال: 3-5 أيام"
+                    value={newCarrierEstimatedDays}
+                    onChange={(e) => setNewCarrierEstimatedDays(e.target.value)}
+                    className="w-full rounded-lg border border-slate-200 bg-slate-50/10 p-1 text-center text-xs text-slate-800 font-bold"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className="w-full rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold py-2.5 mt-4 text-xs transition shadow-sm tracking-wide flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="h-4 w-4" />
+                <span>ربط وإطلاق شريك الشحن فورا</span>
+              </button>
+            </form>
+          </div>
+
+          {/* Support and System Notification Settings */}
+          <div className="rounded-2xl border border-emerald-100 bg-emerald-50/10 p-5 shadow-sm space-y-4">
+            <div className="border-b border-emerald-100 pb-3">
+              <h4 className="text-xs font-black text-emerald-950 flex items-center gap-1.5 leading-none">
+                <span className="p-1.5 rounded-lg bg-emerald-600 text-white"><Phone className="h-3.5 w-3.5" /></span>
+                <span>إعدادات إشعار الإدارة والدعم الفني</span>
+              </h4>
+              <p className="text-[10px] text-slate-500 mt-1.5 leading-normal">
+                تحرير قنوات التواصل المعتمدة لعرضها للعملاء وإرسال تفاصيل الإيصالات بنجاح.
+              </p>
+            </div>
+
+            <div className="space-y-4" dir="rtl">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1.5">رقم الوتساب الإداري المباشر</label>
+                <input
+                  type="text"
+                  placeholder="مثال: 966508381153"
+                  value={adminWhatsApp}
+                  onChange={(e) => setAdminWhatsApp(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs font-sans font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500"
+                />
+                <span className="text-[9px] text-slate-450 mt-1 block leading-normal">
+                  اكتب الرقم مدمجاً برمز الدولة بدون أي فواصل أو علامة + ليتحول العميل له تلقائياً.
+                </span>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1.5">البريد الإلكتروني المعتمد للإدارة</label>
+                <input
+                  type="email"
+                  placeholder="مثال: shipgate2020@gmail.com"
+                  value={adminEmail}
+                  onChange={(e) => setAdminEmail(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs font-sans font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500"
+                />
+                <span className="text-[9px] text-slate-450 mt-1 block leading-normal">
+                  البريد الإلكتروني المخصص لتوجيه المعاملات عليه ومراجعته.
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Bank Transfer Details Settings */}
+          <div className="rounded-2xl border border-blue-100 bg-blue-50/10 p-5 shadow-sm space-y-4">
+            <div className="border-b border-blue-100 pb-3">
+              <h4 className="text-xs font-black text-blue-950 flex items-center gap-1.5 leading-none">
+                <span className="p-1.5 rounded-lg bg-blue-600 text-white"><Phone className="h-3.5 w-3.5" /></span>
+                <span>إعدادات الحساب البنكي الرسمي (لإيداع المدفوعات)</span>
+              </h4>
+              <p className="text-[10px] text-slate-500 mt-1.5 leading-normal">
+                قم بتحديث وتغيير معلومات الحساب المصرفي المعروض للعملاء في نافذة الدفع المصرفي لضمان تحويل المبالغ.
+              </p>
+            </div>
+
+            <div className="space-y-4" dir="rtl">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1.5">اسم المصرف / البنك</label>
+                <input
+                  type="text"
+                  placeholder="مثال: مصرف الراجحي"
+                  value={bankName}
+                  onChange={(e) => setBankName(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1.5">اسم صاحب الحساب المستفيد</label>
+                <input
+                  type="text"
+                  placeholder="مثال: مؤسسة بوابة شوب قيت للشحن اللوجستي"
+                  value={bankAccountName}
+                  onChange={(e) => setBankAccountName(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1.5">رقم الحساب الجاري</label>
+                <input
+                  type="text"
+                  placeholder="رقم الحساب المصرفي"
+                  value={bankAccountNumber}
+                  onChange={(e) => setBankAccountNumber(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs font-mono font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 text-right"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1.5">الآيبان الدولي (IBAN)</label>
+                <input
+                  type="text"
+                  placeholder="مثال: SA824000..."
+                  value={bankIban}
+                  onChange={(e) => setBankIban(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs font-mono font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 text-right"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'users' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6" dir="rtl">
+          {/* Right Column: Customers List */}
+          <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-100 p-5 shadow-sm space-y-4">
+            <div className="border-b border-slate-100 pb-3">
+              <h3 className="text-sm font-black text-slate-800 flex items-center gap-1.5">
+                <Database className="h-4.5 w-4.5 text-emerald-600 font-bold" />
+                <span>قائمة العملاء المعتمدين والحسابات</span>
+              </h3>
+              <p className="text-[10px] text-slate-400 mt-1 leading-normal">
+                تصفح مستخدمي بوابة شوب قيت، قم بتعطيل حساب، أو تعديل البيانات الشخصية ووضع ملاحظات سرية.
+              </p>
+            </div>
+
+            {/* Filter */}
+            <div className="relative">
+              <input
+                type="text"
+                value={userSearchText}
+                onChange={(e) => setUserSearchText(e.target.value)}
+                placeholder="ابحث باسم العميل أو بريده أو جواله..."
+                className="w-full rounded-xl border border-slate-205 bg-slate-50/50 p-2.5 pr-9 text-xs font-medium text-slate-800 focus:outline-none focus:ring-1 focus:ring-emerald-500 focus:bg-white"
+              />
+              <Search className="absolute right-3 top-3 h-4 w-4 text-slate-400" />
+            </div>
+
+            {/* Admin Security Settings Fast Toggler Box */}
+            <div className="bg-gradient-to-br from-indigo-50/55 to-slate-50 rounded-xl p-3 border border-indigo-100/60 flex flex-col gap-1.5 text-right">
+              <span className="text-[10px] font-black text-indigo-900 flex items-center gap-1 leading-none">
+                <span className="h-1.5 w-1.5 rounded-full bg-indigo-500 animate-pulse"></span>
+                <span>إدارة الصلاحيات والأمان والخصوصية:</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setSelectedUserEmail(null)}
+                className={`w-full rounded-lg py-1.5 px-3 text-xs font-extrabold transition flex items-center justify-center gap-1.5 cursor-pointer ${
+                  !selectedUserEmail
+                    ? 'bg-indigo-600 text-white shadow-sm'
+                    : 'bg-white text-indigo-700 hover:bg-slate-100 border border-indigo-100'
+                }`}
+              >
+                <Key className="h-3.5 w-3.5 shrink-0" />
+                <span>تغيير كلمة المرور وإضافة حسابات مساعدة</span>
+              </button>
+            </div>
+
+            {/* Clients Cards Scrollbox */}
+            <div className="space-y-3.5 max-h-[600px] overflow-y-auto pr-1">
+              {userAccounts
+                .filter(u => 
+                  u.email.toLowerCase().includes(userSearchText.toLowerCase()) || 
+                  (u.fullName && u.fullName.toLowerCase().includes(userSearchText.toLowerCase())) ||
+                  (u.phone && u.phone.includes(userSearchText))
+                )
+                .map((client) => {
+                  const clientOrders = orders.filter(o => o.userEmail === client.email);
+                  const isSelected = selectedUserEmail === client.email;
+                  
+                  return (
+                    <div
+                      key={client.email}
+                      onClick={() => {
+                        setSelectedUserEmail(client.email);
+                        // Reset shipment checklist upon selection switch to avoid spilling over
+                        setSelectedShipmentIds({});
+                      }}
+                      className={`rounded-xl p-3.5 border transition cursor-pointer text-right relative flex flex-col justify-between ${
+                        isSelected
+                          ? 'border-emerald-600 bg-emerald-50/20 ring-1 ring-emerald-600'
+                          : 'border-slate-150 hover:border-slate-205 bg-white shadow-sm'
+                      }`}
+                    >
+                      <div className="flex justify-between items-start">
+                        <div>
+                          <span className="text-xs font-black text-slate-850 block">
+                            {client.fullName || 'عميل مسجل جديد'}
+                          </span>
+                          <span className="text-[10px] font-mono text-slate-400 block mt-0.5">
+                            {client.email}
+                          </span>
+                        </div>
+                        <span className={`px-2 py-0.5 text-[9px] font-bold rounded-lg ${
+                          client.status === 'suspended'
+                            ? 'bg-red-50 text-red-600 border border-red-100'
+                            : 'bg-emerald-50 text-emerald-700 border border-emerald-100'
+                        }`}>
+                          {client.status === 'suspended' ? '🚫 معطل وموقف' : '✅ نشط فعال'}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 mt-3.5 pt-2.5 border-t border-slate-100/60 text-[10px] text-slate-500 font-sans">
+                        <div>
+                          <strong>الجوال:</strong> {client.phone || 'غير مدرج'}
+                        </div>
+                        <div className="text-left font-bold text-slate-600">
+                          📦 {clientOrders.length} شحنة بالنظام
+                        </div>
+                      </div>
+
+                      {client.notes && (
+                        <div className="mt-2 bg-slate-50 rounded-lg p-2 text-[9px] text-slate-500 font-medium line-clamp-1 border border-dashed border-slate-200">
+                          📌 {client.notes}
+                        </div>
+                      )}
+
+                      {/* Control buttons */}
+                      <div className="flex gap-1.5 justify-end mt-3 border-t border-slate-100/40 pt-2.5" onClick={e => e.stopPropagation()}>
+                        <button
+                          type="button"
+                          onClick={() => handleEditUserClick(client)}
+                          className="p-1 px-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[10px] font-bold text-slate-700 flex items-center gap-1 cursor-pointer"
+                        >
+                          <Edit2 className="h-3 w-3 text-slate-500" />
+                          <span>تعديل الحساب</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteUserAccount(client.email)}
+                          className="p-1 px-2 rounded-lg border border-red-100 bg-red-50 hover:bg-red-100 text-[10px] font-bold text-red-600 flex items-center gap-1 cursor-pointer"
+                        >
+                          <Trash2 className="h-3 w-3 text-red-500" />
+                          <span>حذف</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+
+              {userAccounts.length === 0 && (
+                <div className="text-center py-8 text-xs text-slate-400 font-bold">
+                  لا يوجد أي حسابات عملاء مسجلين حالياً.
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Left Column: Customer Detailed Workspace & Invoicing Panel */}
+          <div className="lg:col-span-7 space-y-6">
+            {selectedUserEmail ? (() => {
+              const client = userAccounts.find(x => x.email === selectedUserEmail);
+              if (!client) return null;
+              
+              const clientOrders = orders.filter(o => o.userEmail === client.email);
+              const selectedOrdersCount = clientOrders.filter(o => selectedShipmentIds[o.id]).length;
+
+              return (
+                <div className="space-y-6">
+                  {/* Card 1: Client profile & Private note updating */}
+                  <div className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm space-y-4 text-right">
+                    <div className="border-b border-slate-100 pb-3 flex justify-between items-center">
+                      <div>
+                        <h4 className="text-xs font-black text-emerald-950 uppercase">بيانات الملف الشخصي والملاحظات للمستفيد</h4>
+                        <p className="text-[10px] text-slate-400 mt-1">تعديل الملاحظات الإدارية السرية والاطلاع على رصيد الشحنات للعميل المعين</p>
+                      </div>
+                      <span className="text-xs font-black font-sans text-[#163A6E] bg-slate-100 rounded-xl px-3 py-1">
+                        {client.fullName || client.email}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4 text-xs font-medium text-slate-750">
+                      <div className="bg-slate-50/50 rounded-xl p-3 border">
+                        <span className="text-[10px] text-slate-400 font-bold block">البريد الإلكتروني للعميل</span>
+                        <span className="font-mono text-slate-800 font-bold block mt-1">{client.email}</span>
+                      </div>
+                      <div className="bg-slate-50/50 rounded-xl p-3 border">
+                        <span className="text-[10px] text-slate-400 font-bold block">رقم الجوال</span>
+                        <span className="font-mono text-slate-800 font-bold block mt-1">{client.phone || 'غير مسجل'}</span>
+                      </div>
+                    </div>
+
+                    {/* Private Notes Section */}
+                    <div className="space-y-2">
+                      <label className="block text-xs font-black text-slate-705">✍️ ملاحظات الإدارة الخاصة بالعميل (سرية وغير مرئية للعميل في واجهته):</label>
+                      <textarea
+                        rows={3}
+                        value={client.notes || ''}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setUserAccounts(prev => prev.map(u => u.email === client.email ? { ...u, notes: val } : u));
+                        }}
+                        placeholder="اكتب هنا الملاحظات الائتمانية الخاصة أو الخصومات، والملحوظات الداخلية للعميل..."
+                        className="w-full rounded-xl border border-slate-205 p-3 text-xs text-slate-850 font-medium bg-slate-50/20 focus:bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                      />
+                      <div className="flex items-center gap-1.5 text-[10px] text-emerald-700 font-semibold bg-emerald-50/50 rounded-lg p-2 border border-emerald-100">
+                        <Info className="h-4 w-4 shrink-0 text-emerald-600" />
+                        <span>سيتم حفظ الملاحظات تلقائياً في المتصفح وتأمينها للنطاق الإداري فقط.</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Card 2: Shipments List & Selection checkboxes */}
+                  <div className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm space-y-4 text-right">
+                    <div className="border-b border-slate-100 pb-3 flex justify-between items-center">
+                      <div>
+                        <h4 className="text-xs font-black text-blue-900 uppercase">سجل الشحنات والطلبات التابعة للعميل</h4>
+                        <p className="text-[10px] text-slate-400 mt-1">اختر الشحنات المعينة لإصدار فاتورة موحدة مجمعة للعميل يدوياً</p>
+                      </div>
+                      <span className="text-[10px] bg-red-50 text-red-750 font-black px-2 py-1 rounded-lg border border-red-100">
+                        القطع لحساب الفاتورة: {selectedOrdersCount} مختارة
+                      </span>
+                    </div>
+
+                    {/* Filtered shipments list */}
+                    <div className="space-y-3 max-h-[350px] overflow-y-auto pr-1">
+                      {clientOrders.map((order) => {
+                        const isChecked = !!selectedShipmentIds[order.id];
+                        
+                        return (
+                          <div
+                            key={order.id}
+                            className={`rounded-xl p-3 border transition flex items-start gap-3 text-right leading-relaxed ${
+                              isChecked
+                                ? 'border-blue-600 bg-blue-50/10'
+                                : 'border-slate-150 hover:bg-slate-50/40 bg-white'
+                            }`}
+                          >
+                            {/* Checkbox */}
+                            <div className="pt-0.5">
+                              <input
+                                type="checkbox"
+                                checked={isChecked}
+                                onChange={() => handleToggleShipmentSelection(order.id)}
+                                className="h-4 w-4 rounded text-blue-600 focus:ring-blue-500 border-slate-300 cursor-pointer"
+                              />
+                            </div>
+
+                            {/* Order Details Grid */}
+                            <div className="flex-1 space-y-2">
+                              <div className="flex justify-between items-center">
+                                <span className="text-xs font-black text-slate-800">
+                                  طلب شحن #{order.id} ({order.carrier.toUpperCase()})
+                                </span>
+                                <span className={`px-2 py-0.5 text-[9px] font-bold rounded ${
+                                  order.status === 'confirmed'
+                                    ? 'bg-emerald-50 text-emerald-800'
+                                    : order.status === 'cancelled'
+                                    ? 'bg-red-50 text-red-700'
+                                    : 'bg-amber-50 text-amber-800'
+                                }`}>
+                                  {order.status === 'confirmed' ? 'تم التأكيد وإصدار بوليصة' : order.status === 'cancelled' ? 'ملغي ومرفوض الحوالة' : 'في انتظار التحقق'}
+                                </span>
+                              </div>
+
+                              <div className="grid grid-cols-3 gap-2 text-[10px] text-slate-500 font-sans">
+                                <div>
+                                  <strong>المدى الدولي:</strong> {getCountryName(order.fromCountry)} ⇄ {getCountryName(order.toCountry)}
+                                </div>
+                                <div>
+                                  <strong>الوزن المعتمد:</strong> {order.ratedWeight} كجم
+                                </div>
+                                <div className="text-left font-bold text-[#163A6E] font-mono">
+                                  قيمة الشحن: {order.price} ر.س
+                                </div>
+                              </div>
+
+                              {/* Shipment Private notes editing */}
+                              <div className="pt-2 border-t border-slate-100/60 flex items-center gap-1.5">
+                                <span className="text-[10px] text-slate-400 font-bold shrink-0">📝 ملاحظة شحنة خاصة:</span>
+                                <input
+                                  type="text"
+                                  value={order.adminNotes || ''}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    setOrders(prev => prev.map(o => o.id === order.id ? { ...o, adminNotes: val } : o));
+                                  }}
+                                  placeholder="اكتب ملاحظة محددة لهذه الشحنة (مثال: شحن سريع، كرتون ثقيل...)"
+                                  className="flex-1 rounded-lg border border-slate-200 bg-slate-50/50 p-1 px-2 text-[10px] text-slate-700 focus:bg-white focus:outline-none"
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+
+                      {clientOrders.length === 0 && (
+                        <div className="text-center py-6 text-[11px] text-slate-400 font-bold">
+                          لا يوجد شحنات أو طلبات جارية لهذا العميل في النظام حالياً.
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Generate Action Button */}
+                    {selectedOrdersCount > 0 && (
+                      <div className="pt-4 border-t border-slate-100">
+                        <button
+                          type="button"
+                          onClick={() => handleGenerateInvoice(client.email)}
+                          className="w-full rounded-xl bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white font-extrabold py-3 text-xs transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-700/10 cursor-pointer"
+                        >
+                          <FileText className="h-4.5 w-4.5" />
+                          <span>إصدار فاتورة موحدة مجمعة لـ ({selectedOrdersCount}) شحنات مختارة</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })() : (
+              <div className="space-y-6" dir="rtl">
+                {/* 1. Admin Password Change Panel */}
+                <div className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm space-y-4 text-right">
+                  <div className="border-b border-slate-100 pb-3 flex items-center justify-between">
+                    <div>
+                      <h4 className="text-xs font-black text-indigo-900 uppercase">🔑 تغيير كلمة المرور لحسابات الإدارة</h4>
+                      <p className="text-[10px] text-slate-400 mt-1">تجديد أو تغيير كلمة المرور للمشرف الرئيسي أو المشرفين المساعدين المعينين بالنظام.</p>
+                    </div>
+                    <span className="text-[10px] bg-indigo-50 text-indigo-700 font-extrabold px-2.5 py-1 rounded-lg border border-indigo-100">
+                      حماية الأمن الداخلي
+                    </span>
+                  </div>
+
+                  <form onSubmit={handleAdminResetPasswordSubmit} className="space-y-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1.5 flex items-center gap-1">
+                          <span>اختر البريد الإلكتروني للمسؤول:</span>
+                        </label>
+                        <select
+                          value={adminChangeTargetEmail}
+                          onChange={(e) => setAdminChangeTargetEmail(e.target.value)}
+                          className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                        >
+                          <option value="shipgate2020@gmail.com">shipgate2020@gmail.com (المدير الرئيسي)</option>
+                          {assistantAdmins.map(email => (
+                            <option key={email} value={email}>{email} (مساعد إدارة)</option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
+                          كلمة المرور الجديدة:
+                        </label>
+                        <input
+                          type="password"
+                          value={adminNewPassword}
+                          onChange={(e) => setAdminNewPassword(e.target.value)}
+                          placeholder="اكتب كلمة المرور الجديدة (4 خانات فأكثر)..."
+                          className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-indigo-500 text-left font-mono"
+                          dir="ltr"
+                          required
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
+                          تأكيد كلمة المرور الجديدة:
+                        </label>
+                        <input
+                          type="password"
+                          value={adminConfirmPassword}
+                          onChange={(e) => setAdminConfirmPassword(e.target.value)}
+                          placeholder="أعد كتابة كلمة المرور للتأكيد..."
+                          className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-indigo-500 text-left font-mono"
+                          dir="ltr"
+                          required
+                        />
+                      </div>
+                    </div>
+
+                    {adminPassStatusMsg && (
+                      <div className={`p-3 rounded-xl border text-xs font-bold flex items-center gap-2 ${
+                        adminPassStatusMsg.type === 'success'
+                          ? 'bg-emerald-50 text-emerald-800 border-emerald-150'
+                          : 'bg-red-50 text-red-800 border-red-150'
+                      }`}>
+                        {adminPassStatusMsg.type === 'success' ? (
+                          <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                        ) : (
+                          <XCircle className="h-4 w-4 text-red-600 shrink-0" />
+                        )}
+                        <span>{adminPassStatusMsg.text}</span>
+                      </div>
+                    )}
+
+                    <div className="flex justify-end pt-1">
+                      <button
+                        type="submit"
+                        className="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold px-6 py-2.5 text-xs transition flex items-center gap-1.5 shadow-sm cursor-pointer"
+                      >
+                        <Save className="h-4 w-4" />
+                        <span>تحديث كلمة المرور الآمنة</span>
+                      </button>
+                    </div>
+                  </form>
+                </div>
+
+                {/* 2. Add Assistant Admin Panel */}
+                <div className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm space-y-4 text-right">
+                  <div className="border-b border-slate-100 pb-3 flex items-center justify-between">
+                    <div>
+                      <h4 className="text-xs font-black text-[#163A6E] uppercase">👥 إضافة حساب مشرف مساعد جديد</h4>
+                      <p className="text-[10px] text-slate-400 mt-1">توليد حساب مساعد ذو صلاحيات كاملة لإدارة حركات بوليصات الشحن والأسعار.</p>
+                    </div>
+                    <span className="text-[10px] bg-blue-50 text-blue-700 font-extrabold px-2.5 py-1 rounded-lg border border-blue-100">
+                      تفويض العمليات
+                    </span>
+                  </div>
+
+                  <form onSubmit={handleAddAssistantAdminSubmit} className="space-y-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1.5">البريد الإلكتروني للعميل المساعد:</label>
+                        <input
+                          type="email"
+                          value={assistantEmailInput}
+                          onChange={(e) => setAssistantEmailInput(e.target.value)}
+                          placeholder="مثال: assistant@shipgate.com"
+                          className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500 text-left font-mono"
+                          dir="ltr"
+                          required
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1.5">كلمة مرور الحساب المساعد:</label>
+                        <input
+                          type="password"
+                          value={assistantPasswordInput}
+                          onChange={(e) => setAssistantPasswordInput(e.target.value)}
+                          placeholder="اكتب كلمة مرور المساعد (4 رموز أو أكثر)..."
+                          className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500 text-left font-mono"
+                          dir="ltr"
+                          required
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1.5">الاسم والكنية للمساعد:</label>
+                        <input
+                          type="text"
+                          value={assistantFullNameInput}
+                          onChange={(e) => setAssistantFullNameInput(e.target.value)}
+                          placeholder="مثال: خالد عبد الرحمن"
+                          className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                          required
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1.5">رقم جوال للتواصل (اختياري):</label>
+                        <input
+                          type="text"
+                          value={assistantPhoneInput}
+                          onChange={(e) => setAssistantPhoneInput(e.target.value)}
+                          placeholder="مثال: 0500000000"
+                          className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs font-mono font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500 text-right"
+                        />
+                      </div>
+                    </div>
+
+                    {assistantStatusMsg && (
+                      <div className={`p-3 rounded-xl border text-xs font-bold flex items-center gap-2 ${
+                        assistantStatusMsg.type === 'success'
+                          ? 'bg-emerald-50 text-emerald-800 border-emerald-150'
+                          : 'bg-red-50 text-red-800 border-red-150'
+                      }`}>
+                        {assistantStatusMsg.type === 'success' ? (
+                          <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                        ) : (
+                          <XCircle className="h-4 w-4 text-red-600 shrink-0" />
+                        )}
+                        <span>{assistantStatusMsg.text}</span>
+                      </div>
+                    )}
+
+                    <div className="flex justify-end pt-1">
+                      <button
+                        type="submit"
+                        className="rounded-xl bg-[#163A6E] hover:bg-blue-900 text-white font-extrabold px-6 py-2.5 text-xs transition flex items-center gap-1.5 shadow-sm cursor-pointer"
+                      >
+                        <Plus className="h-4 w-4" />
+                        <span>إضافة وتفويض المساعد</span>
+                      </button>
+                    </div>
+                  </form>
+                </div>
+
+                {/* 3. Current Assistant Admins Privileges List */}
+                <div className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm space-y-4 text-right">
+                  <div>
+                    <h4 className="text-xs font-black text-slate-800">📋 المشرفون ومساعدو إدارة النظام المرخصون</h4>
+                    <p className="text-[10px] text-slate-400 mt-1">تصفح المسؤولين الفعليين للنظام وإبطال تفويض الصلاحيات فوراً.</p>
+                  </div>
+
+                  <div className="border border-slate-100 rounded-xl overflow-hidden">
+                    <div className="bg-slate-50 border-b border-slate-100 p-3 grid grid-cols-12 text-[10px] font-black text-slate-500 font-sans">
+                      <div className="col-span-4">المشرف والبريد الإلكتروني</div>
+                      <div className="col-span-3">الاسم بالكامل</div>
+                      <div className="col-span-3">تاريخ التفويض</div>
+                      <div className="col-span-2 text-left">الإجراء</div>
+                    </div>
+
+                    <div className="divide-y divide-slate-100">
+                      {/* Master Admin */}
+                      <div className="p-3 grid grid-cols-12 text-[11px] items-center bg-slate-50/20">
+                        <div className="col-span-4 font-mono font-bold text-indigo-950 text-left" dir="ltr">
+                          shipgate2020@gmail.com
+                        </div>
+                        <div className="col-span-3 font-bold text-slate-800">المدير العام الرئيسي</div>
+                        <div className="col-span-3 text-slate-400 font-mono">أساسي (صاحب البوابة)</div>
+                        <div className="col-span-2 text-left">
+                          <span className="px-2 py-0.5 text-[9px] bg-indigo-50 text-indigo-700 rounded border border-indigo-100 font-extrabold">
+                            مُشيد النظام
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Assistants */}
+                      {assistantAdmins.map((email) => {
+                        const acc = userAccounts.find(u => u.email.toLowerCase() === email.toLowerCase());
+                        const name = acc ? acc.fullName : 'مساعد إدارة غير مسمى';
+                        const dateSaved = acc ? new Date(acc.registeredAt).toLocaleDateString('ar-SA') : 'غير محدد';
+                        return (
+                          <div key={email} className="p-3 grid grid-cols-12 text-[11px] items-center hover:bg-slate-50/20">
+                            <div className="col-span-4 font-mono text-slate-600 text-left" dir="ltr">
+                              {email}
+                            </div>
+                            <div className="col-span-3 font-bold text-slate-700">{name}</div>
+                            <div className="col-span-3 text-slate-400 font-mono">{dateSaved}</div>
+                            <div className="col-span-2 text-left">
+                              <button
+                                type="button"
+                                onClick={() => handleRevokeAssistantAdmin(email)}
+                                className="px-2 py-1 text-[9px] bg-red-50 text-red-600 hover:bg-red-100 rounded border border-red-100 font-black flex items-center justify-center gap-0.5 mx-auto cursor-pointer"
+                              >
+                                <Trash2 className="h-2.5 w-2.5 text-red-500" />
+                                <span>سحب الترخيص</span>
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+
+                      {assistantAdmins.length === 0 && (
+                        <div className="p-4 text-center text-[10px] text-slate-400 font-bold bg-slate-50/25">
+                          لم يتم تسجيل مساعدين إداريين إضافيين في النظام حالياً. يمكنك استخدام الخيارات أعلاه لتسجيل وتفويض فريق العمل بالشركة.
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'payments' && (
+        <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm space-y-6" dir="rtl">
+          <div className="border-b border-slate-100 pb-4 text-right">
+            <h3 className="text-sm font-black text-slate-800 flex items-center gap-1.5 justify-start">
+              <CreditCard className="h-5 w-5 text-amber-600" />
+              <span>إدارة وبوابات الدفع الإلكترونية والبنكية</span>
+            </h3>
+            <p className="text-xs text-slate-400 mt-1">
+              تمكين أو تعطيل بوابات الدفع الإلكترونية لتعديل قنوات الدفع الفورية المفتوحة للعملاء عند إتمام حجز مسار البوليصة.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* Payment Method 1: Bank Transfer */}
+            <div className="rounded-2xl border border-slate-150 p-5 bg-slate-50/55 space-y-4 flex flex-col justify-between">
+              <div className="space-y-2 text-right">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-black text-slate-800 flex items-center gap-1.5">
+                    🏢 التحويل البنكي الفوري
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setIsBankTransferEnabled(!isBankTransferEnabled)}
+                    className="focus:outline-none"
+                  >
+                    {isBankTransferEnabled ? (
+                      <ToggleRight className="h-9 w-9 text-emerald-600 cursor-pointer" />
+                    ) : (
+                      <ToggleLeft className="h-9 w-9 text-slate-400 cursor-pointer" />
+                    )}
+                  </button>
+                </div>
+                <p className="text-[11px] text-slate-500 leading-normal">
+                  بوابة رفع إيصال الدفع البنكي لحسابات مصرف الراجحي أو الأهلي المعتمدة. يعبئ العميل التفاصيل ويرفع الإيصال لمراجعته يدوياً من طرف الإدارة.
+                </p>
+              </div>
+
+              <div className="pt-3 border-t flex justify-between items-center text-[10px] font-sans font-bold">
+                <span className="text-slate-450 text-[9px]">حالة الارتباط للعملاء:</span>
+                <span className={`px-2 py-0.5 rounded-lg ${
+                  isBankTransferEnabled
+                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-150'
+                    : 'bg-red-50 text-red-600 border border-red-150'
+                }`}>
+                  {isBankTransferEnabled ? 'نشط ويقبل التحويل بجميع المسارات' : 'موقف ومحجوب عن صفحة الدفع'}
+                </span>
+              </div>
+            </div>
+
+            {/* Payment Method 2: Credit Card */}
+            <div className="rounded-2xl border border-slate-150 p-5 bg-slate-50/55 space-y-4 flex flex-col justify-between">
+              <div className="space-y-2 text-right">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-black text-slate-800 flex items-center gap-1.5">
+                    💳 بطاقات الدفع ومدى الإلكتروني
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setIsCardPaymentEnabled(!isCardPaymentEnabled)}
+                    className="focus:outline-none"
+                  >
+                    {isCardPaymentEnabled ? (
+                      <ToggleRight className="h-9 w-9 text-[#163A6E] cursor-pointer" />
+                    ) : (
+                      <ToggleLeft className="h-9 w-9 text-slate-400 cursor-pointer" />
+                    )}
+                  </button>
+                </div>
+                <p className="text-[11px] text-slate-500 leading-normal">
+                  بوابة الدفع الفورية لبطقات مدى، الفيزا، وماستركارد. يقدم للعميل شاشات إدخال معلومات البطاقة والتحقق للتأكيد الآلي للبوابات المستقبلية.
+                </p>
+              </div>
+
+              <div className="pt-3 border-t flex justify-between items-center text-[10px] font-sans font-bold">
+                <span className="text-slate-450 text-[9px]">حالة الارتباط للعملاء:</span>
+                <span className={`px-2 py-0.5 rounded-lg ${
+                  isCardPaymentEnabled
+                    ? 'bg-blue-50 text-[#163A6E] border border-blue-150'
+                    : 'bg-red-50 text-red-600 border border-red-155'
+                }`}>
+                  {isCardPaymentEnabled ? 'نشط وبداخله البوابة التجريبية' : 'موقف ومحجوب ومخفي بصفحة الدفع'}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-blue-100 bg-blue-50/20 p-4 text-[10px] text-slate-500 font-medium flex items-center gap-2 leading-relaxed text-right">
+            <Info className="h-4.5 w-4.5 text-blue-600 shrink-0" />
+            <span>تحديثات حالات التنشيط أعلاه تنعكس فورياً وتلقائياً على نافذة الـ Checkout للعملاء دون حاجة لإعادة بناء الكود أو تحميل المنصة من جديد.</span>
+          </div>
+        </div>
+      )}
+
+
+      {/* ================= MODAL OVERLAYS AND POPUPS ================= */}
+
+      {/* 0. Editing User Modal overlay */}
+      {editingUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto">
+          <div className="relative max-w-lg w-full rounded-2xl bg-white p-6 shadow-2xl border border-slate-100 my-8" dir="rtl">
+            <button
+              id="close-edit-user-modal"
+              type="button"
+              onClick={() => setEditingUser(null)}
+              className="absolute left-4 top-4 rounded-lg p-1 text-slate-400 hover:bg-slate-50 hover:text-slate-600 transition"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            <form onSubmit={handleSaveUserEdit} className="space-y-4">
+              <div className="text-right">
+                <h3 className="text-xs font-black text-[#163A6E] uppercase tracking-widest leading-none">تعديل حساب العميل</h3>
+                <p className="text-[10px] text-slate-400 mt-1">تحديث الاسم والجوال والملاحظات الإدارية وتغيير حالة الحساب للعميل {editingUser.email}</p>
+              </div>
+
+              <div className="space-y-3.5 pt-2 text-right">
+                <div>
+                  <label className="block text-[10px] text-slate-500 mb-1 font-bold">اسم المستلم بالكامل</label>
+                  <input
+                    type="text"
+                    required
+                    value={editUserFullName}
+                    onChange={(e) => setEditUserFullName(e.target.value)}
+                    className="w-full rounded-lg border border-slate-205 bg-slate-50 p-2 text-xs font-bold text-slate-800"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] text-slate-500 mb-1 font-bold">رقم الجوال</label>
+                  <input
+                    type="text"
+                    value={editUserPhone}
+                    onChange={(e) => setEditUserPhone(e.target.value)}
+                    className="w-full rounded-lg border border-slate-205 bg-slate-50 p-2 text-xs font-mono font-bold text-slate-800 text-right"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] text-slate-500 mb-1 font-bold">حالة الحساب العامة</label>
+                  <select
+                    value={editUserStatus}
+                    onChange={(e) => setEditUserStatus(e.target.value as any)}
+                    className="w-full rounded-lg border border-slate-205 bg-slate-50 p-2 text-xs font-bold text-slate-850"
+                  >
+                    <option value="active">✅ حساب نشط ومكتمل التوثيق</option>
+                    <option value="suspended">🚫 حساب معطل وموقوف (مؤقتاً)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] text-slate-500 mb-1 font-bold">الملاحظات اللوجستية والخاصة للعميل</label>
+                  <textarea
+                    rows={3}
+                    value={editUserNotes}
+                    onChange={(e) => setEditUserNotes(e.target.value)}
+                    className="w-full rounded-lg border border-slate-205 bg-slate-50 p-2 text-xs font-medium text-slate-850"
+                  />
+                </div>
+              </div>
+
+              <div className="flex gap-2.5 pt-4">
+                <button
+                  id="save-edited-user-btn"
+                  type="submit"
+                  className="flex-1 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black py-2.5 text-xs transition flex items-center justify-center gap-1 cursor-pointer animate-pulse"
+                >
+                  <Save className="h-4 w-4" />
+                  <span>حفظ ببيانات العميل المحدثة</span>
+                </button>
+                <button
+                  id="cancel-edit-user-btn"
+                  type="button"
+                  onClick={() => setEditingUser(null)}
+                  className="rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 px-4 text-xs font-bold transition"
+                >
+                  إلغاء
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* 0.5. Composite Invoice Preview dialog */}
+      {generatedInvoice && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-md overflow-y-auto">
+          <div className="relative max-w-3xl w-full rounded-2xl bg-white p-8 shadow-2xl border border-slate-150 my-10" dir="rtl" id="printable-invoice-panel">
+            {/* Close button */}
+            <button
+              id="close-invoice-modal"
+              type="button"
+              onClick={() => setGeneratedInvoice(null)}
+              className="absolute left-6 top-6 rounded-lg p-1 text-slate-400 hover:bg-slate-50 hover:text-slate-600 transition print:hidden"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            {/* Print trigger banner */}
+            <div className="mb-6 rounded-xl bg-yellow-50 border border-yellow-200/60 p-4 text-slate-800 text-xs font-bold flex justify-between items-center print:hidden">
+              <span className="leading-relaxed">🧾 تم إصدار الفاتورة المجمعة بنجاح! يمكنك مراجعتها وطباعتها الآن أو تصديرها كملف PDF.</span>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white gap-1 px-4 py-2 flex items-center shadow-lg shadow-emerald-700/10 transition cursor-pointer"
+              >
+                <span>طباعة الفاتورة الفورية</span>
+              </button>
+            </div>
+
+            {/* Print Template Body */}
+            <div className="space-y-6 text-right select-text font-serif">
+              {/* Invoice Brand Header */}
+              <div className="flex justify-between items-start border-b-2 border-[#163A6E] pb-4">
+                <div>
+                  <h1 className="text-xl font-extrabold text-[#163A6E] font-sans">بوابة شوب قيت للخدمات اللوجستية</h1>
+                  <span className="text-[10px] text-slate-400 block font-sans tracking-wide mt-1">SHIPGATE PORTAL CO. FOR LOGISTIC SERVICES</span>
+                  <p className="text-xs text-slate-500 font-sans mt-2">
+                    فاتورة مجمعة مبسطة للخدمات اللوجستية
+                  </p>
+                </div>
+                {/* QR Code Simulation & Invoice No */}
+                <div className="text-left font-sans space-y-1">
+                  <div className="bg-slate-100 p-2 rounded-xl inline-block border">
+                    {/* Simulated vector QR layout */}
+                    <div className="grid grid-cols-5 gap-0.5 w-12 h-12 bg-white">
+                      {[...Array(25)].map((_, i) => (
+                        <div key={i} className={`w-full h-full ${i % 3 === 0 || i % 7 === 0 || i < 5 || i > 20 ? 'bg-slate-900' : 'bg-transparent'}`} />
+                      ))}
+                    </div>
+                  </div>
+                  <span className="text-[9px] text-slate-400 block">رمز التحقق والمراجعة السريعة</span>
+                </div>
+              </div>
+
+              {/* Client & Metadata Grid */}
+              <div className="grid grid-cols-2 gap-6 bg-slate-50/50 rounded-xl p-4 border text-xs leading-loose font-sans">
+                <div>
+                  <h5 className="text-[10px] text-slate-400 font-extrabold mb-1 uppercase">بيانات العميل المستفيد / Client Details:</h5>
+                  <p>
+                    اسم العميل: <strong className="text-slate-850 text-xs">{generatedInvoice.clientName}</strong><br />
+                    البريد المعتمد: <span className="font-mono">{generatedInvoice.clientEmail}</span><br />
+                    الجوال: <span className="font-mono">{generatedInvoice.clientPhone}</span>
+                  </p>
+                </div>
+                <div className="text-left">
+                  <h5 className="text-[10px] text-slate-400 font-extrabold mb-1 uppercase text-left">تفاصيل السند الموحد / Metadata:</h5>
+                  <p>
+                    رقم الفاتورة الموحدة: <strong className="font-mono text-slate-850 text-sm">{generatedInvoice.invoiceNo}</strong><br />
+                    تاريخ الإصدار: <span className="font-mono">{generatedInvoice.date}</span><br />
+                    العملة المعتمدة: **ريال سعودي (ر.س)**
+                  </p>
+                </div>
+              </div>
+
+              {/* Items Table */}
+              <div className="space-y-2 font-sans text-xs">
+                <span className="block font-black text-[#163A6E]">📦 الشحنات المصدرة في هذه الفاتورة:</span>
+                <table className="w-full border-collapse border border-slate-200 text-right leading-relaxed text-[11px]">
+                  <thead>
+                    <tr className="bg-slate-100 text-slate-800 font-bold border-b border-slate-250">
+                      <th className="p-2 border"># الطلب</th>
+                      <th className="p-2 border">شركة الشحن</th>
+                      <th className="p-2 border">المنشأ ⇄ الوجهة</th>
+                      <th className="p-2 border">الوزن الخاضع</th>
+                      <th className="p-2 border text-left">قيمة الشحن</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {generatedInvoice.items.map((item: any) => (
+                      <tr key={item.id} className="hover:bg-slate-50/50">
+                        <td className="p-2 border font-mono font-bold text-[#163A6E]">{item.id}</td>
+                        <td className="p-2 border font-bold text-slate-700">{item.carrier.toUpperCase()}</td>
+                        <td className="p-2 border">{getCountryName(item.from)} ⇄ {getCountryName(item.to)}</td>
+                        <td className="p-2 border font-mono">{item.ratedWeight} كجم</td>
+                        <td className="p-2 border font-mono text-left font-bold">{item.price} ر.س</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Totals Summary */}
+              <div className="border-t border-slate-200 pt-4 flex flex-col items-end space-y-2 font-sans md:w-1/2 mr-auto text-xs font-semibold">
+                <div className="flex justify-between w-full text-base font-black text-[#163A6E] bg-blue-50/40 p-2 rounded-lg">
+                  <span>المجموع المستحق الكلي (Total Due):</span>
+                  <span className="font-mono font-black">{generatedInvoice.total.toFixed(2)} ر.س</span>
+                </div>
+              </div>
+
+              {/* Custom Footnotes */}
+              <div className="pt-6 border-t-2 border-dashed border-slate-200 text-center text-[10px] text-slate-400 font-sans leading-relaxed">
+                <span>تعتبر هذه الفاتورة الموحدة وثيقة معتمدة لشركة بوابة شوب قيت.</span><br />
+                <span>عنوان الإدارة: المملكة العربية السعودية، الرياض، حي الياسمين، طريق الملك عبد العزيز فرعي.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 1. Bank Receipt Lightbox overlay */}
+      {lightboxImageUrl && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm" onClick={() => setLightboxImageUrl(null)}>
+          <div className="relative max-w-3xl w-full rounded-2xl overflow-hidden bg-white p-2 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <img
+              src={lightboxImageUrl}
+              alt="معاينة المستند"
+              referrerPolicy="no-referrer"
+              className="max-h-[80vh] w-full object-contain mx-auto rounded"
+            />
+            <button
+              id="close-lightbox-btn"
+              type="button"
+              onClick={() => setLightboxImageUrl(null)}
+              className="absolute top-4 left-4 h-8 w-8 rounded-full bg-slate-900 text-white flex items-center justify-center hover:bg-slate-800 transition shadow"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* 2. Confirm Order & Issue Waybill Modal */}
+      {confirmingOrder && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+          <div className="relative max-w-md w-full rounded-2xl bg-white p-6 shadow-2xl border border-slate-100" dir="rtl">
+            <button
+              id="close-confirm-modal"
+              type="button"
+              onClick={() => setConfirmingOrder(null)}
+              className="absolute left-4 top-4 rounded-lg p-1 text-slate-400 hover:bg-slate-50 hover:text-slate-600 transition"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            <div className="text-right space-y-4">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+                <CheckCircle2 className="h-6 w-6" />
+              </div>
+              
+              <div>
+                <h3 className="text-md font-black text-slate-800">تأكيد تحصيل الحوالة وإرفاق البوليصة</h3>
+                <p className="text-xs text-slate-400 leading-normal mt-1">
+                  أنت بصدد قبول الطلب رقم <strong className="text-slate-800 font-mono">{confirmingOrder.id}</strong>. يرجى إدخال بوليصة الشحن الرسمية الصادرة من شركة {confirmingOrder.carrier.toUpperCase()} للعميل.
+                </p>
+              </div>
+
+              <form onSubmit={handleConfirmOrderSubmit} className="space-y-4 pt-2">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1.5">رقم بوليصة الشحن (Waybill Number)</label>
+                  <input
+                    id="waybill-number-input"
+                    type="text"
+                    required
+                    placeholder="مثال: ARAMEX_982310123"
+                    value={waybillNumInput}
+                    onChange={(e) => setWaybillNumInput(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-55/10 py-2 px-3 text-xs font-mono font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-300 focus:bg-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1.5">رفع ملف بوليصة الشحن (اختياري)</label>
+                  
+                  <div
+                    onClick={() => waybillUploadRef.current?.click()}
+                    className="border border-dashed border-slate-300 rounded-xl p-4 text-center cursor-pointer hover:bg-slate-50 transition"
+                  >
+                    <input
+                      ref={waybillUploadRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handleWaybillDocUpload}
+                      className="hidden"
+                    />
+                    
+                    {waybillFileInputBase64 ? (
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] text-emerald-700 font-bold truncate max-w-[200px]" title={waybillFileName}>
+                          ✓ {waybillFileName || 'تم رفع المرفق'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setWaybillFileInputBase64('');
+                            setWaybillFileName('');
+                          }}
+                          className="text-[9px] text-red-500 font-bold hover:underline"
+                        >
+                          حذف
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="space-y-1">
+                        <Upload className="h-4 w-4 text-slate-450 mx-auto" />
+                        <div className="text-[10px] text-slate-500 font-bold">انقر لرفع ملف البوليصة (صورة الكود)</div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex gap-2.5 pt-3">
+                  <button
+                    id="submit-confirmation-btn"
+                    type="submit"
+                    className="flex-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 text-xs transition"
+                  >
+                    تأكيد الطلب وإرسال البوليصة
+                  </button>
+                  <button
+                    id="cancel-payment-disclaim-btn"
+                    type="button"
+                    onClick={() => setConfirmingOrder(null)}
+                    className="rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 px-4 text-xs font-semibold transition"
+                  >
+                    تراجع
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 3. Edit Order Fields Dynamic Modal (وتعديل عليها في حال يحتاج التعديل) */}
+      {editingOrder && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto">
+          <div className="relative max-w-lg w-full rounded-2xl bg-white p-6 shadow-2xl border border-slate-100 my-8" dir="rtl">
+            <button
+              id="close-edit-order-modal"
+              type="button"
+              onClick={() => setEditingOrder(null)}
+              className="absolute left-4 top-4 rounded-lg p-1 text-slate-400 hover:bg-slate-50 hover:text-slate-600 transition"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            <form onSubmit={handleSaveOrderEditing} className="space-y-4">
+              <div>
+                <h3 className="text-xs font-black text-blue-900 uppercase tracking-widest leading-none">تعديل معلومات الطلب الأساسية</h3>
+                <p className="text-[10px] text-slate-400 mt-1">تعديل بيانات المرسل، قيمة الشحن، حالة الدفع، والبوليصة للطلب رقم {editingOrder.id}</p>
+              </div>
+
+              <div className="space-y-3.5 pt-2">
+                <div className="bg-indigo-50/30 p-3 rounded-lg border border-indigo-100/60 space-y-2 mb-2 text-right">
+                  <span className="text-[10px] font-black text-indigo-800 block">📦 معلومات المرسل والبيكاب</span>
+                  <div>
+                    <label className="block text-[9px] text-slate-500 mb-0.5 font-bold">اسم المرسل</label>
+                    <input
+                      type="text"
+                      required
+                      value={editOrderSenderName}
+                      onChange={(e) => setEditOrderSenderName(e.target.value)}
+                      className="w-full rounded-lg border border-slate-205 bg-white p-1.5 text-xs font-bold text-slate-800 focus:outline-none"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[9px] text-slate-500 mb-0.5 font-bold">رقم جوال المرسل</label>
+                      <input
+                        type="text"
+                        required
+                        value={editOrderSenderPhone}
+                        onChange={(e) => setEditOrderSenderPhone(e.target.value)}
+                        className="w-full rounded-lg border border-slate-205 bg-white p-1.5 text-xs font-mono font-bold text-slate-800 focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[9px] text-slate-500 mb-0.5 font-bold">عنوان مستودع المرسل</label>
+                      <input
+                        type="text"
+                        required
+                        value={editOrderSenderAddress}
+                        onChange={(e) => setEditOrderSenderAddress(e.target.value)}
+                        className="w-full rounded-lg border border-slate-205 bg-white p-1.5 text-xs font-bold text-slate-800 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="border-t border-slate-100 pt-2 text-right">
+                  <label className="block text-[10px] text-slate-500 mb-1 font-bold">اسم المستلم بالكامل</label>
+                  <input
+                    type="text"
+                    required
+                    value={editOrderRecipient}
+                    onChange={(e) => setEditOrderRecipient(e.target.value)}
+                    className="w-full rounded-lg border border-slate-205 bg-slate-50 p-2 text-xs font-bold text-slate-800"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[10px] text-slate-500 mb-1 font-bold">رقم الجوال</label>
+                    <input
+                      type="text"
+                      required
+                      value={editOrderPhone}
+                      onChange={(e) => setEditOrderPhone(e.target.value)}
+                      className="w-full rounded-lg border border-slate-205 bg-slate-50 p-2 text-xs font-mono font-bold text-slate-800"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] text-slate-500 mb-1 font-bold">قيمة الفاتورة (ر.س)</label>
+                    <input
+                      type="number"
+                      required
+                      value={editOrderPrice}
+                      onChange={(e) => setEditOrderPrice(parseInt(e.target.value) || 0)}
+                      className="w-full rounded-lg border border-slate-205 bg-slate-50 p-2 text-xs font-mono font-bold text-slate-800"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] text-slate-500 mb-1 font-bold">العنوان التفصيلي</label>
+                  <textarea
+                    rows={2}
+                    required
+                    value={editOrderAddress}
+                    onChange={(e) => setEditOrderAddress(e.target.value)}
+                    className="w-full rounded-lg border border-slate-205 bg-slate-50 p-2 text-xs font-medium text-slate-800"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[10px] text-slate-500 mb-1 font-bold">حالة الطلب الإجمالية</label>
+                    <select
+                      value={editOrderStatus}
+                      onChange={(e) => setEditOrderStatus(e.target.value as any)}
+                      className="w-full rounded-lg border border-slate-205 bg-slate-50 p-2 text-xs font-bold text-slate-850"
+                    >
+                      <option value="pending">في انتظار التدقيق ومراجعة الحوالة</option>
+                      <option value="confirmed">تم التأكيد وإصدار البوليصة</option>
+                      <option value="cancelled">ملغي ومرفوض الحوالة</option>
+                    </select>
+                  </div>
+                  
+                  <div>
+                    <label className="block text-[10px] text-slate-500 mb-1 font-bold">رقم بوليصة الشحن الصادرة</label>
+                    <input
+                      type="text"
+                      placeholder="غير معيرة / فارغة"
+                      value={editOrderWaybillNum}
+                      onChange={(e) => setEditOrderWaybillNum(e.target.value)}
+                      className="w-full rounded-lg border border-slate-205 bg-slate-50 p-2 text-xs font-mono font-bold text-slate-800"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex gap-2.5 pt-4">
+                <button
+                  id="save-edited-order-btn"
+                  type="submit"
+                  className="flex-1 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black py-2.5 text-xs transition flex items-center justify-center gap-1"
+                >
+                  <Save className="h-4 w-4" />
+                  <span>حفظ وتعديل التغييرات الأساسية</span>
+                </button>
+                <button
+                  id="cancel-edit-order-btn"
+                  type="button"
+                  onClick={() => setEditingOrder(null)}
+                  className="rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 px-4 text-xs font-bold transition"
+                >
+                  إلغاء
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
