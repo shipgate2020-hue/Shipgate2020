@@ -34,7 +34,7 @@ export default function AuthModal({ isOpen, onClose, onLogin }: AuthModalProps) 
   const [success, setSuccess] = useState('');
 
   // Local state for mocked accounts (persisted in localStorage)
-  const [registeredUsers, setRegisteredUsers] = useState<SavedUserRecord[]>(() => {
+  const getLatestUsers = (): SavedUserRecord[] => {
     const list = localStorage.getItem('shipgate_user_accounts');
     if (list) {
       try {
@@ -58,11 +58,21 @@ export default function AuthModal({ isOpen, onClose, onLogin }: AuthModalProps) 
     ];
     localStorage.setItem('shipgate_user_accounts', JSON.stringify(initialSeed));
     return initialSeed;
-  });
+  };
 
+  const [registeredUsers, setRegisteredUsers] = useState<SavedUserRecord[]>(() => getLatestUsers());
+
+  // Reload the absolute latest users from localStorage whenever the modal is opened
   useEffect(() => {
-    localStorage.setItem('shipgate_user_accounts', JSON.stringify(registeredUsers));
-  }, [registeredUsers]);
+    if (isOpen) {
+      setRegisteredUsers(getLatestUsers());
+    }
+  }, [isOpen]);
+
+  const saveUsers = (updatedList: SavedUserRecord[]) => {
+    setRegisteredUsers(updatedList);
+    localStorage.setItem('shipgate_user_accounts', JSON.stringify(updatedList));
+  };
 
   const checkIsAdmin = (testEmail: string) => {
     const emailLower = testEmail.trim().toLowerCase();
@@ -96,8 +106,9 @@ export default function AuthModal({ isOpen, onClose, onLogin }: AuthModalProps) 
       return;
     }
 
-    // Direct Check
-    const existingUser = registeredUsers.find(u => u.email === targetEmail);
+    // Always fetch latest to prevent stale check
+    const currentUsers = getLatestUsers();
+    const existingUser = currentUsers.find(u => u.email === targetEmail);
 
     if (isRegistering) {
       if (existingUser) {
@@ -112,7 +123,7 @@ export default function AuthModal({ isOpen, onClose, onLogin }: AuthModalProps) 
         registeredAt: new Date().toISOString()
       };
 
-      setRegisteredUsers(prev => [...prev, newUser]);
+      saveUsers([...currentUsers, newUser]);
       setSuccess('تهانينا، تم إنشاء الحساب بكلمة مرور مشفرة بنجاح!');
       
       const sessionUser: User = {
@@ -159,9 +170,9 @@ export default function AuthModal({ isOpen, onClose, onLogin }: AuthModalProps) 
     setError('');
     setSuccess('');
     
-    // Check if user already exists, if not seed it as Google user
     const targetEmail = selectedEmail.trim().toLowerCase();
-    const existingUser = registeredUsers.find(u => u.email === targetEmail);
+    const currentUsers = getLatestUsers();
+    const existingUser = currentUsers.find(u => u.email === targetEmail);
     
     if (!existingUser) {
       const newUser: SavedUserRecord = {
@@ -169,7 +180,7 @@ export default function AuthModal({ isOpen, onClose, onLogin }: AuthModalProps) 
         isGoogleUser: true,
         registeredAt: new Date().toISOString()
       };
-      setRegisteredUsers(prev => [...prev, newUser]);
+      saveUsers([...currentUsers, newUser]);
     }
 
     setSuccess('تم التحقق والدخول بنجاح عبر حساب Google اللامركزي.');
@@ -308,12 +319,7 @@ export default function AuthModal({ isOpen, onClose, onLogin }: AuthModalProps) 
                   </div>
                 </div>
 
-                {/* Helper notice for administrators */}
-                {isCurrentInputAdmin && (
-                  <div className="rounded-lg bg-indigo-50 border border-indigo-120/40 p-2.5 text-[10px] font-bold text-indigo-805 leading-relaxed">
-                    💡 <strong>تنبيه المسؤول:</strong> لتسجيل الدخول ببريد الإدارة المعتمد، يرجى إدخال كلمة المرور الافتراضية المحفوظة: <code className="bg-white border rounded px-1 text-indigo-700 font-mono">shipgate2020</code>
-                  </div>
-                )}
+
 
                 {/* Submit button */}
                 <button

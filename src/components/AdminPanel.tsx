@@ -258,6 +258,38 @@ export default function AdminPanel({
   const [adminConfirmPassword, setAdminConfirmPassword] = useState('');
   const [adminPassStatusMsg, setAdminPassStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
+  const [settingsSaveMsg, setSettingsSaveMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const handleSaveSystemSettings = (e: React.FormEvent) => {
+    e.preventDefault();
+    setSettingsSaveMsg(null);
+
+    // Persist directly and synchronously to prevent any state delay
+    localStorage.setItem('shipgate_admin_whatsapp', adminWhatsApp);
+    localStorage.setItem('shipgate_admin_email', adminEmail);
+    localStorage.setItem('shipgate_bank_name', bankName);
+    localStorage.setItem('shipgate_bank_acc_name', bankAccountName);
+    localStorage.setItem('shipgate_bank_acc_num', bankAccountNumber);
+    localStorage.setItem('shipgate_bank_iban', bankIban);
+
+    // Trigger parent setters to ensure app-wide reactivity
+    setAdminWhatsApp(adminWhatsApp);
+    setAdminEmail(adminEmail);
+    setBankName(bankName);
+    setBankAccountName(bankAccountName);
+    setBankAccountNumber(bankAccountNumber);
+    setBankIban(bankIban);
+
+    setSettingsSaveMsg({
+      type: 'success',
+      text: 'تم حفظ كافة الإعدادات (رقم الواتساب، البريد، وتفاصيل الحساب المصرفي) بالنظم وتحديثها حواسب مقارنة الشحن فورا!'
+    });
+
+    setTimeout(() => {
+      setSettingsSaveMsg(null);
+    }, 4500);
+  };
+
   const [assistantEmailInput, setAssistantEmailInput] = useState('');
   const [assistantPasswordInput, setAssistantPasswordInput] = useState('');
   const [assistantFullNameInput, setAssistantFullNameInput] = useState('');
@@ -3002,7 +3034,7 @@ export default function AdminPanel({
           </div>
 
           {/* Support and System Notification Settings */}
-          <div className="rounded-2xl border border-emerald-100 bg-emerald-50/10 p-5 shadow-sm space-y-4">
+          <form onSubmit={handleSaveSystemSettings} className="rounded-2xl border border-emerald-100 bg-emerald-50/10 p-5 shadow-sm space-y-4 text-right">
             <div className="border-b border-emerald-100 pb-3">
               <h4 className="text-xs font-black text-emerald-950 flex items-center gap-1.5 leading-none">
                 <span className="p-1.5 rounded-lg bg-emerald-600 text-white"><Phone className="h-3.5 w-3.5" /></span>
@@ -3012,6 +3044,14 @@ export default function AdminPanel({
                 تحرير قنوات التواصل المعتمدة لعرضها للعملاء وإرسال تفاصيل الإيصالات بنجاح.
               </p>
             </div>
+
+            {settingsSaveMsg && (
+              <div className={`p-3 rounded-xl text-xs font-bold border ${
+                settingsSaveMsg.type === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-red-50 border-red-200 text-red-800'
+              }`}>
+                {settingsSaveMsg.text}
+              </div>
+            )}
 
             <div className="space-y-4" dir="rtl">
               <div>
@@ -3042,10 +3082,17 @@ export default function AdminPanel({
                 </span>
               </div>
             </div>
-          </div>
+
+            <button
+              type="submit"
+              className="w-full rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold py-2.5 px-4 text-xs transition duration-200 shadow-sm flex items-center justify-center gap-1.5 cursor-pointer mt-2"
+            >
+              <span>حفظ وتعميم رقم الواتساب والبريد المعتمد 💾</span>
+            </button>
+          </form>
 
           {/* Bank Transfer Details Settings */}
-          <div className="rounded-2xl border border-blue-100 bg-blue-50/10 p-5 shadow-sm space-y-4">
+          <form onSubmit={handleSaveSystemSettings} className="rounded-2xl border border-blue-100 bg-blue-50/10 p-5 shadow-sm space-y-4 text-right">
             <div className="border-b border-blue-100 pb-3">
               <h4 className="text-xs font-black text-blue-950 flex items-center gap-1.5 leading-none">
                 <span className="p-1.5 rounded-lg bg-blue-600 text-white"><Phone className="h-3.5 w-3.5" /></span>
@@ -3055,6 +3102,14 @@ export default function AdminPanel({
                 قم بتحديث وتغيير معلومات الحساب المصرفي المعروض للعملاء في نافذة الدفع المصرفي لضمان تحويل المبالغ.
               </p>
             </div>
+
+            {settingsSaveMsg && (
+              <div className={`p-3 rounded-xl text-xs font-bold border ${
+                settingsSaveMsg.type === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-red-50 border-red-200 text-red-800'
+              }`}>
+                {settingsSaveMsg.text}
+              </div>
+            )}
 
             <div className="space-y-4" dir="rtl">
               <div>
@@ -3101,7 +3156,14 @@ export default function AdminPanel({
                 />
               </div>
             </div>
-          </div>
+
+            <button
+              type="submit"
+              className="w-full rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold py-2.5 px-4 text-xs transition duration-200 shadow-sm flex items-center justify-center gap-1.5 cursor-pointer mt-2"
+            >
+              <span>حفظ وتعميم معلومات الحساب البنكي 💾</span>
+            </button>
+          </form>
         </div>
       )}
 
