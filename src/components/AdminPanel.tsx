@@ -45,6 +45,7 @@ import {
   Key,
   Percent,
   Ticket,
+  Megaphone,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -78,6 +79,44 @@ interface AdminPanelProps {
   setIsBankTransferEnabled: React.Dispatch<React.SetStateAction<boolean>>;
   isCardPaymentEnabled: boolean;
   setIsCardPaymentEnabled: React.Dispatch<React.SetStateAction<boolean>>;
+  promoBannerActive: boolean;
+  setPromoBannerActive: React.Dispatch<React.SetStateAction<boolean>>;
+  promoBannerImage: string;
+  setPromoBannerImage: React.Dispatch<React.SetStateAction<string>>;
+  promoBannerLink: string;
+  setPromoBannerLink: React.Dispatch<React.SetStateAction<string>>;
+  promoBannerTitle: string;
+  setPromoBannerTitle: React.Dispatch<React.SetStateAction<string>>;
+  promoBannerSubtitle: string;
+  setPromoBannerSubtitle: React.Dispatch<React.SetStateAction<string>>;
+  footerCol1Title: string;
+  setFooterCol1Title: React.Dispatch<React.SetStateAction<string>>;
+  footerCol1Desc: string;
+  setFooterCol1Desc: React.Dispatch<React.SetStateAction<string>>;
+  footerCol2Title: string;
+  setFooterCol2Title: React.Dispatch<React.SetStateAction<string>>;
+  footerCol2Bullet1: string;
+  setFooterCol2Bullet1: React.Dispatch<React.SetStateAction<string>>;
+  footerCol2Bullet2: string;
+  setFooterCol2Bullet2: React.Dispatch<React.SetStateAction<string>>;
+  footerCol2Bullet3: string;
+  setFooterCol2Bullet3: React.Dispatch<React.SetStateAction<string>>;
+  footerCol3Title: string;
+  setFooterCol3Title: React.Dispatch<React.SetStateAction<string>>;
+  footerCol3Desc: string;
+  setFooterCol3Desc: React.Dispatch<React.SetStateAction<string>>;
+  footerCol3Contact: string;
+  setFooterCol3Contact: React.Dispatch<React.SetStateAction<string>>;
+  footerCopyright: string;
+  setFooterCopyright: React.Dispatch<React.SetStateAction<string>>;
+  heroBadgeText: string;
+  setHeroBadgeText: React.Dispatch<React.SetStateAction<string>>;
+  heroTitle: string;
+  setHeroTitle: React.Dispatch<React.SetStateAction<string>>;
+  heroDesc: string;
+  setHeroDesc: React.Dispatch<React.SetStateAction<string>>;
+  heroImage: string;
+  setHeroImage: React.Dispatch<React.SetStateAction<string>>;
 }
 
 export default function AdminPanel({
@@ -110,6 +149,44 @@ export default function AdminPanel({
   setIsBankTransferEnabled,
   isCardPaymentEnabled,
   setIsCardPaymentEnabled,
+  promoBannerActive,
+  setPromoBannerActive,
+  promoBannerImage,
+  setPromoBannerImage,
+  promoBannerLink,
+  setPromoBannerLink,
+  promoBannerTitle,
+  setPromoBannerTitle,
+  promoBannerSubtitle,
+  setPromoBannerSubtitle,
+  footerCol1Title,
+  setFooterCol1Title,
+  footerCol1Desc,
+  setFooterCol1Desc,
+  footerCol2Title,
+  setFooterCol2Title,
+  footerCol2Bullet1,
+  setFooterCol2Bullet1,
+  footerCol2Bullet2,
+  setFooterCol2Bullet2,
+  footerCol2Bullet3,
+  setFooterCol2Bullet3,
+  footerCol3Title,
+  setFooterCol3Title,
+  footerCol3Desc,
+  setFooterCol3Desc,
+  footerCol3Contact,
+  setFooterCol3Contact,
+  footerCopyright,
+  setFooterCopyright,
+  heroBadgeText,
+  setHeroBadgeText,
+  heroTitle,
+  setHeroTitle,
+  heroDesc,
+  setHeroDesc,
+  heroImage,
+  setHeroImage,
 }: AdminPanelProps) {
   const [activeTab, setActiveTab] = useState<'rates' | 'zones' | 'orders' | 'shipments' | 'carriers' | 'users' | 'payments' | 'coupons'>('zones');
   const [apiCardExpandedId, setApiCardExpandedId] = useState<string | null>(null);
@@ -259,6 +336,74 @@ export default function AdminPanel({
   const [adminNewPassword, setAdminNewPassword] = useState('');
   const [adminConfirmPassword, setAdminConfirmPassword] = useState('');
   const [adminPassStatusMsg, setAdminPassStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  // Footer local form states inside AdminPanel
+  const [f1Title, setF1Title] = useState(footerCol1Title);
+  const [f1Desc, setF1Desc] = useState(footerCol1Desc);
+  const [f2Title, setF2Title] = useState(footerCol2Title);
+  const [f2B1, setF2B1] = useState(footerCol2Bullet1);
+  const [f2B2, setF2B2] = useState(footerCol2Bullet2);
+  const [f2B3, setF2B3] = useState(footerCol2Bullet3);
+  const [f3Title, setF3Title] = useState(footerCol3Title);
+  const [f3Desc, setF3Desc] = useState(footerCol3Desc);
+  const [f3Contact, setF3Contact] = useState(footerCol3Contact);
+  const [fCopyright, setFCopyright] = useState(footerCopyright);
+  const [footerSaveMsg, setFooterSaveMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const handleSaveFooterSettings = (e: React.FormEvent) => {
+    e.preventDefault();
+    setFooterSaveMsg(null);
+
+    // Apply standard updates to active state setters passed from App.tsx
+    setFooterCol1Title(f1Title);
+    setFooterCol1Desc(f1Desc);
+    setFooterCol2Title(f2Title);
+    setFooterCol2Bullet1(f2B1);
+    setFooterCol2Bullet2(f2B2);
+    setFooterCol2Bullet3(f2B3);
+    setFooterCol3Title(f3Title);
+    setFooterCol3Desc(f3Desc);
+    setFooterCol3Contact(f3Contact);
+    setFooterCopyright(fCopyright);
+
+    setFooterSaveMsg({
+      type: 'success',
+      text: 'تم تحديث وحفظ كافة نصوص وأقسام الفوتر بنجاح! ستظهر التعديلات فوراً للعملاء أسفل الصفحة 🚀'
+    });
+    
+    // Auto clear alert
+    setTimeout(() => {
+      setFooterSaveMsg(null);
+    }, 5000);
+  };
+
+  // Hero Section local form states inside AdminPanel
+  const [hBadge, setHBadge] = useState(heroBadgeText);
+  const [hTitle, setHTitle] = useState(heroTitle);
+  const [hDesc, setHDesc] = useState(heroDesc);
+  const [hImage, setHImage] = useState(heroImage);
+  const [heroSaveMsg, setHeroSaveMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const handleSaveHeroSettings = (e: React.FormEvent) => {
+    e.preventDefault();
+    setHeroSaveMsg(null);
+
+    // Apply standard updates to active state setters passed from App.tsx
+    setHeroBadgeText(hBadge);
+    setHeroTitle(hTitle);
+    setHeroDesc(hDesc);
+    setHeroImage(hImage);
+
+    setHeroSaveMsg({
+      type: 'success',
+      text: 'تم تحديث وحفظ تصميم ونصوص البانر الرئيسي (الافتتاحي) بنجاح! التغييرات ستظهر للعملاء فوراً 🚀'
+    });
+
+    // Auto clear alert
+    setTimeout(() => {
+      setHeroSaveMsg(null);
+    }, 5000);
+  };
 
   const [settingsSaveMsg, setSettingsSaveMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -1185,6 +1330,28 @@ export default function AdminPanel({
           <p className="text-xs text-slate-400 mt-1">
             إدارة مسارات أسعار شركات الشحن بشكل مستقل، ومراجعة ومعاينة إيصالات التحويل البنكي وتأكيد الطلبات وإصدار البوليسات وتعديلها.
           </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            title="تحديث كلمة المرور لحساب المدير العام الرئيسي"
+            onClick={() => {
+              setActiveTab('users');
+              setSelectedUserEmail(null);
+              setAdminChangeTargetEmail('shipgate2020@gmail.com');
+              setTimeout(() => {
+                const el = document.getElementById('admin-password-section-anchor');
+                if (el) {
+                  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+              }, 120);
+            }}
+            className="rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 hover:bg-indigo-100 px-4 py-2 text-xs font-black flex items-center gap-1.5 transition cursor-pointer"
+          >
+            <Key className="h-4 w-4 text-indigo-600" />
+            <span>تغيير كلمة مرور الإدارة 🔑</span>
+          </button>
         </div>
 
         {/* Tab Selection */}
@@ -3577,7 +3744,7 @@ export default function AdminPanel({
             })() : (
               <div className="space-y-6" dir="rtl">
                 {/* 1. Admin Password Change Panel */}
-                <div className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm space-y-4 text-right">
+                <div id="admin-password-section-anchor" className="bg-white rounded-2xl border border-slate-100 p-5 shadow-sm space-y-4 text-right scroll-mt-6">
                   <div className="border-b border-slate-100 pb-3 flex items-center justify-between">
                     <div>
                       <h4 className="text-xs font-black text-indigo-900 uppercase">🔑 تغيير كلمة المرور لحسابات الإدارة</h4>
@@ -3737,7 +3904,7 @@ export default function AdminPanel({
                         {assistantStatusMsg.type === 'success' ? (
                           <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
                         ) : (
-                          <XCircle className="h-4 w-4 text-red-600 shrink-0" />
+                          <XCircle className="h-4 w-4 text-red-650 shrink-0" />
                         )}
                         <span>{assistantStatusMsg.text}</span>
                       </div>
@@ -3914,6 +4081,631 @@ export default function AdminPanel({
           <div className="rounded-xl border border-blue-100 bg-blue-50/20 p-4 text-[10px] text-slate-500 font-medium flex items-center gap-2 leading-relaxed text-right">
             <Info className="h-4.5 w-4.5 text-blue-600 shrink-0" />
             <span>تحديثات حالات التنشيط أعلاه تنعكس فورياً وتلقائياً على نافذة الـ Checkout للعملاء دون حاجة لإعادة بناء الكود أو تحميل المنصة من جديد.</span>
+          </div>
+
+          {/* Quick Admin Security Card inside Payments/Settings */}
+          <div id="admin-payments-password-card" className="rounded-2xl border border-indigo-100 bg-indigo-50/10 p-5 space-y-4 text-right mt-6">
+            <div className="border-b border-indigo-100 pb-3 flex items-center justify-between">
+              <div>
+                <h4 className="text-xs font-black text-indigo-950 flex items-center gap-1.5 leading-none">
+                  <span className="p-1.5 rounded-lg bg-indigo-600 text-white"><Key className="h-3.5 w-3.5" /></span>
+                  <span>تغيير كلمة المرور لحساب الإدارة ({adminEmail})</span>
+                </h4>
+                <p className="text-[10px] text-slate-500 mt-1.5 leading-normal">
+                  قم بتحديث وتغيير كلمة المرور لحساب الإدارة الرئيسي المعتمد لضمان الحماية السحابية التامة لبيانات شحنات عملائك.
+                </p>
+              </div>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                setAdminChangeTargetEmail(adminEmail);
+                handleAdminResetPasswordSubmit(e);
+              }} 
+              className="space-y-4"
+            >
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
+                    كلمة المرور الجديدة:
+                  </label>
+                  <input
+                    type="password"
+                    value={adminNewPassword}
+                    onChange={(e) => setAdminNewPassword(e.target.value)}
+                    placeholder="اكتب كلمة المرور الجديدة الآمنة..."
+                    className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-500 font-bold"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
+                    تأكيد كلمة المرور الجديدة:
+                  </label>
+                  <input
+                    type="password"
+                    value={adminConfirmPassword}
+                    onChange={(e) => setAdminConfirmPassword(e.target.value)}
+                    placeholder="أعد كتابة كلمة المرور لتأكيد المطابقة..."
+                    className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-500 font-bold"
+                    required
+                  />
+                </div>
+              </div>
+
+              {adminPassStatusMsg && adminChangeTargetEmail === adminEmail && (
+                <div className={`p-3.5 rounded-xl border text-xs font-bold flex items-center gap-2 ${
+                  adminPassStatusMsg.type === 'success'
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-150'
+                    : 'bg-red-50 text-red-800 border-red-155'
+                }`}>
+                  {adminPassStatusMsg.type === 'success' ? (
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                  ) : (
+                    <XCircle className="h-4 w-4 text-red-650 shrink-0" />
+                  )}
+                  <span>{adminPassStatusMsg.text}</span>
+                </div>
+              )}
+
+              <div className="flex justify-end pt-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPromoBannerActive(true);
+                    setPromoBannerImage('');
+                    setPromoBannerLink('');
+                    setPromoBannerTitle('مهرجان الهدايا الكبرى وعروض الأعياد من شوب قيت 🎉');
+                    setPromoBannerSubtitle('احصل على خصم فوري يصل إلى 25% على شحنات الوزن الحجمي العالي لجميع دول الخليج 🇸🇦🇰وام🇦🇪');
+                  }}
+                  className="text-xs text-slate-500 hover:text-slate-800 underline transition cursor-pointer text-right shrink-0"
+                >
+                  إعادة تعيين للبانر الافتراضي الأصلي 💫
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-xl bg-indigo-650 hover:bg-indigo-700 text-white font-extrabold px-6 py-2.5 text-xs transition flex items-center justify-center gap-1.5 shadow-sm cursor-pointer ml-auto"
+                >
+                  <Save className="h-4 w-4" />
+                  <span>تحديث كلمة المرور الآمنة 💾</span>
+                </button>
+              </div>
+            </form>
+          </div>
+
+            {/* NEW CONTAINER: Hero section and Cover Image customizer */}
+            <div id="admin-payments-hero-customizer-card" className="rounded-2xl border border-indigo-100 bg-indigo-50/5 p-5 space-y-4 text-right mt-6">
+              <div className="border-b border-indigo-100 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+                <div>
+                  <h4 className="text-xs font-black text-indigo-950 flex items-center gap-1.5 leading-none justify-start">
+                    <span className="p-1.5 rounded-lg bg-indigo-600 text-white"><Sparkles className="h-3.5 w-3.5" /></span>
+                    <span>🎨 إدارة القسم الرئيسي الافتتاحي وتغيير غلاف الصورة (Hero Section)</span>
+                  </h4>
+                  <p className="text-[10px] text-slate-500 mt-1.5 leading-normal">
+                    خصص نصوص الترحيب، العنوان الرئيسي، وأوصاف البوابة المعروضة في صدر شاشة العملاء. يمكنك تبديل مؤشرات الإحصائيات الافتراضية للشركة ورفع صورة مصممة مخصصة خاصة بمتجرك وتطبيقها فورياً.
+                  </p>
+                </div>
+              </div>
+
+              <form onSubmit={handleSaveHeroSettings} className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-705 mb-1.5">
+                      شارة العنوان الصغير (العنوان الدلالي):
+                    </label>
+                    <input
+                      type="text"
+                      value={hBadge}
+                      onChange={(e) => setHBadge(e.target.value)}
+                      placeholder="مثال: بوابة التسعير والمقارنة الفورية للوزن الحجمي..."
+                      className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-705 mb-1.5">
+                      العنوان المانشيت العريض للقسم (Title):
+                    </label>
+                    <input
+                      type="text"
+                      value={hTitle}
+                      onChange={(e) => setHTitle(e.target.value)}
+                      placeholder="مثال: شحن ذكي وسهل عبر بوابة ShipGate..."
+                      className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-500 font-bold"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-705 mb-1.5">
+                    النبذة النصية التوضيحية (Description):
+                  </label>
+                  <textarea
+                    value={hDesc}
+                    onChange={(e) => setHDesc(e.target.value)}
+                    placeholder="اكتب تفاصيل خدمات الموقع بدقة لإقناع العملاء بالشحن معك..."
+                    rows={3}
+                    className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                    required
+                  />
+                </div>
+
+                <div className="p-4 rounded-xl border border-indigo-100 bg-white/60 space-y-3">
+                  <label className="block text-[11px] font-bold text-slate-750">
+                    🖼️ تغيير الغلاف الجانبي (تحميل صورة مخصصة للقسم الرئيسي):
+                  </label>
+                  <p className="text-[10px] text-slate-400">
+                    عندما ترفع صورة، ستقوم بوابة شوب قيت باستبدال جدول الإحصائيات الرقمية تلقائياً وعرض هذه الصورة على يسار الشاشة بأسلوب عصري متناسق.
+                  </p>
+
+                  <div className="flex gap-3 items-center">
+                    <input
+                      type="file"
+                      accept="image/*"
+                      id="hero-banner-image-file-uploader"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) {
+                          const reader = new FileReader();
+                          reader.onload = (event) => {
+                            if (event.target?.result) {
+                              setHImage(event.target.result as string);
+                            }
+                          };
+                          reader.readAsDataURL(file);
+                        }
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => document.getElementById('hero-banner-image-file-uploader')?.click()}
+                      className="rounded-xl border border-slate-200 bg-white py-2 px-4 text-xs text-slate-700 hover:bg-slate-50 transition font-bold flex items-center gap-1.5 cursor-pointer shadow-sm"
+                    >
+                      <Upload className="h-4 w-4 text-indigo-650" />
+                      <span>{hImage ? 'تبديل صورة غلاف الهيرو 🖼️' : 'تحميل صورة غلاف مخصصة جديدة'}</span>
+                    </button>
+
+                    {hImage && (
+                      <button
+                        type="button"
+                        onClick={() => setHImage('')}
+                        className="rounded-xl border border-red-200 bg-red-50 text-red-650 hover:bg-red-100 px-3 py-2 text-xs font-bold transition shrink-0 cursor-pointer"
+                        title="حذف الصورة"
+                      >
+                        إلغراء وحذف الصورة (استعادة الإحصائيات الافتراضية)
+                      </button>
+                    )}
+                  </div>
+
+                  {hImage && (
+                    <div className="pt-2">
+                      <span className="block text-[10px] font-bold text-indigo-500 mb-1.5">معاينة مصغرة لغلاف الصورة اللوجستية المفرزة:</span>
+                      <img 
+                        src={hImage} 
+                        alt="معاينة الهيرو" 
+                        className="h-20 w-auto object-cover rounded-lg border border-slate-200 shadow-xs"
+                        referrerPolicy="no-referrer"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {heroSaveMsg && (
+                  <div className="p-3 bg-emerald-50 text-emerald-800 border border-emerald-150 rounded-xl text-xs font-bold flex items-center gap-2 animate-pulse">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                    <span>{heroSaveMsg.text}</span>
+                  </div>
+                )}
+
+                <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHBadge('بوابة التسعير والمقارنة الفورية للوزن الحجمي');
+                      setHTitle('شحن ذكي وسهل عبر بوابة ShipGate');
+                      setHDesc('حاسبة أسعار شحن عالمية تتيح مقارنة الأسعار والخصومات لحظياً للشركات العملاقة Aramex و FedEx و DHL. احسب الوزن الحجمي بدقة لتفادي فروقات الرسوم المباغتة مع بوابة شوب قيت الرقمية.');
+                      setHImage('');
+                    }}
+                    className="text-xs text-slate-500 hover:text-slate-800 underline transition cursor-pointer text-right shrink-0"
+                  >
+                    استعادة النصوص والصورة الافتراضية للهيرو 💫
+                  </button>
+
+                  <button
+                    type="submit"
+                    className="rounded-xl bg-indigo-650 hover:bg-indigo-700 text-white font-extrabold px-6 py-2.5 text-xs transition flex items-center justify-center gap-1.5 shadow-md cursor-pointer shrink-0"
+                  >
+                    <Save className="h-4 w-4" />
+                    <span>حفظ وتطبيق تعديلات غلاف الهيرو 💾</span>
+                  </button>
+                </div>
+              </form>
+            </div>
+
+
+          {/* NEW: Promotional Banner / Brochure Upload Management Card */}
+          <div id="admin-payments-promo-banner-card" className="rounded-2xl border border-rose-100 bg-rose-50/10 p-5 space-y-4 text-right mt-6">
+            <div className="border-b border-rose-100 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+              <div>
+                <h4 className="text-xs font-black text-rose-950 flex items-center gap-1.5 leading-none justify-start">
+                  <span className="p-1.5 rounded-lg bg-rose-600 text-white"><Megaphone className="h-3.5 w-3.5" /></span>
+                  <span>📢 إدارة شريط الإعلانات والبروشور الترويجي للمتجر</span>
+                </h4>
+                <p className="text-[10px] text-slate-500 mt-1.5 leading-normal">
+                  تحكم بشكل كامل في البانر الترويجي المعروض في أعلى شاشة العملاء. يمكنك تفعيل/تعطيل الشريط، دمج نصوص ترويجية جذابة، أو تعيين وتغيير صورة بروشور كاملة (مثل عروض الأعياد، اليوم الوطني، أو الخصم الخاص) وتحديثها فورياً للجميع.
+                </p>
+              </div>
+
+              {/* Status Switcher Toggler */}
+              <button
+                type="button"
+                onClick={() => setPromoBannerActive(!promoBannerActive)}
+                className={`rounded-full px-3 py-1 text-[10px] font-extrabold transition-all cursor-pointer inline-block shrink-0 ${
+                  promoBannerActive 
+                    ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' 
+                    : 'bg-slate-200 text-slate-600 border border-slate-350'
+                }`}
+              >
+                {promoBannerActive ? '● نشط للمشاهدة' : '○ متوقف ومخفي'}
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-705 mb-1.5">
+                    العنوان الترويجي العريض للخصم:
+                  </label>
+                  <input
+                    type="text"
+                    value={promoBannerTitle}
+                    onChange={(e) => setPromoBannerTitle(e.target.value)}
+                    placeholder="مثال: 🎉 عروض اليوم الوطني وشحن الأعياد الكبرى..."
+                    className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-rose-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
+                    تفاصيل العرض التوضيحي (الترجمة/الخصم):
+                  </label>
+                  <input
+                    type="text"
+                    value={promoBannerSubtitle}
+                    onChange={(e) => setPromoBannerSubtitle(e.target.value)}
+                    placeholder="احصل على تخفيض فوري بنسبة 25% على الشحن الدولي..."
+                    className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-rose-500"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-705 mb-1.5">
+                    رابط انتقال العميل (اختياري - يفتح وتساب أو صفحة مخصصة):
+                  </label>
+                  <input
+                    type="text"
+                    value={promoBannerLink}
+                    onChange={(e) => setPromoBannerLink(e.target.value)}
+                    placeholder="مثال: https://wa.me/966XXXXXXXX"
+                    className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-rose-500 text-left font-mono"
+                    dir="ltr"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
+                    أو ارفع صورة بروشور مستطيلة مصممة مسبقاً (سحابية):
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="file"
+                      accept="image/*"
+                      id="promo-banner-file-uploader"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) {
+                          const reader = new FileReader();
+                          reader.onload = (event) => {
+                            if (event.target?.result) {
+                              setPromoBannerImage(event.target.result as string);
+                            }
+                          };
+                          reader.readAsDataURL(file);
+                        }
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => document.getElementById('promo-banner-file-uploader')?.click()}
+                      className="flex-1 rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs text-slate-700 hover:bg-slate-50 transition font-bold text-center flex items-center justify-center gap-1 cursor-pointer animate-pulse"
+                    >
+                      <Upload className="h-4 w-4 text-rose-650" />
+                      <span>{promoBannerImage ? 'تغيير صورة البروشور المرفوع 📸' : 'تحميل صورة بروشور ترويجي 🌄'}</span>
+                    </button>
+
+                    {promoBannerImage && (
+                      <button
+                        type="button"
+                        onClick={() => setPromoBannerImage('')}
+                        className="rounded-xl border border-red-200 bg-red-50 text-red-600 hover:bg-red-100 px-3 py-2 text-xs font-bold shrink-0 transition"
+                        title="حذف الصورة والعودة للبانر الرقمي الافتراضي"
+                      >
+                        حذف الصورة
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Live Preview Inside Admin */}
+              <div className="p-4 rounded-xl border border-rose-100 bg-white/70 space-y-2 select-none">
+                <span className="block text-[10px] font-bold text-rose-500 uppercase">💻 معاينة حية لشكل البروشور في صفحة العملاء:</span>
+                
+                {promoBannerActive ? (
+                  <div className="relative overflow-hidden rounded-xl border border-rose-200/60 bg-gradient-to-r from-amber-50 to-rose-50/50 p-4 flex flex-col md:flex-row items-center justify-between gap-4">
+                    {promoBannerImage ? (
+                      <div className="w-full">
+                        <img 
+                          src={promoBannerImage} 
+                          alt="بروشور ترويجي" 
+                          className="w-full h-auto max-h-36 object-cover rounded-lg border border-slate-100 shadow-sm"
+                          referrerPolicy="no-referrer"
+                        />
+                      </div>
+                    ) : (
+                      <>
+                        <div className="space-y-1 block w-full text-right">
+                          <span className="inline-block bg-rose-600 text-white font-extrabold text-[8px] px-1.5 py-0.5 rounded uppercase tracking-wider animate-pulse">عرض ترويجي نشط 🔥</span>
+                          <h5 className="text-xs font-black text-rose-950">{promoBannerTitle}</h5>
+                          <p className="text-[10px] text-slate-500">{promoBannerSubtitle}</p>
+                        </div>
+                        <button type="button" className="rounded-lg bg-rose-650 text-white text-[10px] font-bold px-3 py-1.5 shrink-0">احجز الشحن الآن</button>
+                      </>
+                    )}
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-4 text-center text-xs text-slate-400 font-bold">
+                    البانر معطل حالياً ومخفي عن صفحة العملاء. قم بالنقر على "نشط للمشاهدة" أعلاه لتفعيله ليعود للظهور.
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-col sm:flex-row justify-between sm:items-center pt-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPromoBannerActive(true);
+                    setPromoBannerImage('');
+                    setPromoBannerLink('');
+                    setPromoBannerTitle('مهرجان الهدايا الكبرى وعروض الأعياد من شوب قيت 🎉');
+                    setPromoBannerSubtitle('احصل على خصم فوري يصل إلى 25% على شحنات الوزن الحجمي العالي لجميع دول الخليج 🇸🇦🇰🇼🇦🇪');
+                  }}
+                  className="text-xs text-slate-500 hover:text-slate-800 underline transition cursor-pointer text-right shrink-0"
+                >
+                  إعادة تعيين للبانر الافتراضي الأصلي 💫
+                </button>
+
+                <div className="bg-emerald-50 text-emerald-800 border border-emerald-100 px-3 py-1.5 rounded-lg text-[10px] font-bold text-center">
+                  ✓ التحديث ينعكس لحظياً على أعلى الصفحة الرئيسية للعملاء تلقائياً!
+                </div>
+              </div>
+            </div>
+
+            {/* NEW CONTAINER: Footer text sections content manager (CMS) */}
+            <div id="admin-payments-footer-text-card" className="rounded-2xl border border-blue-100 bg-blue-50/5 p-5 space-y-4 text-right mt-6">
+              <div className="border-b border-blue-100 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+                <div>
+                  <h4 className="text-xs font-black text-blue-950 flex items-center gap-1.5 leading-none justify-start">
+                    <span className="p-1.5 rounded-lg bg-blue-600 text-white"><Sparkles className="h-3.5 w-3.5" /></span>
+                    <span>📝 إدارة وتعديل نصوص ومعلومات أسفل الصفحة (الفوتر)</span>
+                  </h4>
+                  <p className="text-[10px] text-slate-500 mt-1.5 leading-normal">
+                    تحكم بشكل كامل في نصوص وكلمات الأقسام المختلفة أسفل الصفحة الرئيسية (الفوتر). تخلص من النصوص الافتراضية واكتب عبارات تسويقية حصرية، قائمة المزايا، تفاصيل أسعار الشركات، وعناوين بريد الدعم اللوجستي وحقوق النسخ والملكية.
+                  </p>
+                </div>
+              </div>
+
+              <form onSubmit={handleSaveFooterSettings} className="space-y-5">
+                {/* 1. First column: Main Title and platform desc info */}
+                <div className="p-4 rounded-xl border border-slate-100 bg-slate-50/50 space-y-3">
+                  <span className="text-[11px] font-black text-slate-400 block border-b border-slate-100 pb-1">العامود الأول: نبذة عن البوابة 🌐</span>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
+                        عنوان العامود الأول الرئيسي:
+                      </label>
+                      <input
+                        type="text"
+                        value={f1Title}
+                        onChange={(e) => setF1Title(e.target.value)}
+                        placeholder="مثال: شوب قيت | بوابة الشحن الذكية..."
+                        className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500 font-bold"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
+                        الوصف التعريفي للعامود الأول:
+                      </label>
+                      <textarea
+                        value={f1Desc}
+                        onChange={(e) => setF1Desc(e.target.value)}
+                        placeholder="اكتب وصف مختصر ومحفز للعميل..."
+                        rows={2}
+                        className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                        required
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* 2. Second column: Title and 3 Bullet Features list */}
+                <div className="p-4 rounded-xl border border-slate-100 bg-slate-50/50 space-y-3">
+                  <span className="text-[11px] font-black text-slate-400 block border-b border-slate-100 pb-1">العامود الثاني: الشركات والمزايا المدمجة 🚀</span>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
+                        عنوان العامود الثاني الرئيسي:
+                      </label>
+                      <input
+                        type="text"
+                        value={f2Title}
+                        onChange={(e) => setF2Title(e.target.value)}
+                        placeholder="مثال: المزايا والشركات اللوجستية..."
+                        className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500 font-bold"
+                        required
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        عناصر قائمة المزايا (النقاط الثلاث):
+                      </label>
+                      <input
+                        type="text"
+                        value={f2B1}
+                        onChange={(e) => setF2B1(e.target.value)}
+                        className="w-full rounded-xl border border-slate-200 bg-white py-1.5 px-3 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                        required
+                      />
+                      <input
+                        type="text"
+                        value={f2B2}
+                        onChange={(e) => setF2B2(e.target.value)}
+                        className="w-full rounded-xl border border-slate-200 bg-white py-1.5 px-3 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                        required
+                      />
+                      <input
+                        type="text"
+                        value={f2B3}
+                        onChange={(e) => setF2B3(e.target.value)}
+                        className="w-full rounded-xl border border-slate-200 bg-white py-1.5 px-3 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                        required
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3. Third column: Title, Marketing pitch, and Email contacts */}
+                <div className="p-4 rounded-xl border border-slate-100 bg-slate-50/50 space-y-3">
+                  <span className="text-[11px] font-black text-slate-400 block border-b border-slate-100 pb-1">العامود الثالث: أسعار وعروض المتاجر والشركات 🔥</span>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
+                        عنوان العامود الثالث الرئيسي:
+                      </label>
+                      <input
+                        type="text"
+                        value={f3Title}
+                        onChange={(e) => setF3Title(e.target.value)}
+                        placeholder="مثال: أسعار خاصة للمتاجر..."
+                        className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500 font-bold"
+                        required
+                      />
+                    </div>
+                    <div className="md:col-span-2 space-y-3">
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
+                          العرض والبارغراف الترويجي للشركات:
+                        </label>
+                        <textarea
+                          value={f3Desc}
+                          onChange={(e) => setF3Desc(e.target.value)}
+                          placeholder="اكتب تفاصيل عقود الشحن الحصرية للمتاجر..."
+                          rows={2}
+                          className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                          required
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
+                          بريد التواصل اللوجستي الرسمي:
+                        </label>
+                        <input
+                          type="text"
+                          value={f3Contact}
+                          onChange={(e) => setF3Contact(e.target.value)}
+                          placeholder="مثال: للتواصل اللوجستي: info@shipgate.com..."
+                          className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500 font-mono text-left"
+                          dir="ltr"
+                          required
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 4. Fourth row: Copyright / Trademark warning text */}
+                <div className="p-4 rounded-xl border border-slate-100 bg-slate-50/50 space-y-3">
+                  <span className="text-[11px] font-black text-slate-400 block border-b border-slate-100 pb-1">حقوق الملكية والنسخ المكتوبة في الأسفل ⚖️</span>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
+                      نص حقوق الملكية وحماية العلامات التجارية بالكامل:
+                    </label>
+                    <input
+                      type="text"
+                      value={fCopyright}
+                      onChange={(e) => setFCopyright(e.target.value)}
+                      placeholder="بوابة شوب قيت لخدمات الشحن. جميع الحقوق محفوظة..."
+                      className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500 font-sans"
+                      required
+                    />
+                  </div>
+                </div>
+
+                {/* Success feedback toast inside form */}
+                {footerSaveMsg && (
+                  <div className={`p-3.5 rounded-xl border text-xs font-bold flex items-center gap-2 animate-pulse ${
+                    footerSaveMsg.type === 'success'
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-150'
+                      : 'bg-red-50 text-red-800 border-red-155'
+                  }`}>
+                    {footerSaveMsg.type === 'success' ? (
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                    ) : (
+                      <XCircle className="h-4 w-4 text-red-600 shrink-0" />
+                    )}
+                    <span>{footerSaveMsg.text}</span>
+                  </div>
+                )}
+
+                {/* Form Action Controls */}
+                <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setF1Title('شوب قيت | بوابة الشحن الذكية الفورية (ShipGate)');
+                      setF1Desc('موقع شحن ومقارنة أسعار ديناميكي يدعم أوزان الطرود الفعلية والحجمية. فحص مباشر وتحديث فوري للوحة التحكم وإدارة أسعار إكسل.');
+                      setF2Title('المزايا والشركات اللوجستية المدمجة');
+                      setF2B1('• أرامكس للشحن الداخلي والخليجي الاقتصادي السلس');
+                      setF2B2('• فيدكس للشحن الدولي السريع والمؤمن');
+                      setF2B3('• دي اتش ال إكسبريس للشحن الجوي فائق السرعة');
+                      setF3Title('🔥 أسعار خاصة للمتاجر والشركات');
+                      setF3Desc('هل تملك متجراً إلكترونياً أو أعمالاً شاحنة؟ انضم إلينا اليوم لتحصل على تسعيرات شحن مخفضة وحصرية وعقود لوجستية مخصصة للربط الفوري. شحن طرودك وتواصلك المباشر مع أرامكس، دي اتش ال، وفيدكس بأقل تكلفة تشغيلية لتزيد من هوامش أرباحك وتكسب رضاء عملائك!');
+                      setF3Contact('التواصل اللوجستي الحصري: Shipgate2020@gmail.com');
+                      setFCopyright('بوابة شوب قيت (ShipGate) لخدمات الشحن واللوجستيات الرقمية. جميع الحقوق محفوظة لشركات أرامكس، فيدكس، ودي اتش ال لعلاماتها التجارية.');
+                    }}
+                    className="text-xs text-slate-500 hover:text-slate-800 underline transition cursor-pointer text-right shrink-0"
+                  >
+                    استعادة النصوص الافتراضية للفوتر 🔄
+                  </button>
+
+                  <button
+                    type="submit"
+                    className="rounded-xl bg-blue-650 hover:bg-blue-700 text-white font-extrabold px-6 py-2.5 text-xs transition flex items-center justify-center gap-1.5 shadow-md cursor-pointer shrink-0"
+                  >
+                    <Save className="h-4 w-4" />
+                    <span>حفظ وتطبيق نصوص الفوتر الجديدة 💾</span>
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
         </div>
       )}

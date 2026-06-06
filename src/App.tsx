@@ -11,6 +11,7 @@ import AdminPanel from './components/AdminPanel';
 import AuthModal from './components/AuthModal';
 import CheckoutModal from './components/CheckoutModal';
 import OrderSuccessModal from './components/OrderSuccessModal';
+import RouteMap from './components/RouteMap';
 import { ShippingRate, User, ShipmentEstimate, ShippingOrder, Carrier, CountryZone, ZoneRate } from './types';
 import { DEFAULT_SHIPPING_RATES, COUNTRIES, DEFAULT_COUNTRY_ZONES, DEFAULT_ZONE_RATES } from './data';
 import {
@@ -123,6 +124,48 @@ export default function App() {
     localStorage.setItem('shipgate_bank_iban', bankIban);
   }, [bankIban]);
 
+  // 7. Store Promo Banner & Interactive Brochure configuration states
+  const [promoBannerActive, setPromoBannerActive] = useState<boolean>(() => {
+    const saved = localStorage.getItem('shipgate_promo_banner_active');
+    return saved !== null ? saved === 'true' : true;
+  });
+
+  const [promoBannerImage, setPromoBannerImage] = useState<string>(() => {
+    return localStorage.getItem('shipgate_promo_banner_image') || '';
+  });
+
+  const [promoBannerLink, setPromoBannerLink] = useState<string>(() => {
+    return localStorage.getItem('shipgate_promo_banner_link') || '';
+  });
+
+  const [promoBannerTitle, setPromoBannerTitle] = useState<string>(() => {
+    return localStorage.getItem('shipgate_promo_banner_title') || 'مهرجان الهدايا الكبرى وعروض خصومات الأعياد من شوب قيت 🎉';
+  });
+
+  const [promoBannerSubtitle, setPromoBannerSubtitle] = useState<string>(() => {
+    return localStorage.getItem('shipgate_promo_banner_subtitle') || 'احصل على خصم فوري يصل إلى 25% على شحنات الوزن الحجمي لجميع دول الخليج والعالم العربي 🇸🇦🇰🇼🇦🇪!';
+  });
+
+  useEffect(() => {
+    localStorage.setItem('shipgate_promo_banner_active', String(promoBannerActive));
+  }, [promoBannerActive]);
+
+  useEffect(() => {
+    localStorage.setItem('shipgate_promo_banner_image', promoBannerImage);
+  }, [promoBannerImage]);
+
+  useEffect(() => {
+    localStorage.setItem('shipgate_promo_banner_link', promoBannerLink);
+  }, [promoBannerLink]);
+
+  useEffect(() => {
+    localStorage.setItem('shipgate_promo_banner_title', promoBannerTitle);
+  }, [promoBannerTitle]);
+
+  useEffect(() => {
+    localStorage.setItem('shipgate_promo_banner_subtitle', promoBannerSubtitle);
+  }, [promoBannerSubtitle]);
+
   const [profitMargin, setProfitMargin] = useState<number>(() => {
     const saved = localStorage.getItem('shipgate_profit_margin');
     return saved !== null ? Number(saved) : 15;
@@ -142,6 +185,69 @@ export default function App() {
     return saved !== null ? saved === 'true' : true;
   });
 
+  // Footer interactive configuration states
+  const [footerCol1Title, setFooterCol1Title] = useState<string>(() => {
+    return localStorage.getItem('shipgate_footer_col1_title') || 'شوب قيت | بوابة الشحن الذكية الفورية (ShipGate)';
+  });
+  const [footerCol1Desc, setFooterCol1Desc] = useState<string>(() => {
+    return localStorage.getItem('shipgate_footer_col1_desc') || 'موقع شحن ومقارنة أسعار ديناميكي يدعم أوزان الطرود الفعلية والحجمية. فحص مباشر وتحديث فوري للوحة التحكم وإدارة أسعار إكسل.';
+  });
+  const [footerCol2Title, setFooterCol2Title] = useState<string>(() => {
+    return localStorage.getItem('shipgate_footer_col2_title') || 'المزايا والشركات اللوجستية المدمجة';
+  });
+  const [footerCol2Bullet1, setFooterCol2Bullet1] = useState<string>(() => {
+    return localStorage.getItem('shipgate_footer_col2_b1') || '• أرامكس للشحن الداخلي والخليجي الاقتصادي السلس';
+  });
+  const [footerCol2Bullet2, setFooterCol2Bullet2] = useState<string>(() => {
+    return localStorage.getItem('shipgate_footer_col2_b2') || '• فيدكس للشحن الدولي السريع والمؤمن';
+  });
+  const [footerCol2Bullet3, setFooterCol2Bullet3] = useState<string>(() => {
+    return localStorage.getItem('shipgate_footer_col2_b3') || '• دي اتش ال إكسبريس للشحن الجوي فائق السرعة';
+  });
+  const [footerCol3Title, setFooterCol3Title] = useState<string>(() => {
+    return localStorage.getItem('shipgate_footer_col3_title') || '🔥 أسعار خاصة للمتاجر والشركات';
+  });
+  const [footerCol3Desc, setFooterCol3Desc] = useState<string>(() => {
+    return localStorage.getItem('shipgate_footer_col3_desc') || 'هل تملك متجراً إلكترونياً أو أعمالاً شاحنة؟ انضم إلينا اليوم لتحصل على تسعيرات شحن مخفضة وحصرية وعقود لوجستية مخصصة للربط الفوري. شحن طرودك وتواصلك المباشر مع أرامكس، دي اتش ال، وفيدكس بأقل تكلفة تشغيلية لتزيد من هوامش أرباحك وتكسب رضاء عملائك!';
+  });
+  const [footerCol3Contact, setFooterCol3Contact] = useState<string>(() => {
+    return localStorage.getItem('shipgate_footer_col3_contact') || 'التواصل اللوجستي الحصري: Shipgate2020@gmail.com';
+  });
+  const [footerCopyright, setFooterCopyright] = useState<string>(() => {
+    return localStorage.getItem('shipgate_footer_copyright') || 'بوابة شوب قيت (ShipGate) لخدمات الشحن واللوجستيات الرقمية. جميع الحقوق محفوظة لشركات أرامكس، فيدكس، ودي اتش ال لعلاماتها التجارية.';
+  });
+
+  useEffect(() => {
+    localStorage.setItem('shipgate_footer_col1_title', footerCol1Title);
+  }, [footerCol1Title]);
+  useEffect(() => {
+    localStorage.setItem('shipgate_footer_col1_desc', footerCol1Desc);
+  }, [footerCol1Desc]);
+  useEffect(() => {
+    localStorage.setItem('shipgate_footer_col2_title', footerCol2Title);
+  }, [footerCol2Title]);
+  useEffect(() => {
+    localStorage.setItem('shipgate_footer_col2_b1', footerCol2Bullet1);
+  }, [footerCol2Bullet1]);
+  useEffect(() => {
+    localStorage.setItem('shipgate_footer_col2_b2', footerCol2Bullet2);
+  }, [footerCol2Bullet2]);
+  useEffect(() => {
+    localStorage.setItem('shipgate_footer_col2_b3', footerCol2Bullet3);
+  }, [footerCol2Bullet3]);
+  useEffect(() => {
+    localStorage.setItem('shipgate_footer_col3_title', footerCol3Title);
+  }, [footerCol3Title]);
+  useEffect(() => {
+    localStorage.setItem('shipgate_footer_col3_desc', footerCol3Desc);
+  }, [footerCol3Desc]);
+  useEffect(() => {
+    localStorage.setItem('shipgate_footer_col3_contact', footerCol3Contact);
+  }, [footerCol3Contact]);
+  useEffect(() => {
+    localStorage.setItem('shipgate_footer_copyright', footerCopyright);
+  }, [footerCopyright]);
+
   useEffect(() => {
     localStorage.setItem('shipgate_bank_transfer_enabled', String(isBankTransferEnabled));
   }, [isBankTransferEnabled]);
@@ -149,6 +255,39 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem('shipgate_card_payment_enabled', String(isCardPaymentEnabled));
   }, [isCardPaymentEnabled]);
+
+  // States to make the Hero section content fully editable
+  const [heroBadgeText, setHeroBadgeText] = useState<string>(() => {
+    return localStorage.getItem('shipgate_hero_badge_text') || 'بوابة التسعير والمقارنة الفورية للوزن الحجمي';
+  });
+
+  const [heroTitle, setHeroTitle] = useState<string>(() => {
+    return localStorage.getItem('shipgate_hero_title') || 'شحن ذكي وسهل عبر بوابة ShipGate';
+  });
+
+  const [heroDesc, setHeroDesc] = useState<string>(() => {
+    return localStorage.getItem('shipgate_hero_desc') || 'حاسبة أسعار شحن عالمية تتيح مقارنة الأسعار والخصومات لحظياً للشركات العملاقة Aramex و FedEx و DHL. احسب الوزن الحجمي بدقة لتفادي فروقات الرسوم المباغتة مع بوابة شوب قيت الرقمية.';
+  });
+
+  const [heroImage, setHeroImage] = useState<string>(() => {
+    return localStorage.getItem('shipgate_hero_image') || '';
+  });
+
+  useEffect(() => {
+    localStorage.setItem('shipgate_hero_badge_text', heroBadgeText);
+  }, [heroBadgeText]);
+
+  useEffect(() => {
+    localStorage.setItem('shipgate_hero_title', heroTitle);
+  }, [heroTitle]);
+
+  useEffect(() => {
+    localStorage.setItem('shipgate_hero_desc', heroDesc);
+  }, [heroDesc]);
+
+  useEffect(() => {
+    localStorage.setItem('shipgate_hero_image', heroImage);
+  }, [heroImage]);
 
   // Newly booked order reference for displaying success details and routing to WhatsApp
   const [lastCreatedOrder, setLastCreatedOrder] = useState<ShippingOrder | null>(null);
@@ -496,6 +635,44 @@ export default function App() {
                 setIsBankTransferEnabled={setIsBankTransferEnabled}
                 isCardPaymentEnabled={isCardPaymentEnabled}
                 setIsCardPaymentEnabled={setIsCardPaymentEnabled}
+                promoBannerActive={promoBannerActive}
+                setPromoBannerActive={setPromoBannerActive}
+                promoBannerImage={promoBannerImage}
+                setPromoBannerImage={setPromoBannerImage}
+                promoBannerLink={promoBannerLink}
+                setPromoBannerLink={setPromoBannerLink}
+                promoBannerTitle={promoBannerTitle}
+                setPromoBannerTitle={setPromoBannerTitle}
+                promoBannerSubtitle={promoBannerSubtitle}
+                setPromoBannerSubtitle={setPromoBannerSubtitle}
+                footerCol1Title={footerCol1Title}
+                setFooterCol1Title={setFooterCol1Title}
+                footerCol1Desc={footerCol1Desc}
+                setFooterCol1Desc={setFooterCol1Desc}
+                footerCol2Title={footerCol2Title}
+                setFooterCol2Title={setFooterCol2Title}
+                footerCol2Bullet1={footerCol2Bullet1}
+                setFooterCol2Bullet1={setFooterCol2Bullet1}
+                footerCol2Bullet2={footerCol2Bullet2}
+                setFooterCol2Bullet2={setFooterCol2Bullet2}
+                footerCol2Bullet3={footerCol2Bullet3}
+                setFooterCol2Bullet3={setFooterCol2Bullet3}
+                footerCol3Title={footerCol3Title}
+                setFooterCol3Title={setFooterCol3Title}
+                footerCol3Desc={footerCol3Desc}
+                setFooterCol3Desc={setFooterCol3Desc}
+                footerCol3Contact={footerCol3Contact}
+                setFooterCol3Contact={setFooterCol3Contact}
+                footerCopyright={footerCopyright}
+                setFooterCopyright={setFooterCopyright}
+                heroBadgeText={heroBadgeText}
+                setHeroBadgeText={setHeroBadgeText}
+                heroTitle={heroTitle}
+                setHeroTitle={setHeroTitle}
+                heroDesc={heroDesc}
+                setHeroDesc={setHeroDesc}
+                heroImage={heroImage}
+                setHeroImage={setHeroImage}
               />
             </motion.div>
           ) : (
@@ -508,8 +685,84 @@ export default function App() {
               transition={{ duration: 0.3 }}
               className="space-y-8"
             >
+              {/* Promotional Banner Card at the very top of Customer View */}
+              {promoBannerActive && (
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.98, y: -10 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  className="w-full text-right"
+                  dir="rtl"
+                >
+                  {promoBannerImage ? (
+                    <div className="relative overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-sm hover:shadow-md transition duration-300">
+                      <a
+                        href={promoBannerLink || undefined}
+                        target={promoBannerLink ? "_blank" : undefined}
+                        rel="noopener noreferrer"
+                        className={promoBannerLink ? "block" : "block cursor-default"}
+                      >
+                        <img 
+                          src={promoBannerImage} 
+                          alt="بروشور ترويجي" 
+                          className="w-full h-auto max-h-[160px] md:max-h-[220px] object-cover rounded-3xl"
+                          referrerPolicy="no-referrer"
+                        />
+                      </a>
+                      {/* Live edit badge helper for Admin */}
+                      {user?.isAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => setShowAdminPanel(true)}
+                          className="absolute top-3 left-3 bg-slate-900/80 hover:bg-slate-900 text-white rounded-full px-3 py-1.5 text-[10px] font-black border border-white/10 flex items-center gap-1 transition"
+                        >
+                          <span>تعديل البروشور النشط ⚙️</span>
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="relative overflow-hidden rounded-3xl border border-rose-100 bg-gradient-to-r from-amber-50 via-rose-50 to-indigo-50/50 p-5 md:p-6 shadow-sm hover:shadow-md transition duration-300 flex flex-col md:flex-row items-center justify-between gap-4">
+                      {/* Geometric background blurs */}
+                      <div className="absolute top-0 right-0 w-32 h-32 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
+                      <div className="absolute bottom-0 left-0 w-32 h-32 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+                      <div className="space-y-1 block w-full md:w-auto">
+                        <span className="inline-flex items-center gap-1 bg-rose-600 text-white font-extrabold text-[9px] px-2 py-0.5 rounded-full uppercase tracking-wider animate-pulse mb-1.5 shadow-sm leading-none">
+                          عرض ترويجي نشط 🔥
+                        </span>
+                        <h3 className="text-sm md:text-base font-black text-rose-950 block leading-tight">
+                          {promoBannerTitle}
+                        </h3>
+                        <p className="text-xs text-slate-600 font-medium leading-relaxed">
+                          {promoBannerSubtitle}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-2.5 shrink-0 self-end md:self-center w-full md:w-auto justify-end">
+                        {user?.isAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => setShowAdminPanel(true)}
+                            className="rounded-xl border border-rose-200 bg-white hover:bg-slate-50 text-rose-700 text-xs font-black px-4 py-2 transition shadow-sm cursor-pointer"
+                          >
+                            تعديل الخصم ⚙️
+                          </button>
+                        )}
+                        <a
+                          href={promoBannerLink || `https://wa.me/${adminWhatsApp}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="rounded-xl bg-indigo-650 hover:bg-indigo-700 text-white text-xs font-black px-5 py-2.5 transition shadow-sm text-center cursor-pointer flex items-center justify-center gap-1.5"
+                        >
+                          <span>احجز للشحن بالخصم فوراً ↗</span>
+                        </a>
+                      </div>
+                    </div>
+                  )}
+                </motion.div>
+              )}
+
               {/* Hero Banner Grid section */}
-              <div className="relative overflow-hidden rounded-3xl bg-slate-900 border border-slate-800 text-white shadow-2xl shadow-slate-950/20" dir="rtl">
+              <div id="customer-hero-banner-section" className="relative overflow-hidden rounded-3xl bg-slate-900 border border-slate-800 text-white shadow-2xl shadow-slate-950/20" dir="rtl">
                 {/* Visual highlights */}
                 <div className="absolute -top-40 -left-40 h-96 w-96 rounded-full bg-blue-500/10 blur-3xl"></div>
                 <div className="absolute -bottom-40 -right-40 h-96 w-96 rounded-full bg-cyan-500/10 blur-3xl"></div>
@@ -518,15 +771,15 @@ export default function App() {
                   <div className="space-y-5">
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-500/10 border border-blue-500/20 px-3 py-1 text-xs font-bold text-blue-400">
                       <span className="h-1.5 w-1.5 rounded-full bg-blue-400 animate-pulse"></span>
-                      بوابة التسعير والمقارنة الفورية للوزن الحجمي
+                      {heroBadgeText}
                     </span>
 
-                    <h2 className="text-3xl font-extrabold leading-tight text-white md:text-4xl tracking-tight">
-                      شحن ذكي وسهل عبر بوابة ShipGate
+                    <h2 className="text-3xl font-extrabold leading-tight text-white md:text-4xl tracking-tight whitespace-pre-wrap">
+                      {heroTitle}
                     </h2>
                     
-                    <p className="text-slate-350 text-sm leading-relaxed max-w-lg">
-                      حاسبة أسعار شحن عالمية تتيح مقارنة الأسعار والخصومات لحظياً للشركات العملاقة <strong className="text-blue-400">Aramex</strong> و <strong className="text-blue-400">FedEx</strong> و <strong className="text-blue-400">DHL</strong>. احسب الوزن الحجمي بدقة لتفادي فروقات الرسوم المباغتة مع بوابة شوب قيت الرقمية.
+                    <p className="text-slate-350 text-sm leading-relaxed max-w-lg whitespace-pre-wrap">
+                      {heroDesc}
                     </p>
 
                     {/* Simple features tag horizontal list */}
@@ -546,35 +799,56 @@ export default function App() {
                     </div>
                   </div>
 
-                  {/* Real-time stats sidebar component mockup */}
-                  <div className="bg-slate-950/60 border border-white/5 rounded-2xl p-6 space-y-4">
-                    <div className="flex items-center justify-between border-b border-white/5 pb-3">
-                      <span className="text-xs text-slate-400">مؤشرات تشغيلية فوريّة</span>
-                      <span className="text-[10px] text-blue-400 font-mono tracking-widest uppercase">SHIPGATE STATS</span>
+                  {/* Dynamic Side Element: Left column displays uploaded custom image orstats sidebar */}
+                  {heroImage ? (
+                    <div className="relative w-full h-64 md:h-80 overflow-hidden rounded-2xl border border-white/10 shadow-lg group">
+                      <img 
+                        src={heroImage} 
+                        alt="بنية بوابة ومقر الشحن" 
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                        referrerPolicy="no-referrer"
+                      />
+                      {user?.isAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => setShowAdminPanel(true)}
+                          className="absolute bottom-3 left-3 bg-slate-900/80 hover:bg-slate-900 text-white rounded-full px-3 py-1.5 text-[10px] font-black border border-white/10 flex items-center gap-1 transition cursor-pointer"
+                        >
+                          ⚙️ تخصيص البانر وصورته
+                        </button>
+                      )}
                     </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="bg-white/5 rounded-xl p-3 text-center border border-white/5">
-                        <div className="text-2xl font-black font-mono text-white">12</div>
-                        <div className="text-[10px] text-slate-400 mt-1">وجهات ودول تخديمية</div>
+                  ) : (
+                    /* Real-time stats sidebar component mockup if no custom image configured */
+                    <div className="bg-slate-950/60 border border-white/5 rounded-2xl p-6 space-y-4">
+                      <div className="flex items-center justify-between border-b border-white/5 pb-3">
+                        <span className="text-xs text-slate-400">مؤشرات تشغيلية فوريّة</span>
+                        <span className="text-[10px] text-blue-400 font-mono tracking-widest uppercase">SHIPGATE STATS</span>
                       </div>
 
-                      <div className="bg-white/5 rounded-xl p-3 text-center border border-white/5">
-                        <div className="text-2xl font-black font-mono text-white">3</div>
-                        <div className="text-[10px] text-slate-400 mt-1">شركات لوجستية رائدة</div>
-                      </div>
-                    </div>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="bg-white/5 rounded-xl p-3 text-center border border-white/5">
+                          <div className="text-2xl font-black font-mono text-white">12</div>
+                          <div className="text-[10px] text-slate-400 mt-1">وجهات ودول تخديمية</div>
+                        </div>
 
-                    <div className="rounded-xl bg-blue-500/5 border border-blue-500/10 p-3 flex items-start gap-2.5">
-                      <Compass className="h-4.5 w-4.5 text-blue-400 shrink-0 mt-0.5" />
-                      <div>
-                        <div className="text-xs font-bold text-white">الوزن الأكبر لحجم الشحنة</div>
-                        <div className="text-[10px] text-slate-400 leading-normal mt-0.5">
-                          تُقاس البضائع بالثقة، شركات النقل تقيد السعر بالوزن الفعلي أو الحجمي للطرود أيهما أعلى سعة.
+                        <div className="bg-white/5 rounded-xl p-3 text-center border border-white/5">
+                          <div className="text-2xl font-black font-mono text-white">3</div>
+                          <div className="text-[10px] text-slate-400 mt-1">شركات لوجستية رائدة</div>
+                        </div>
+                      </div>
+
+                      <div className="rounded-xl bg-blue-500/5 border border-blue-500/10 p-3 flex items-start gap-2.5">
+                        <Compass className="h-4.5 w-4.5 text-blue-400 shrink-0 mt-0.5" />
+                        <div>
+                          <div className="text-xs font-bold text-white">الوزن الأكبر لحجم الشحنة</div>
+                          <div className="text-[10px] text-slate-400 leading-normal mt-0.5">
+                            تُقاس البضائع بالثقة، شركات النقل تقيد السعر بالوزن الفعلي أو الحجمي للطرود أيهما أعلى سعة.
+                          </div>
                         </div>
                       </div>
                     </div>
-                  </div>
+                  )}
                 </div>
               </div>
 
@@ -783,6 +1057,9 @@ export default function App() {
                       </div>
                     </div>
                   </div>
+
+                  {/* Dynamic Route Map simulation */}
+                  <RouteMap fromCountry={estimate.fromCountry} toCountry={estimate.toCountry} />
                 </div>
               </div>
 
@@ -874,36 +1151,36 @@ export default function App() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
             <div className="space-y-3">
-              <h4 className="text-sm font-bold text-slate-900">شوب قيت | بوابة الشحن الذكية الفورية (ShipGate)</h4>
-              <p className="text-xs text-slate-400 leading-normal max-w-xs">
-                موقع شحن ومقارنة أسعار ديناميكي يدعم أوزان الطرود الفعلية والحجمية. فحص مباشر وتحديث فوري للوحة التحكم وإدارة أسعار إكسل.
+              <h4 className="text-sm font-bold text-slate-900">{footerCol1Title}</h4>
+              <p className="text-xs text-slate-400 leading-normal max-w-xs whitespace-pre-wrap">
+                {footerCol1Desc}
               </p>
             </div>
 
             <div className="space-y-4">
-              <h4 className="text-sm font-bold text-slate-900">المزايا والشركات اللوجستية المدمجة</h4>
+              <h4 className="text-sm font-bold text-slate-900">{footerCol2Title}</h4>
               <ul className="text-xs text-slate-500 space-y-2">
-                <li>• أرامكس للشحن الداخلي والخليجي الاقتصادي السلس</li>
-                <li>• فيدكس للشحن الدولي السريع والمؤمن</li>
-                <li>• دي اتش ال إكسبريس للشحن الجوي فائق السرعة</li>
+                <li className="whitespace-pre-wrap">{footerCol2Bullet1}</li>
+                <li className="whitespace-pre-wrap">{footerCol2Bullet2}</li>
+                <li className="whitespace-pre-wrap">{footerCol2Bullet3}</li>
               </ul>
             </div>
 
             <div className="space-y-3">
               <h4 className="text-sm font-black text-indigo-700 flex items-center gap-1">
-                <span>🔥 أسعار خاصة للمتاجر والشركات</span>
+                <span>{footerCol3Title}</span>
               </h4>
-              <p className="text-xs text-slate-550 leading-relaxed font-sans">
-                هل تملك متجراً إلكترونياً أو أعمالاً شاحنة؟ انضم إلينا اليوم لتحصل على تسعيرات شحن مخفضة وحصرية وعقود لوجستية مخصصة للربط الفوري. شحن طرودك وتواصلك المباشر مع أرامكس، دي اتش ال، وفيدكس بأقل تكلفة تشغيلية لتزيد من هوامش أرباحك وتكسب رضاء عملائك!
+              <p className="text-xs text-slate-550 leading-relaxed font-sans whitespace-pre-wrap">
+                {footerCol3Desc}
               </p>
-              <div className="text-[10px] text-slate-400 font-mono mt-2">
-                التواصل اللوجستي الحصري: Shipgate2020@gmail.com
+              <div className="text-[10px] text-slate-400 font-mono mt-2 whitespace-pre-wrap">
+                {footerCol3Contact}
               </div>
             </div>
           </div>
 
           <div className="mt-12 border-t border-slate-100 pt-8 text-center text-xs text-slate-400">
-            &copy; {new Date().getFullYear()} بوابة شوب قيت (ShipGate) لخدمات الشحن واللوجستيات الرقمية. جميع الحقوق محفوظة لشركات أرامكس، فيدكس، ودي اتش ال لعلاماتها التجارية.
+            &copy; {new Date().getFullYear()} {footerCopyright}
           </div>
         </div>
       </footer>
