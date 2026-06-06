@@ -24,8 +24,8 @@ interface ShippingFormProps {
 }
 
 export default function ShippingForm({ onCalculate }: ShippingFormProps) {
-  const [fromCountry, setFromCountry] = useState('SA');
-  const [toCountry, setToCountry] = useState('EG');
+  const [fromCountry, setFromCountry] = useState('US');
+  const [toCountry, setToCountry] = useState('SA');
   const [unit, setUnit] = useState<'cm' | 'inch'>('cm');
 
   // Multi-carton state

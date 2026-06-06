@@ -771,7 +771,7 @@ export default function CheckoutModal({
 
             {/* Sender Details Section */}
             <div className="space-y-4 text-right border-t border-slate-100 pt-4">
-              <h4 className="text-xs font-black text-indigo-800 border-r-4 border-indigo-600 pr-2 leading-none">معلومات المرسل (صاحب الشحنة) ومكان الاستلام</h4>
+              <h4 className="text-xs font-black text-indigo-800 border-r-4 border-indigo-600 pr-2 leading-none">معلومات المرسل (صاحب الشحنة) ومكان الاستلام وموعد البيكاب</h4>
               
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div>
@@ -781,7 +781,7 @@ export default function CheckoutModal({
                       id="order-sender-name"
                       type="text"
                       required
-                      placeholder="مثال: شركة بوابة شوب قيت للحلول / مازن القحطاني"
+                      placeholder="أدخل اسم المرسل بالكامل"
                       value={senderName}
                       onChange={(e) => setSenderName(e.target.value)}
                       className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-4 pr-10 text-xs font-medium text-slate-800 transition focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
@@ -799,7 +799,7 @@ export default function CheckoutModal({
                       id="order-sender-phone"
                       type="tel"
                       required
-                      placeholder="مثال: +966 5xxxxxxxx"
+                      placeholder="أدخل رقم جوال المرسل مع رمز الدولة"
                       value={senderPhone}
                       onChange={(e) => setSenderPhone(e.target.value)}
                       className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-4 pr-10 text-xs font-medium font-sans text-slate-800 transition focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
@@ -822,7 +822,7 @@ export default function CheckoutModal({
                       id="order-sender-city"
                       type="text"
                       required
-                      placeholder="مثال: الرياض"
+                      placeholder="أدخل مدينة المرسل"
                       value={senderCity}
                       onChange={(e) => setSenderCity(e.target.value)}
                       className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-4 pr-10 text-xs font-medium text-slate-800 transition focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
@@ -843,7 +843,7 @@ export default function CheckoutModal({
                       id="order-sender-address-detail"
                       type="text"
                       required
-                      placeholder="مثال: حي الملقا، طريق الملك فهد، رقم الفيلّا 3"
+                      placeholder="أدخل الحي، الشارع، ورقم البناية للاستلام بالتفصيل"
                       value={senderAddressDetail}
                       onChange={(e) => setSenderAddressDetail(e.target.value)}
                       className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-4 pr-10 text-xs font-medium text-slate-800 transition focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
@@ -852,6 +852,41 @@ export default function CheckoutModal({
                       <MapPin className="h-4 w-4" />
                     </div>
                   </div>
+                </div>
+              </div>
+
+              {/* PICKUP DETAILS (وقت بيكاب الشحنة مدمج مع المرسل) */}
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 bg-slate-50/50 p-4 rounded-2xl border border-slate-100/80 mt-2">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1.5 flex items-center gap-1">
+                    <Calendar className="h-3.5 w-3.5 text-indigo-600" />
+                    <span>تاريخ بيكاب الشحنة (استلام من موقع المرسل)</span>
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={pickupDate}
+                    onChange={(e) => setPickupDate(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs font-bold font-sans text-slate-800 focus:outline-none focus:border-blue-500"
+                  />
+                  <span className="text-[9px] text-slate-400 block mt-1 leading-none">* نرسل مندوب الاستلام لباب موقع المرسل الموضح أعلاه في هذا التاريخ</span>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1.5 flex items-center gap-1">
+                    <Clock className="h-3.5 w-3.5 text-indigo-600" />
+                    <span>فترة الاستلام المفضلة من المرسل</span>
+                  </label>
+                  <select
+                    value={pickupTime}
+                    onChange={(e) => setPickupTime(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs font-bold text-slate-800 cursor-pointer focus:outline-none focus:border-blue-500 select-none"
+                  >
+                    <option value="صباحاً (9:00 ص - 12:00 م)">صباحاً (9:00 ص - 12:00 م)</option>
+                    <option value="بعد الظهر (12:00 م - 4:00 م)">بعد الظهر (12:00 م - 4:00 م)</option>
+                    <option value="مساءً (4:00 م - 8:50 م)">مساءً (4:00 م - 8:50 م)</option>
+                  </select>
+                  <span className="text-[9px] text-slate-400 block mt-1 leading-none">* ننسق مع المرسل هاتفياً لتحديد وقت دقيق مسبقاً</span>
                 </div>
               </div>
             </div>
@@ -868,7 +903,7 @@ export default function CheckoutModal({
                       id="order-recipient-name"
                       type="text"
                       required
-                      placeholder="امثلة: محمد عبد الله النفيعي"
+                      placeholder="أدخل اسم المستلم بالكامل"
                       value={recipientName}
                       onChange={(e) => setRecipientName(e.target.value)}
                       className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-4 pr-10 text-xs font-medium text-slate-800 transition focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
@@ -886,7 +921,7 @@ export default function CheckoutModal({
                       id="order-recipient-phone"
                       type="tel"
                       required
-                      placeholder="امثلة: +966 5xxxxxxxx"
+                      placeholder="أدخل رقم جوال المستلم مع رمز الدولة"
                       value={recipientPhone}
                       onChange={(e) => setRecipientPhone(e.target.value)}
                       className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-4 pr-10 text-xs font-medium font-sans text-slate-800 transition focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
@@ -919,7 +954,7 @@ export default function CheckoutModal({
                       <input
                         type="text"
                         maxLength={8}
-                        placeholder="مثال: KAFD1030 أو JEDD4420"
+                        placeholder="أدخل رمز العنوان الوطني المختصر المكون من 4 أحرف و4 أرقام"
                         value={recipientShortAddress}
                         onChange={(e) => setRecipientShortAddress(e.target.value.toUpperCase().replace(/[^A-Z0-9]/gi, ''))}
                         className="w-full rounded-xl border border-slate-250 bg-white py-2.5 pl-4 pr-10 text-xs font-black text-slate-800 transition focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-100 font-mono tracking-widest text-right"
@@ -943,7 +978,7 @@ export default function CheckoutModal({
                       id="order-recipient-city"
                       type="text"
                       required
-                      placeholder="مثال: جدة"
+                      placeholder="أدخل مدينة المستلم"
                       value={recipientCity}
                       onChange={(e) => setRecipientCity(e.target.value)}
                       className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-4 pr-10 text-xs font-medium text-slate-800 transition focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
@@ -964,7 +999,7 @@ export default function CheckoutModal({
                       id="order-recipient-address-detail"
                       type="text"
                       required
-                      placeholder="مثال: حي النعيم، شارع حراء، عمارة رقم 44 الطابق الثاني"
+                      placeholder="أدخل الحي، الشارع، ورقم المنزل أو الشقة للتوصيل بالتفصيل"
                       value={recipientAddressDetail}
                       onChange={(e) => setRecipientAddressDetail(e.target.value)}
                       className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-4 pr-10 text-xs font-medium text-slate-800 transition focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
@@ -988,52 +1023,13 @@ export default function CheckoutModal({
               </label>
             </div>
 
-            {/* PICKUP DETAILS (وقت بيكاب الشحنة) */}
-            <div className="space-y-4 border-t border-slate-100 pt-4 text-right">
-              <h4 className="text-xs font-black text-slate-800 border-r-4 border-blue-600 pr-2 leading-none">ميعاد بيكاب الشحنة (تجهيز مندوب الاستلام)</h4>
-              
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1.5 flex items-center gap-1">
-                    <Calendar className="h-3.5 w-3.5 text-blue-500" />
-                    <span>تاريخ البيكاب (استلام الشحنة)</span>
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={pickupDate}
-                    onChange={(e) => setPickupDate(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs font-bold font-sans text-slate-800 focus:outline-none focus:border-blue-500 focus:bg-white"
-                  />
-                  <span className="text-[9px] text-slate-400 block mt-1 leading-none">* نرسل مندوب الاستلام لباب بيتك / مكتبك في التاريخ المحدد</span>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1.5 flex items-center gap-1">
-                    <Clock className="h-3.5 w-3.5 text-blue-500" />
-                    <span>فترة الاستلام المفضلة (Pickup window)</span>
-                  </label>
-                  <select
-                    value={pickupTime}
-                    onChange={(e) => setPickupTime(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs font-bold text-slate-800 cursor-pointer focus:outline-none focus:border-blue-500 focus:bg-white select-none"
-                  >
-                    <option value="صباحاً (9:00 ص - 12:00 م)">صباحاً (9:00 ص - 12:00 م)</option>
-                    <option value="بعد الظهر (12:00 م - 4:00 م)">بعد الظهر (12:00 م - 4:00 م)</option>
-                    <option value="مساءً (4:00 م - 8:50 م)">مساءً (4:00 م - 8:50 م)</option>
-                  </select>
-                  <span className="text-[9px] text-slate-400 block mt-1 leading-none">* يمكنك من التنسيق الأمثل ليتصل بك المندوب مسبقاً</span>
-                </div>
-              </div>
-            </div>
-
             {/* SHIPMENT CONTENTS & ESTIMATED ITEMS COST SECTION */}
             <div className="space-y-4 border-t border-slate-100 pt-4 text-right">
               <h4 className="text-xs font-black text-slate-800 border-r-4 border-indigo-600 pr-2 leading-none">محتويات الشحنة وقيمة الأغراض الحقيقية</h4>
               
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-650 mb-1.5 flex items-center gap-1.5">
+                  <label className="block text-xs font-semibold text-slate-655 mb-1.5 flex items-center gap-1.5">
                     <span className="text-blue-600 font-extrabold text-sm">📦</span>
                     <span>تفاصيل محتويات الشحنة / الأغراض</span>
                   </label>
@@ -1041,7 +1037,7 @@ export default function CheckoutModal({
                     id="order-shipment-content"
                     type="text"
                     required
-                    placeholder="مثال: ملابس جاهزة، هدايا، عطور، أدوات برمجية..."
+                    placeholder="أدخل تفاصيل محتويات وأغراض الشحنة بالتفصيل"
                     value={shipmentContent}
                     onChange={(e) => setShipmentContent(e.target.value)}
                     className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3.5 text-xs font-bold text-slate-800 placeholder-slate-400 transition focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
@@ -1050,7 +1046,7 @@ export default function CheckoutModal({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-650 mb-1.5 flex items-center gap-1.5">
+                  <label className="block text-xs font-semibold text-slate-655 mb-1.5 flex items-center gap-1.5">
                     <span className="text-blue-600 font-extrabold text-sm">﷼</span>
                     <span>القيمة أو التكلفة التقريبية للأغراض (بالريالSA)</span>
                   </label>
@@ -1059,7 +1055,7 @@ export default function CheckoutModal({
                     type="number"
                     min="0"
                     required
-                    placeholder="مثال: 500"
+                    placeholder="أدخل القيمة الإجمالية التقريبية للأغراض بالريال"
                     value={itemsCost}
                     onChange={(e) => {
                       const val = e.target.value;
