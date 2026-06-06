@@ -22,9 +22,10 @@ import {
   CreditCard,
   Briefcase,
   HelpCircle,
+  Building,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Carrier, PackageBox, SavedAddress } from '../types';
+import { Carrier, PackageBox, SavedAddress, DiscountCoupon } from '../types';
 
 interface CheckoutModalProps {
   isOpen: boolean;
@@ -43,6 +44,8 @@ interface CheckoutModalProps {
     bankAccount: string;
     shipmentContent?: string;
     itemsCost?: number;
+    couponCode?: string;
+    discountAmount?: number;
   }) => void;
   estimate: {
     fromCountry: string;
@@ -85,9 +88,13 @@ export default function CheckoutModal({
   const [recipientName, setRecipientName] = useState('');
   const [recipientPhone, setRecipientPhone] = useState('');
   const [recipientAddress, setRecipientAddress] = useState('');
+  const [recipientCity, setRecipientCity] = useState('');
+  const [recipientAddressDetail, setRecipientAddressDetail] = useState('');
   const [senderName, setSenderName] = useState('');
   const [senderPhone, setSenderPhone] = useState('');
   const [senderAddress, setSenderAddress] = useState('');
+  const [senderCity, setSenderCity] = useState('');
+  const [senderAddressDetail, setSenderAddressDetail] = useState('');
   
   // New features starting here:
   const [recipientShortAddress, setRecipientShortAddress] = useState('');
@@ -96,6 +103,104 @@ export default function CheckoutModal({
   const [shouldSaveAddress, setShouldSaveAddress] = useState(true);
   const [shipmentContent, setShipmentContent] = useState('');
   const [itemsCost, setItemsCost] = useState<number | ''>('');
+
+  // Discount Coupons section
+  const [couponCodeInput, setCouponCodeInput] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState<DiscountCoupon | null>(null);
+  const [couponError, setCouponError] = useState('');
+  const [couponSuccess, setCouponSuccess] = useState('');
+
+  const getLatestCoupons = (): DiscountCoupon[] => {
+    const saved = localStorage.getItem('shipgate_discount_coupons');
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      } catch (e) {}
+    }
+    // Pre-seeded coupons
+    const initialSeed: DiscountCoupon[] = [
+      { code: 'SHIPGATE10', type: 'percentage', value: 10, isActive: true, usageCount: 0, minOrderValue: 40 },
+      { code: 'WELCOMESAR', type: 'fixed', value: 30, isActive: true, usageCount: 0, minOrderValue: 80 }
+    ];
+    localStorage.setItem('shipgate_discount_coupons', JSON.stringify(initialSeed));
+    return initialSeed;
+  };
+
+  const handleApplyCoupon = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setCouponError('');
+    setCouponSuccess('');
+    
+    const inputCleaned = couponCodeInput.trim().toUpperCase();
+    if (!inputCleaned) {
+      setCouponError('يرجى إدخال كود الخصم أولاً.');
+      return;
+    }
+
+    const currentCoupons = getLatestCoupons();
+    const coupon = currentCoupons.find(c => c.code.toUpperCase() === inputCleaned);
+
+    if (!coupon) {
+      setCouponError('عذراً، كود الخصم هذا غير معتمد أو غير موجود!');
+      setAppliedCoupon(null);
+      return;
+    }
+
+    if (!coupon.isActive) {
+      setCouponError('عذراً، كود الخصم هذا معطل ومغلق حالياً!');
+      setAppliedCoupon(null);
+      return;
+    }
+
+    // Check expiry
+    if (coupon.expiryDate) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const exp = new Date(coupon.expiryDate);
+      if (exp < today) {
+        setCouponError('عذراً، انتهت صلاحية استخدام كود الخصم هذا!');
+        setAppliedCoupon(null);
+        return;
+      }
+    }
+
+    // Check usage limits
+    if (coupon.usageLimit !== undefined && coupon.usageCount >= coupon.usageLimit) {
+      setCouponError('عذراً، وصل هذا الكود إلى الحد الأقصى للاستخدامات المتاحة!');
+      setAppliedCoupon(null);
+      return;
+    }
+
+    // Check minimum order value
+    if (coupon.minOrderValue !== undefined && price < coupon.minOrderValue) {
+      setCouponError(`هذا الكود غير صالح لطلبات الشحن التي تقل قيمتها عن ${coupon.minOrderValue} ريال.`);
+      setAppliedCoupon(null);
+      return;
+    }
+
+    // Success
+    setAppliedCoupon(coupon);
+    const amount = coupon.type === 'percentage' 
+      ? Math.round(price * (coupon.value / 100)) 
+      : Math.min(coupon.value, price);
+    setCouponSuccess(`تم تفعيل كود الخصم (${coupon.code}) بنجاح! تم خصم ${amount} ريال.`);
+  };
+
+  const removeCoupon = () => {
+    setAppliedCoupon(null);
+    setCouponCodeInput('');
+    setCouponError('');
+    setCouponSuccess('');
+  };
+
+  const discountAmount = appliedCoupon
+    ? appliedCoupon.type === 'percentage'
+      ? Math.round(price * (appliedCoupon.value / 100))
+      : Math.min(appliedCoupon.value, price)
+    : 0;
+
+  const finalPrice = Math.max(0, price - discountAmount);
 
   // FUTURE CARD PAYMENT SYSTEMS
   const [paymentMethod, setPaymentMethod] = useState<'bank' | 'card'>('bank');
@@ -151,8 +256,20 @@ export default function CheckoutModal({
       setSenderName('');
       setSenderPhone('');
       setSenderAddress('');
+      setSenderCity('');
+      setSenderAddressDetail('');
+      setRecipientName('');
+      setRecipientPhone('');
+      setRecipientAddress('');
+      setRecipientCity('');
+      setRecipientAddressDetail('');
+      setRecipientShortAddress('');
       setShipmentContent('');
       setItemsCost('');
+      setCouponCodeInput('');
+      setAppliedCoupon(null);
+      setCouponError('');
+      setCouponSuccess('');
       if (isBankTransferEnabled === false && isCardPaymentEnabled !== false) {
         setPaymentMethod('card');
       } else {
@@ -182,6 +299,16 @@ export default function CheckoutModal({
     setRecipientName(addr.name);
     setRecipientPhone(addr.phone);
     setRecipientAddress(addr.address);
+    // Extract city (first part of the address string, split by standard Arabic or English comma)
+    const delimiter = addr.address.includes('،') ? '،' : addr.address.includes(',') ? ',' : ' ';
+    const parts = addr.address.split(delimiter);
+    if (parts.length > 1) {
+      setRecipientCity(parts[0].trim());
+      setRecipientAddressDetail(parts.slice(1).join(delimiter).trim());
+    } else {
+      setRecipientCity('');
+      setRecipientAddressDetail(addr.address);
+    }
     if (addr.shortAddress) {
       setRecipientShortAddress(addr.shortAddress);
     }
@@ -246,8 +373,12 @@ export default function CheckoutModal({
       setError('الرجاء إدخال رقم جوال المرسل للتنسيق.');
       return;
     }
-    if (!senderAddress.trim()) {
-      setError('الرجاء إدخال عنوان المرسل بالتفصيل للاستلام.');
+    if (!senderCity.trim()) {
+      setError('الرجاء إدخال اسم مدينة المرسل.');
+      return;
+    }
+    if (!senderAddressDetail.trim()) {
+      setError('الرجاء إدخال العنوان التفصيلي للمرسل.');
       return;
     }
 
@@ -259,10 +390,17 @@ export default function CheckoutModal({
       setError('الرجاء إدخال رقم جوال المستلم للتنسيق والمتابعة.');
       return;
     }
-    if (!recipientAddress.trim()) {
-      setError('الرجاء إدخال عنوان التسليم بالتفصيل (المدينة، الحي، الشارع).');
+    if (!recipientCity.trim()) {
+      setError('الرجاء إدخال اسم مدينة المستلم.');
       return;
     }
+    if (!recipientAddressDetail.trim()) {
+      setError('الرجاء إدخال العنوان التفصيلي للتوصيل.');
+      return;
+    }
+
+    const fullSenderAddress = `${senderCity.trim()}، ${senderAddressDetail.trim()}`;
+    const fullRecipientAddress = `${recipientCity.trim()}، ${recipientAddressDetail.trim()}`;
     
     // Saudi short address validation if SA is destination
     const isSaudiShipment = estimate.toCountry === 'SA' || estimate.fromCountry === 'SA';
@@ -322,14 +460,14 @@ export default function CheckoutModal({
     // Save of current address if checked
     if (shouldSaveAddress) {
       const alreadySaved = savedAddresses.some(
-        item => item.name === recipientName.trim() || item.address === recipientAddress.trim()
+        item => item.name === recipientName.trim() || item.address === fullRecipientAddress
       );
       if (!alreadySaved) {
         const newAddr: SavedAddress = {
           id: `addr_${Date.now()}`,
           name: recipientName.trim(),
           phone: recipientPhone.trim(),
-          address: recipientAddress.trim(),
+          address: fullRecipientAddress,
           shortAddress: recipientShortAddress.trim() || undefined,
           label: recipientName.split(' ')[0] || 'عنوان جديد',
         };
@@ -339,23 +477,42 @@ export default function CheckoutModal({
       }
     }
 
+    // Save coupon usage count if one was applied
+    if (appliedCoupon) {
+      const saved = localStorage.getItem('shipgate_discount_coupons');
+      if (saved) {
+        try {
+          const currentCoupons: DiscountCoupon[] = JSON.parse(saved);
+          const updatedCoupons = currentCoupons.map(c => {
+            if (c.code.toUpperCase() === appliedCoupon.code.toUpperCase()) {
+              return { ...c, usageCount: c.usageCount + 1 };
+            }
+            return c;
+          });
+          localStorage.setItem('shipgate_discount_coupons', JSON.stringify(updatedCoupons));
+        } catch (e) {}
+      }
+    }
+
     setSuccess(paymentMethod === 'card' ? 'تم معالجة وسحب الدفعة آلياً بنجاح! جاري تسجيل الشحنة...' : 'جاري حجز شحنتك وإرسال الإيصال للإدارة...');
     
     setTimeout(() => {
       onSubmit({
         recipientName: recipientName.trim(),
         recipientPhone: recipientPhone.trim(),
-        recipientAddress: recipientAddress.trim(),
+        recipientAddress: fullRecipientAddress,
         recipientShortAddress: recipientShortAddress.trim() || undefined,
         senderName: senderName.trim(),
         senderPhone: senderPhone.trim(),
-        senderAddress: senderAddress.trim(),
+        senderAddress: fullSenderAddress,
         pickupDate,
         pickupTime,
         receiptImage: finalReceiptImage,
         bankAccount: finalBankAccount,
         shipmentContent: shipmentContent.trim(),
         itemsCost: Number(itemsCost),
+        couponCode: appliedCoupon ? appliedCoupon.code : undefined,
+        discountAmount: appliedCoupon ? discountAmount : 0,
       });
       setSuccess('');
     }, 1500);
@@ -455,15 +612,76 @@ export default function CheckoutModal({
             )}
 
             {/* Price Preview Frame */}
-            <div className="rounded-2xl bg-[#163A6E] text-white p-4 flex justify-between items-center shadow-lg shadow-blue-900/10">
+            <div className={`rounded-2xl text-white p-4 flex justify-between items-center shadow-lg transition-all duration-300 ${appliedCoupon ? 'bg-[#0f4425] shadow-emerald-950/10 border border-emerald-500/20' : 'bg-[#163A6E] shadow-blue-900/10'}`}>
               <div className="space-y-1 text-right">
-                <span className="text-[10px] uppercase font-bold text-blue-200 tracking-wider block">القيمة الإجمالية المستحقة</span>
-                <span className="text-xs text-blue-105 block font-medium">محتسبة لـ {cartonCount} كرتون بوزن كلي ({estimate.ratedWeight} كجم معتمد)</span>
+                <span className="text-[10px] uppercase font-bold text-blue-200 tracking-wider block">
+                  {appliedCoupon ? 'القيمة بعد تطبيق الخصم 🎉' : 'القيمة الإجمالية المستحقة'}
+                </span>
+                <span className="text-xs text-blue-102 block font-medium">
+                  {appliedCoupon 
+                    ? `وفرت ${discountAmount} ريال عبر قسيمة (${appliedCoupon.code})!`
+                    : `محتسبة لـ ${cartonCount} كرتون بوزن كلي (${estimate.ratedWeight} كجم معتمد)`}
+                </span>
               </div>
-              <div className="text-left font-sans">
-                <span className="text-3xl font-black font-mono tracking-tight text-white">{price}</span>
-                <span className="text-xs font-bold text-blue-105 mr-1">ريال</span>
+              <div className="text-left font-sans flex flex-col items-end">
+                {appliedCoupon && (
+                  <span className="text-xs font-bold line-through text-slate-300 opacity-80 leading-none mb-1">
+                    {price} ريال
+                  </span>
+                )}
+                <div className="leading-none flex items-baseline">
+                  <span className="text-3xl font-black font-mono tracking-tight text-white">{finalPrice}</span>
+                  <span className="text-xs font-bold text-blue-102 mr-1">ريال</span>
+                </div>
               </div>
+            </div>
+
+            {/* CUSTOM COUPON SECTION */}
+            <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-3.5 space-y-3 text-right">
+              <div className="flex items-center justify-between">
+                <label className="block text-xs font-black text-slate-700">هل لديك كود خصم؟ 🎟️</label>
+                {appliedCoupon && (
+                  <button
+                    type="button"
+                    onClick={removeCoupon}
+                    className="text-[10px] font-bold text-rose-600 hover:text-rose-800 transition cursor-pointer"
+                  >
+                    إلغاء الخصم ✖
+                  </button>
+                )}
+              </div>
+              
+              {!appliedCoupon ? (
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={couponCodeInput}
+                    onChange={(e) => {
+                      setCouponCodeInput(e.target.value);
+                      setCouponError('');
+                    }}
+                    placeholder="أدخل كود الخصم (مثال: SHIPGATE10)"
+                    className="flex-1 min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold font-mono tracking-wide placeholder-slate-400 focus:border-blue-500 focus:outline-none text-left placeholder:text-right"
+                    dir="ltr"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleApplyCoupon()}
+                    className="rounded-lg bg-[#163A6E] hover:bg-blue-800 text-white font-extrabold px-4.5 text-xs transition duration-200 cursor-pointer shrink-0"
+                  >
+                    تطبيق
+                  </button>
+                </div>
+              ) : (
+                <div className="flex items-center justify-between rounded-lg bg-emerald-50 border border-emerald-100 p-2 text-xs font-bold text-emerald-800">
+                  <span>تم تطبيق كود الخصم: <code className="bg-white border rounded px-1.5 py-0.5 text-emerald-700 font-mono text-[11px] font-black">{appliedCoupon.code}</code> ({appliedCoupon.type === 'percentage' ? `${appliedCoupon.value}%` : `${appliedCoupon.value} ريال`})</span>
+                  <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 rounded px-1.5 py-0.5 shrink-0">وفرت {discountAmount} ر.س</span>
+                </div>
+              )}
+
+              {couponError && (
+                <p className="text-[10px] font-bold text-rose-600">⚠️ {couponError}</p>
+              )}
             </div>
 
             {/* PAYMENT METHOD SELECTOR */}
@@ -593,20 +811,46 @@ export default function CheckoutModal({
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1.5">العنوان التفصيلي للاستلام (مستودع أو موقع المرسل)</label>
-                <div className="relative">
-                  <textarea
-                    id="order-sender-address"
-                    required
-                    rows={2}
-                    placeholder="مثال: الرياض، حي الملقا، طريق الملك فهد، فيلا رقم 3"
-                    value={senderAddress}
-                    onChange={(e) => setSenderAddress(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-4 pr-10 text-xs font-medium text-slate-800 transition focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
-                  />
-                  <div className="absolute top-3 right-3 text-slate-400">
-                    <MapPin className="h-4 w-4" />
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="md:col-span-1">
+                  <label className="block text-xs font-semibold text-slate-600 mb-1.5 flex items-center gap-1">
+                    <span>اسم المدينة (المرسل)</span>
+                    <span className="text-red-500 font-bold">*</span>
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="order-sender-city"
+                      type="text"
+                      required
+                      placeholder="مثال: الرياض"
+                      value={senderCity}
+                      onChange={(e) => setSenderCity(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-4 pr-10 text-xs font-medium text-slate-800 transition focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
+                    />
+                    <div className="absolute inset-y-0 right-3 flex items-center pointer-events-none text-slate-400">
+                      <Building className="h-4 w-4" />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="md:col-span-2">
+                  <label className="block text-xs font-semibold text-slate-600 mb-1.5 flex items-center gap-1">
+                    <span>العنوان التفصيلي للاستلام (مستودع أو موقع المرسل)</span>
+                    <span className="text-red-500 font-bold">*</span>
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="order-sender-address-detail"
+                      type="text"
+                      required
+                      placeholder="مثال: حي الملقا، طريق الملك فهد، رقم الفيلّا 3"
+                      value={senderAddressDetail}
+                      onChange={(e) => setSenderAddressDetail(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-4 pr-10 text-xs font-medium text-slate-800 transition focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
+                    />
+                    <div className="absolute inset-y-0 right-3 flex items-center pointer-events-none text-slate-400">
+                      <MapPin className="h-4 w-4" />
+                    </div>
                   </div>
                 </div>
               </div>
@@ -688,20 +932,46 @@ export default function CheckoutModal({
                 </div>
               )}
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1.5">العنوان التفصيلي للتوصيل</label>
-                <div className="relative">
-                  <textarea
-                    id="order-recipient-address"
-                    required
-                    rows={2}
-                    placeholder="امثلة: الرياض، حي الياسمين، شارع العليا، عمارة رقم 144، الطابق الثالث"
-                    value={recipientAddress}
-                    onChange={(e) => setRecipientAddress(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-4 pr-10 text-xs font-medium text-slate-800 transition focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
-                  />
-                  <div className="absolute top-3 right-3 text-slate-400">
-                    <MapPin className="h-4 w-4" />
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="md:col-span-1">
+                  <label className="block text-xs font-semibold text-slate-600 mb-1.5 flex items-center gap-1">
+                    <span>اسم المدينة (المستلم)</span>
+                    <span className="text-red-500 font-bold">*</span>
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="order-recipient-city"
+                      type="text"
+                      required
+                      placeholder="مثال: جدة"
+                      value={recipientCity}
+                      onChange={(e) => setRecipientCity(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-4 pr-10 text-xs font-medium text-slate-800 transition focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
+                    />
+                    <div className="absolute inset-y-0 right-3 flex items-center pointer-events-none text-slate-400">
+                      <Building className="h-4 w-4" />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="md:col-span-2">
+                  <label className="block text-xs font-semibold text-slate-600 mb-1.5 flex items-center gap-1">
+                    <span>العنوان التفصيلي للتوصيل (الحي، الشارع، رقم المنزل)</span>
+                    <span className="text-red-500 font-bold">*</span>
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="order-recipient-address-detail"
+                      type="text"
+                      required
+                      placeholder="مثال: حي النعيم، شارع حراء، عمارة رقم 44 الطابق الثاني"
+                      value={recipientAddressDetail}
+                      onChange={(e) => setRecipientAddressDetail(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-4 pr-10 text-xs font-medium text-slate-800 transition focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
+                    />
+                    <div className="absolute inset-y-0 right-3 flex items-center pointer-events-none text-slate-400">
+                      <MapPin className="h-4 w-4" />
+                    </div>
                   </div>
                 </div>
               </div>

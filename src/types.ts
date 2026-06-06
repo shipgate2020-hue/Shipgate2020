@@ -95,7 +95,20 @@ export interface ShippingOrder {
   adminNotes?: string; // ملاحظات خاصة بالإدارة
   shipmentContent?: string; // محتويات الشحنة التفصيلية
   itemsCost?: number; // القيمة الإجمالية المقدرة للأغراض بالريال
+  couponCode?: string; // كود الخصم المستخدم إن وجد
+  discountAmount?: number; // قيمة الخصم المطبق بالريال
   createdAt: string;
+}
+
+export interface DiscountCoupon {
+  code: string; // كود الخصم (مكتوب بأحرف كبيرة)
+  type: 'percentage' | 'fixed'; // نوع الخصم: نسبة مئوية (%) أو مبلغ ثابت بالريال
+  value: number; // النسبة (مثال: 15 للـ 15%) أو قيمة المبلغ بالريال (مثال: 30)
+  isActive: boolean; // حالة الكود: نشط أم معطل
+  minOrderValue?: number; // الحد الأدنى لقيمة الشحن الأساسي لتفعيل الكود بالريال
+  usageLimit?: number; // الحد الأقصى للمرات المسموحة لاستخدام الكود إجمالاً
+  usageCount: number; // عدد مرات الاستخدام الفعلي حالياً
+  expiryDate?: string; // تاريخ الانتهاء بصيغة YYYY-MM-DD
 }
 
 export interface Carrier {

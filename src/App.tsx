@@ -372,8 +372,12 @@ export default function App() {
     bankAccount: string;
     shipmentContent?: string;
     itemsCost?: number;
+    couponCode?: string;
+    discountAmount?: number;
   }) => {
     if (!user) return;
+
+    const finalPriceToCharge = Math.max(0, selectedCheckoutPrice - (orderData.discountAmount || 0));
 
     const newOrder: ShippingOrder = {
       id: `SG-ORD-${1000 + orders.length + 1}`,
@@ -393,7 +397,9 @@ export default function App() {
       shipmentContent: orderData.shipmentContent,
       itemsCost: orderData.itemsCost,
       carrier: selectedCheckoutCarrier,
-      price: selectedCheckoutPrice,
+      price: finalPriceToCharge,
+      couponCode: orderData.couponCode,
+      discountAmount: orderData.discountAmount,
       weight: estimate.weight,
       length: estimate.length,
       width: estimate.width,

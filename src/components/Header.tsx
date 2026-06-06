@@ -31,7 +31,7 @@ export default function Header({
           <Logo size="sm" showText={false} />
           <div>
             <h1 className="text-xl font-black tracking-tight text-[#163A6E] font-sans flex items-center gap-1.5">
-              <span>شوب قيت</span>
+              <span>بوابة الشحن</span>
               <span className="text-xs font-bold text-slate-400 font-mono tracking-wide">ShipGate</span>
             </h1>
             <p className="text-[10px] text-slate-400 font-bold" style={{ letterSpacing: '0.05em' }}>بوابة حساب ومقارنة أسعار الشحن فورا</p>
