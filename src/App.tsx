@@ -131,7 +131,7 @@ export default function App() {
   });
 
   const [promoBannerImage, setPromoBannerImage] = useState<string>(() => {
-    return localStorage.getItem('shipgate_promo_banner_image') || '';
+    return localStorage.getItem('shipgate_promo_banner_image') || 'https://images.unsplash.com/photo-1578575437130-527eed3abbec?auto=format&fit=crop&q=80&w=1200&h=300';
   });
 
   const [promoBannerLink, setPromoBannerLink] = useState<string>(() => {
@@ -686,78 +686,38 @@ export default function App() {
               className="space-y-8"
             >
               {/* Promotional Banner Card at the very top of Customer View */}
-              {promoBannerActive && (
+              {promoBannerActive && promoBannerImage && (
                 <motion.div
                   initial={{ opacity: 0, scale: 0.98, y: -10 }}
                   animate={{ opacity: 1, scale: 1, y: 0 }}
                   className="w-full text-right"
                   dir="rtl"
                 >
-                  {promoBannerImage ? (
-                    <div className="relative overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-sm hover:shadow-md transition duration-300">
-                      <a
-                        href={promoBannerLink || undefined}
-                        target={promoBannerLink ? "_blank" : undefined}
-                        rel="noopener noreferrer"
-                        className={promoBannerLink ? "block" : "block cursor-default"}
+                  <div className="relative overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-sm hover:shadow-md transition duration-300">
+                    <a
+                      href={promoBannerLink || undefined}
+                      target={promoBannerLink ? "_blank" : undefined}
+                      rel="noopener noreferrer"
+                      className={promoBannerLink ? "block" : "block cursor-default"}
+                    >
+                      <img 
+                        src={promoBannerImage} 
+                        alt="بروشور ترويجي" 
+                        className="w-full h-auto max-h-[160px] md:max-h-[220px] object-cover rounded-3xl"
+                        referrerPolicy="no-referrer"
+                      />
+                    </a>
+                    {/* Live edit badge helper for Admin */}
+                    {user?.isAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => setShowAdminPanel(true)}
+                        className="absolute top-3 left-3 bg-slate-900/80 hover:bg-slate-900 text-white rounded-full px-3 py-1.5 text-[10px] font-black border border-white/10 flex items-center gap-1 transition select-none cursor-pointer"
                       >
-                        <img 
-                          src={promoBannerImage} 
-                          alt="بروشور ترويجي" 
-                          className="w-full h-auto max-h-[160px] md:max-h-[220px] object-cover rounded-3xl"
-                          referrerPolicy="no-referrer"
-                        />
-                      </a>
-                      {/* Live edit badge helper for Admin */}
-                      {user?.isAdmin && (
-                        <button
-                          type="button"
-                          onClick={() => setShowAdminPanel(true)}
-                          className="absolute top-3 left-3 bg-slate-900/80 hover:bg-slate-900 text-white rounded-full px-3 py-1.5 text-[10px] font-black border border-white/10 flex items-center gap-1 transition"
-                        >
-                          <span>تعديل البروشور النشط ⚙️</span>
-                        </button>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="relative overflow-hidden rounded-3xl border border-rose-100 bg-gradient-to-r from-amber-50 via-rose-50 to-indigo-50/50 p-5 md:p-6 shadow-sm hover:shadow-md transition duration-300 flex flex-col md:flex-row items-center justify-between gap-4">
-                      {/* Geometric background blurs */}
-                      <div className="absolute top-0 right-0 w-32 h-32 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
-                      <div className="absolute bottom-0 left-0 w-32 h-32 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none"></div>
-
-                      <div className="space-y-1 block w-full md:w-auto">
-                        <span className="inline-flex items-center gap-1 bg-rose-600 text-white font-extrabold text-[9px] px-2 py-0.5 rounded-full uppercase tracking-wider animate-pulse mb-1.5 shadow-sm leading-none">
-                          عرض ترويجي نشط 🔥
-                        </span>
-                        <h3 className="text-sm md:text-base font-black text-rose-950 block leading-tight">
-                          {promoBannerTitle}
-                        </h3>
-                        <p className="text-xs text-slate-600 font-medium leading-relaxed">
-                          {promoBannerSubtitle}
-                        </p>
-                      </div>
-
-                      <div className="flex items-center gap-2.5 shrink-0 self-end md:self-center w-full md:w-auto justify-end">
-                        {user?.isAdmin && (
-                          <button
-                            type="button"
-                            onClick={() => setShowAdminPanel(true)}
-                            className="rounded-xl border border-rose-200 bg-white hover:bg-slate-50 text-rose-700 text-xs font-black px-4 py-2 transition shadow-sm cursor-pointer"
-                          >
-                            تعديل الخصم ⚙️
-                          </button>
-                        )}
-                        <a
-                          href={promoBannerLink || `https://wa.me/${adminWhatsApp}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="rounded-xl bg-indigo-650 hover:bg-indigo-700 text-white text-xs font-black px-5 py-2.5 transition shadow-sm text-center cursor-pointer flex items-center justify-center gap-1.5"
-                        >
-                          <span>احجز للشحن بالخصم فوراً ↗</span>
-                        </a>
-                      </div>
-                    </div>
-                  )}
+                        <span>تعديل البروشور النشط ⚙️</span>
+                      </button>
+                    )}
+                  </div>
                 </motion.div>
               )}
 

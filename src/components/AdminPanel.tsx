@@ -4333,10 +4333,10 @@ export default function AdminPanel({
               <div>
                 <h4 className="text-xs font-black text-rose-950 flex items-center gap-1.5 leading-none justify-start">
                   <span className="p-1.5 rounded-lg bg-rose-600 text-white"><Megaphone className="h-3.5 w-3.5" /></span>
-                  <span>📢 إدارة شريط الإعلانات والبروشور الترويجي للمتجر</span>
+                  <span>📢 إدارة بروشور وصورة الإعلانات الترويجية للمتجر</span>
                 </h4>
                 <p className="text-[10px] text-slate-500 mt-1.5 leading-normal">
-                  تحكم بشكل كامل في البانر الترويجي المعروض في أعلى شاشة العملاء. يمكنك تفعيل/تعطيل الشريط، دمج نصوص ترويجية جذابة، أو تعيين وتغيير صورة بروشور كاملة (مثل عروض الأعياد، اليوم الوطني، أو الخصم الخاص) وتحديثها فورياً للجميع.
+                  تحكم بشكل كامل في البانر الترويجي المعروض في أعلى شاشة العملاء. البانر عبارة عن صورة/بروشور يتم رفعه من صفحة الإدارة فقط، ويظهر فورياً للجميع.
                 </p>
               </div>
 
@@ -4358,35 +4358,7 @@ export default function AdminPanel({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-[11px] font-bold text-slate-705 mb-1.5">
-                    العنوان الترويجي العريض للخصم:
-                  </label>
-                  <input
-                    type="text"
-                    value={promoBannerTitle}
-                    onChange={(e) => setPromoBannerTitle(e.target.value)}
-                    placeholder="مثال: 🎉 عروض اليوم الوطني وشحن الأعياد الكبرى..."
-                    className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-rose-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
-                    تفاصيل العرض التوضيحي (الترجمة/الخصم):
-                  </label>
-                  <input
-                    type="text"
-                    value={promoBannerSubtitle}
-                    onChange={(e) => setPromoBannerSubtitle(e.target.value)}
-                    placeholder="احصل على تخفيض فوري بنسبة 25% على الشحن الدولي..."
-                    className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-rose-500"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-705 mb-1.5">
-                    رابط انتقال العميل (اختياري - يفتح وتساب أو صفحة مخصصة):
+                    رابط انتقال العميل عند النقر على الصورة (اختياري - وتساب أو صفحة مخصصة):
                   </label>
                   <input
                     type="text"
@@ -4399,8 +4371,8 @@ export default function AdminPanel({
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
-                    أو ارفع صورة بروشور مستطيلة مصممة مسبقاً (سحابية):
+                  <label className="block text-[11px] font-bold text-slate-705 mb-1.5">
+                    تحميل ورفع صورة البروشور الترويجي للمتجر:
                   </label>
                   <div className="flex gap-2">
                     <input
@@ -4424,7 +4396,7 @@ export default function AdminPanel({
                     <button
                       type="button"
                       onClick={() => document.getElementById('promo-banner-file-uploader')?.click()}
-                      className="flex-1 rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs text-slate-700 hover:bg-slate-50 transition font-bold text-center flex items-center justify-center gap-1 cursor-pointer animate-pulse"
+                      className="flex-1 rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs text-slate-700 hover:bg-slate-50 transition font-bold text-center flex items-center justify-center gap-1 cursor-pointer"
                     >
                       <Upload className="h-4 w-4 text-rose-650" />
                       <span>{promoBannerImage ? 'تغيير صورة البروشور المرفوع 📸' : 'تحميل صورة بروشور ترويجي 🌄'}</span>
@@ -4435,7 +4407,7 @@ export default function AdminPanel({
                         type="button"
                         onClick={() => setPromoBannerImage('')}
                         className="rounded-xl border border-red-200 bg-red-50 text-red-600 hover:bg-red-100 px-3 py-2 text-xs font-bold shrink-0 transition"
-                        title="حذف الصورة والعودة للبانر الرقمي الافتراضي"
+                        title="حذف الصورة"
                       >
                         حذف الصورة
                       </button>
@@ -4460,14 +4432,9 @@ export default function AdminPanel({
                         />
                       </div>
                     ) : (
-                      <>
-                        <div className="space-y-1 block w-full text-right">
-                          <span className="inline-block bg-rose-600 text-white font-extrabold text-[8px] px-1.5 py-0.5 rounded uppercase tracking-wider animate-pulse">عرض ترويجي نشط 🔥</span>
-                          <h5 className="text-xs font-black text-rose-950">{promoBannerTitle}</h5>
-                          <p className="text-[10px] text-slate-500">{promoBannerSubtitle}</p>
-                        </div>
-                        <button type="button" className="rounded-lg bg-rose-650 text-white text-[10px] font-bold px-3 py-1.5 shrink-0">احجز الشحن الآن</button>
-                      </>
+                      <div className="w-full text-center py-4 text-xs text-slate-400 font-bold">
+                        لم يتم رفع صورة بروشور ترويجي حالياً. يرجى رفع صورة لعرضها.
+                      </div>
                     )}
                   </div>
                 ) : (
@@ -4482,10 +4449,8 @@ export default function AdminPanel({
                   type="button"
                   onClick={() => {
                     setPromoBannerActive(true);
-                    setPromoBannerImage('');
+                    setPromoBannerImage('https://images.unsplash.com/photo-1578575437130-527eed3abbec?auto=format&fit=crop&q=80&w=1200&h=300');
                     setPromoBannerLink('');
-                    setPromoBannerTitle('مهرجان الهدايا الكبرى وعروض الأعياد من شوب قيت 🎉');
-                    setPromoBannerSubtitle('احصل على خصم فوري يصل إلى 25% على شحنات الوزن الحجمي العالي لجميع دول الخليج 🇸🇦🇰🇼🇦🇪');
                   }}
                   className="text-xs text-slate-500 hover:text-slate-800 underline transition cursor-pointer text-right shrink-0"
                 >
