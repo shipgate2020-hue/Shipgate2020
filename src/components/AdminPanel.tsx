@@ -4421,13 +4421,33 @@ export default function AdminPanel({
       {/* 1. Bank Receipt Lightbox overlay */}
       {lightboxImageUrl && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm" onClick={() => setLightboxImageUrl(null)}>
-          <div className="relative max-w-3xl w-full rounded-2xl overflow-hidden bg-white p-2 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-            <img
-              src={lightboxImageUrl}
-              alt="معاينة المستند"
-              referrerPolicy="no-referrer"
-              className="max-h-[80vh] w-full object-contain mx-auto rounded"
-            />
+          <div className="relative max-w-3xl w-full rounded-2xl overflow-hidden bg-white p-4 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            {lightboxImageUrl.startsWith('data:application/pdf') ? (
+              <div className="w-full h-[75vh] flex flex-col justify-between">
+                <iframe
+                  src={lightboxImageUrl}
+                  title="معاينة ملف PDF"
+                  className="w-full flex-1 rounded border border-slate-200"
+                />
+                <div className="flex justify-center pt-3 gap-2">
+                  <a
+                    href={lightboxImageUrl}
+                    download="Shippment_Receipt_Or_Waybill.pdf"
+                    className="px-5 py-2.5 bg-slate-800 hover:bg-slate-700 text-white text-xs font-black rounded-xl transition flex items-center gap-1.5"
+                  >
+                    <FileText className="h-4 w-4" />
+                    <span>تحميل ملف PDF المرفق</span>
+                  </a>
+                </div>
+              </div>
+            ) : (
+              <img
+                src={lightboxImageUrl}
+                alt="معاينة المستند"
+                referrerPolicy="no-referrer"
+                className="max-h-[80vh] w-full object-contain mx-auto rounded"
+              />
+            )}
             <button
               id="close-lightbox-btn"
               type="button"
@@ -4489,7 +4509,7 @@ export default function AdminPanel({
                     <input
                       ref={waybillUploadRef}
                       type="file"
-                      accept="image/*"
+                      accept="image/*,application/pdf"
                       onChange={handleWaybillDocUpload}
                       className="hidden"
                     />
@@ -4497,7 +4517,7 @@ export default function AdminPanel({
                     {waybillFileInputBase64 ? (
                       <div className="flex items-center justify-between">
                         <span className="text-[10px] text-emerald-700 font-bold truncate max-w-[200px]" title={waybillFileName}>
-                          ✓ {waybillFileName || 'تم رفع المرفق'}
+                          ✓ {waybillFileName || 'تم رفع المرفق (صورة/PDF)'}
                         </span>
                         <button
                           type="button"
@@ -4513,8 +4533,8 @@ export default function AdminPanel({
                       </div>
                     ) : (
                       <div className="space-y-1">
-                        <Upload className="h-4 w-4 text-slate-450 mx-auto" />
-                        <div className="text-[10px] text-slate-500 font-bold">انقر لرفع ملف البوليصة (صورة الكود)</div>
+                        <Upload className="h-4 w-4 text-slate-455 mx-auto" />
+                        <div className="text-[10px] text-slate-550 font-bold">انقر لرفع ملف البوليصة (صورة الكود أو ملف PDF)</div>
                       </div>
                     )}
                   </div>

@@ -174,6 +174,12 @@ export default function AuthModal({ isOpen, onClose, onLogin }: AuthModalProps) 
     const currentUsers = getLatestUsers();
     const existingUser = currentUsers.find(u => u.email === targetEmail);
     
+    // SECURITY PATCH: Force password check for any existing accounts (admin or registered users) to prevent bypass.
+    if (existingUser && existingUser.password) {
+      setError('حماية أمنية: هذا الحساب مسجل ومحمي بكلمة مرور. يرجى المتابعة بتسجيل الدخول التقليدي باستخدام عنوان البريد وكلمة المرور الخاصة بك.');
+      return;
+    }
+    
     if (!existingUser) {
       const newUser: SavedUserRecord = {
         email: targetEmail,
@@ -378,76 +384,52 @@ export default function AuthModal({ isOpen, onClose, onLogin }: AuthModalProps) 
                   <path fill="#FBBC05" d="M5.27 14.31c-.24-.72-.38-1.49-.38-2.31s.14-1.59.38-2.31V6.61H1.31C.48 8.24 0 10.06 0 12s.48 3.76 1.31 5.39l3.96-3.08z"/>
                   <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.43-3.43C17.94 1.19 15.24.5 12 .5 7.42.5 3.32 3.41 1.31 7.11l3.96 3.08c.95-2.85 3.6-4.96 6.73-4.96z"/>
                 </svg>
-                <h3 className="mt-3 text-sm font-black text-slate-800">سجل الدخول باستخدام Google</h3>
-                <p className="text-[10px] text-slate-450 mt-1">تطبيق ShipGate يطلب الوصول الآمن لتوثيق الهوية:</p>
+                <h3 className="mt-3 text-sm font-black text-slate-800">الدخول المستقل والآمن بحساب Google</h3>
+                <p className="text-[10px] text-slate-450 mt-1">يرجى كتابة عنوان بريدك الإلكتروني المعتمد من Google للربط الفوري وتأكيد الهوية بحماية فائقة:</p>
               </div>
 
-              {/* List of Simulated Google Accounts */}
-              <div className="space-y-2 mb-6">
-                {/* Account 1: Mazen Sherefi */}
-                <div
-                  id="google-ac-mazen"
-                  onClick={() => handleGoogleLogin('mazenphone@gmail.com')}
-                  className="flex items-center gap-3 p-3 rounded-xl border border-slate-100 hover:bg-slate-50 cursor-pointer transition select-none"
-                >
-                  <div className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-100 text-indigo-700 text-xs font-extrabold font-sans">
-                    M
+              {/* Secure Google Account Connector Card */}
+              <div className="space-y-4 mb-6">
+                {error && (
+                  <div className="rounded-xl bg-red-50 p-3 text-2xs font-bold text-red-600 border border-red-100/60 leading-relaxed">
+                    ⚠️ {error}
                   </div>
-                  <div className="flex-grow text-right">
-                    <span className="block text-xs font-black text-slate-800 font-sans">مازن الشريفي (Mazen)</span>
-                    <span className="block text-[10px] text-slate-400 font-mono">mazenphone@gmail.com</span>
-                  </div>
-                  <span className="text-[9px] font-bold text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">حساب مفضل</span>
-                </div>
+                )}
 
-                {/* Account 2: Admin Account */}
-                <div
-                  id="google-ac-admin"
-                  onClick={() => handleGoogleLogin('shipgate2020@gmail.com')}
-                  className="flex items-center gap-3 p-3 rounded-xl border border-slate-100 hover:bg-slate-50 cursor-pointer transition select-none"
-                >
-                  <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-100 text-blue-700 text-xs font-extrabold font-sans">
-                    SG
-                  </div>
-                  <div className="flex-grow text-right">
-                    <span className="block text-xs font-black text-slate-800 font-sans">المدير العام لـ ShipGate</span>
-                    <span className="block text-[10px] text-slate-400 font-mono">shipgate2020@gmail.com</span>
-                  </div>
-                  <span className="text-[9px] font-bold text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded">المدير</span>
-                </div>
-
-                {/* Option 3: Custom Email input for flexibility */}
-                <div className="rounded-xl border border-slate-150 p-3 bg-slate-50/50 space-y-2">
-                  <span className="block text-[10px] font-bold text-slate-500">أو أدخل أي بريد Google آخر للربط الفوري:</span>
+                <div className="rounded-2xl border border-slate-150 p-4 bg-slate-50/50 space-y-3">
+                  <label className="block text-[10px] font-bold text-slate-550">عنوان بريد Google للتوثيق:</label>
                   <div className="flex gap-2">
                     <input
                       id="google-custom-email-input"
                       type="email"
-                      placeholder="alex@gmail.com"
-                      className="flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-mono font-bold text-slate-700 focus:outline-none"
+                      placeholder="username@gmail.com"
+                      className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-mono font-bold text-slate-705 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-105"
                     />
                     <button
                       type="button"
                       onClick={() => {
                         const input = document.getElementById('google-custom-email-input') as HTMLInputElement;
-                        if (input && input.value && input.value.includes('@')) {
-                          handleGoogleLogin(input.value);
+                        if (input && input.value && input.value.trim().includes('@')) {
+                          handleGoogleLogin(input.value.trim());
                         } else {
-                          alert('يرجى كتابة بريد إلكتروني صحيح.');
+                          setError('يرجى إدخال عنوان بريد إلكتروني صحيح ومعتمد للمتابعة.');
                         }
                       }}
-                      className="rounded-lg bg-slate-800 text-white px-3 py-1.5 text-[10px] font-bold hover:bg-slate-900 transition"
+                      className="rounded-xl bg-slate-800 text-white px-4 py-2 text-xs font-bold hover:bg-slate-900 transition shrink-0"
                     >
-                      متابعة
+                      ربط وتأكيد
                     </button>
                   </div>
+                  <p className="text-[9px] text-slate-400 leading-tight">
+                    * حماية أمنية معززة: كافة الحسابات المسجلة بكلمات مرور محمية تماماً ضد عمليات الدخول البديلة من خارج النموذج الرسمي.
+                  </p>
                 </div>
               </div>
 
               {/* Back to password button */}
               <button
                 type="button"
-                onClick={() => setShowGoogleSelector(false)}
+                onClick={() => { setShowGoogleSelector(false); setError(''); }}
                 className="w-full text-center text-xs font-bold text-slate-500 hover:text-slate-800 underline"
               >
                 تراجع والعودة للتسجيل بكلمة المرور

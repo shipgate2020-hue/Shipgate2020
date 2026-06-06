@@ -14,6 +14,7 @@ import {
   CheckCircle2,
   Copy,
   FileImage,
+  FileText,
   Calendar,
   Clock,
   BookMarked,
@@ -1131,40 +1132,68 @@ export default function CheckoutModal({
                       ref={fileInputRef}
                       id="receipt-file-input"
                       type="file"
-                      accept="image/*"
+                      accept="image/*,application/pdf"
                       onChange={handleFileChange}
                       className="hidden"
                     />
                     
                     {receiptImage ? (
                       <div className="space-y-3" onClick={(e) => e.stopPropagation()}>
-                        <div className="relative mx-auto max-w-xs overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
-                          <img
-                            src={receiptImage}
-                            alt="إيصال التحويل"
-                            referrerPolicy="no-referrer"
-                            className="h-32 w-full object-contain p-1"
-                          />
-                          <button
-                            id="remove-receipt-img"
-                            type="button"
-                            onClick={() => setReceiptImage('')}
-                            className="absolute -top-1 -left-1 rounded-full bg-red-600 text-white p-1 hover:bg-red-700 shadow-sm"
-                            title="حذف الصورة"
-                          >
-                            <X className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
+                        {receiptImage.startsWith('data:application/pdf') ? (
+                          <div className="relative mx-auto max-w-xs overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-4 shadow-sm flex flex-col items-center gap-2">
+                            <FileText className="h-12 w-12 text-rose-500" />
+                            <span className="text-[11px] font-bold text-slate-700 truncate max-w-[200px]" dir="ltr">Bank_Receipt.pdf</span>
+                            <a
+                              href={receiptImage}
+                              download="Bank_Receipt.pdf"
+                              className="inline-flex items-center gap-1 rounded bg-slate-800 px-2.5 py-1 text-[9px] font-bold text-white hover:bg-slate-700 transition"
+                            >
+                              <span>عرض / تحميل ملف PDF</span>
+                            </a>
+                            <button
+                              id="remove-receipt-pdf"
+                              type="button"
+                              onClick={() => setReceiptImage('')}
+                              className="absolute top-2 right-2 rounded-full bg-red-655 text-white p-1 hover:bg-red-700 shadow-sm"
+                              title="حذف الملف"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="relative mx-auto max-w-xs overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
+                            <img
+                              src={receiptImage}
+                              alt="إيصال التحويل"
+                              referrerPolicy="no-referrer"
+                              className="h-32 w-full object-contain p-1"
+                            />
+                            <button
+                              id="remove-receipt-img"
+                              type="button"
+                              onClick={() => setReceiptImage('')}
+                              className="absolute -top-1 -left-1 rounded-full bg-red-600 text-white p-1 hover:bg-red-700 shadow-sm"
+                              title="حذف الصورة"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        )}
+
                         <div className="text-xs font-bold text-emerald-700 flex items-center justify-center gap-1">
-                          <FileImage className="h-4 w-4" />
-                          <span>تم حفظ والتعرف على صورة الحوالة البنكية بنجاح</span>
+                          {receiptImage.startsWith('data:application/pdf') ? (
+                            <FileText className="h-4 w-4" />
+                          ) : (
+                            <FileImage className="h-4 w-4" />
+                          )}
+                          <span>تم حفظ والتعرف على مستند الحوالة بنجاح</span>
                         </div>
                         <button
                           type="button"
                           onClick={() => fileInputRef.current?.click()}
                           className="text-[10px] font-bold text-blue-600 hover:underline font-sans"
                         >
-                          تغيير صورة الإيصال
+                          تغيير الملف المرفق
                         </button>
                       </div>
                     ) : (
@@ -1173,9 +1202,9 @@ export default function CheckoutModal({
                           <Upload className="h-5 w-5" />
                         </div>
                         <div className="text-xs font-medium text-slate-600 font-sans">
-                          قم بسحب وإفلات صورة الإيصال البنكي هنا، أو انقر للتصفح من ملفاتك
+                          قم بسحب وإفلات صورة الإيصال أو مستند PDF هنا، أو انقر للتصفح من ملفاتك
                         </div>
-                        <p className="text-[10px] text-slate-400">يدعم صيغ الصور: JPG، PNG، WEBP (الأقصى 4MB)</p>
+                        <p className="text-[10px] text-slate-400">يدعم صيغ الملفات: PDF، JPG، PNG، WEBP (الأقصى 4MB)</p>
                       </div>
                     )}
                   </div>

@@ -31,6 +31,7 @@ import {
   MessageSquare,
   PhoneCall,
   Send,
+  FileText,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -829,13 +830,33 @@ export default function App() {
       {/* Lightbox Overlay */}
       {lightboxImgUrl && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm shadow-2xl" onClick={() => setLightboxImgUrl(null)}>
-          <div className="relative max-w-3xl w-full rounded-2xl overflow-hidden bg-white p-2" onClick={(e) => e.stopPropagation()}>
-            <img
-              src={lightboxImgUrl}
-              alt="معاينة مستند المسار"
-              referrerPolicy="no-referrer"
-              className="max-h-[80vh] w-full object-contain mx-auto rounded"
-            />
+          <div className="relative max-w-3xl w-full rounded-2xl overflow-hidden bg-white p-4" onClick={(e) => e.stopPropagation()}>
+            {lightboxImgUrl.startsWith('data:application/pdf') ? (
+              <div className="w-full h-[75vh] flex flex-col justify-between">
+                <iframe
+                  src={lightboxImgUrl}
+                  title="معاينة ملف PDF"
+                  className="w-full flex-1 rounded border border-slate-205"
+                />
+                <div className="flex justify-center pt-3 gap-2">
+                  <a
+                    href={lightboxImgUrl}
+                    download="Shippment_Receipt_Or_Waybill.pdf"
+                    className="px-5 py-2.5 bg-slate-800 hover:bg-slate-700 text-white text-xs font-black rounded-xl transition flex items-center gap-1.5"
+                  >
+                    <FileText className="h-4 w-4" />
+                    <span>تحميل ملف PDF المرفق</span>
+                  </a>
+                </div>
+              </div>
+            ) : (
+              <img
+                src={lightboxImgUrl}
+                alt="معاينة مستند المسار"
+                referrerPolicy="no-referrer"
+                className="max-h-[80vh] w-full object-contain mx-auto rounded"
+              />
+            )}
             <button
               id="close-user-lightbox"
               type="button"
