@@ -57,6 +57,7 @@ export default function RateCalculator({
 }: RateCalculatorProps) {
   const [loading, setLoading] = useState<string | null>(null);
   const [savedSuccess, setSavedSuccess] = useState<string | null>(null);
+  const [hideWholesaleCost, setHideWholesaleCost] = useState(true);
 
   // Filter or match rate for a specific carrier
   const calculateCarrierPrice = (carrierObj: Carrier) => {
@@ -240,6 +241,33 @@ export default function RateCalculator({
         </div>
       </div>
 
+      {/* Admin Toggle to switch between Admin mode with costs and clean Client mode */}
+      {user?.isAdmin && (
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-2xl bg-indigo-50/70 border border-indigo-100/60 p-4 text-xs text-indigo-950 shadow-sm">
+          <div className="space-y-0.5">
+            <h4 className="font-extrabold text-indigo-950 flex items-center gap-1.5">
+              <span>⚙️ وضع تسعير العميل النشط</span>
+              <span className="bg-indigo-600 text-white font-mono text-[9px] px-1.5 py-0.5 rounded-full select-none">مسؤول</span>
+            </h4>
+            <p className="text-[10px] text-indigo-700 leading-normal">
+              تحكم بظهور أسعار التكلفة الأصلية (سعر الشريحة المعتمد) لتتمكن من تسعير وعرض الشاشة للعميل بأمان دون كشف الربح.
+            </p>
+          </div>
+          
+          <button
+            type="button"
+            onClick={() => setHideWholesaleCost(!hideWholesaleCost)}
+            className={`rounded-xl px-4 py-2 text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 shadow-sm border shrink-0 ${
+              hideWholesaleCost
+                ? 'bg-emerald-600 border-emerald-700 text-white hover:bg-emerald-700'
+                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+            }`}
+          >
+            <span>{hideWholesaleCost ? '🔒 وضع العميل (مخفي التكلفة والربح)' : '🔓 وضع المسؤول (معروض التكلفة والربح)'}</span>
+          </button>
+        </div>
+      )}
+
       {savedSuccess && (
         <motion.div
           initial={{ opacity: 0, y: -10 }}
@@ -305,7 +333,7 @@ export default function RateCalculator({
 
                 {/* Cost Slabs Breakdown */}
                 <div className="border-t border-b border-slate-100 py-3.5 my-1 space-y-2">
-                  {user?.isAdmin ? (
+                  {user?.isAdmin && !hideWholesaleCost ? (
                     s.matchedByZone ? (
                       <>
                         <div className="flex items-center justify-between text-xs bg-indigo-50/40 p-1.5 rounded border border-indigo-100/20">

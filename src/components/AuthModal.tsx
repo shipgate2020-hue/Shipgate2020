@@ -29,6 +29,16 @@ export default function AuthModal({ isOpen, onClose, onLogin }: AuthModalProps) 
   
   // Google Selector State
   const [showGoogleSelector, setShowGoogleSelector] = useState(false);
+
+  // Recovery State
+  const [isRecovering, setIsRecovering] = useState(false);
+  const [recoveryStep, setRecoveryStep] = useState<1 | 2>(1); // 1: enter email, 2: verify code and set new password
+  const [recoveryEmail, setRecoveryEmail] = useState('');
+  const [recoveryOtp, setRecoveryOtp] = useState('');
+  const [recoveryGeneratedCode, setRecoveryGeneratedCode] = useState('');
+  const [recoveryNewPassword, setRecoveryNewPassword] = useState('');
+  const [recoveryConfirmPassword, setRecoveryConfirmPassword] = useState('');
+  const [recoveryShowPassword, setRecoveryShowPassword] = useState(false);
   
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -212,6 +222,14 @@ export default function AuthModal({ isOpen, onClose, onLogin }: AuthModalProps) 
     setError('');
     setSuccess('');
     setShowGoogleSelector(false);
+    setIsRecovering(false);
+    setRecoveryStep(1);
+    setRecoveryEmail('');
+    setRecoveryOtp('');
+    setRecoveryGeneratedCode('');
+    setRecoveryNewPassword('');
+    setRecoveryConfirmPassword('');
+    setRecoveryShowPassword(false);
   };
 
   const isCurrentInputAdmin = checkIsAdmin(email);
@@ -246,7 +264,281 @@ export default function AuthModal({ isOpen, onClose, onLogin }: AuthModalProps) 
             <X className="h-5 w-5" />
           </button>
 
-          {!showGoogleSelector ? (
+          {isRecovering ? (
+            recoveryStep === 1 ? (
+              /* Recovery Step 1 UI */
+              <>
+                <div className="mb-6 mt-2 text-center">
+                  <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+                    <Mail className="h-5 w-5 animate-pulse" />
+                  </div>
+                  <h2 className="mt-3 text-sm font-black text-slate-850">
+                    استعادة كلمة المرور لـ شوب قيت
+                  </h2>
+                  <p className="mt-1.5 text-2xs text-slate-400 leading-normal max-w-xs mx-auto">
+                    أدخل البريد الإلكتروني المسجل وسنفوم بإصدار رمز تحقق مؤقت لمساعدتك في إعادة تعيين كلمة المرور الخاصة بك فوراً.
+                  </p>
+                </div>
+
+                <div className="space-y-4">
+                  {error && (
+                    <div className="rounded-xl bg-red-50 p-3 text-2xs font-bold text-red-600 border border-red-100/60 leading-relaxed">
+                      ⚠️ {error}
+                    </div>
+                  )}
+                  
+                  {success && (
+                    <div className="rounded-xl bg-emerald-50 p-3 text-2xs font-bold text-emerald-800 border border-emerald-100/60 leading-relaxed">
+                      ✅ {success}
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="block text-2xs font-bold text-slate-550 mb-1">البريد الإلكتروني للتعافي</label>
+                    <div className="relative">
+                      <input
+                        type="email"
+                        placeholder="name@example.com"
+                        value={recoveryEmail}
+                        onChange={(e) => setRecoveryEmail(e.target.value)}
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-4 pr-10 text-xs font-mono font-bold text-slate-800 transition-all focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
+                        required
+                      />
+                      <div className="absolute inset-y-0 right-3 flex items-center pointer-events-none text-slate-400">
+                        <Mail className="h-4 w-4" />
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setError('');
+                      setSuccess('');
+                      const emailTrimmed = recoveryEmail.trim().toLowerCase();
+                      if (!emailTrimmed || !emailTrimmed.includes('@')) {
+                        setError('يرجى كتابة بريد إلكتروني صحيح للبحث عنه.');
+                        return;
+                      }
+
+                      const currentUsers = getLatestUsers();
+                      const existingUser = currentUsers.find(u => u.email === emailTrimmed);
+                      
+                      if (!existingUser) {
+                        setError('عذراً، البريد الإلكتروني المدخل غير مسجل لدينا.');
+                        return;
+                      }
+
+                      if (existingUser.isGoogleUser) {
+                        setError('هذا الحساب مرتبط كلياً بـ Google. لا يتطلب كلمة مرور، يرجى تسجيل الدخول عبر Google.');
+                        return;
+                      }
+
+                      // Generate a random 4 digit code
+                      const code = Math.floor(1000 + Math.random() * 9000).toString();
+                      setRecoveryGeneratedCode(code);
+                      
+                      setSuccess(`تم إصدار رمز التحقق بنجاح! رمز التوثيق المؤقت لحسابكم هو: ${code}. يرجى الانتظار للانتقال لخطوة التعيين...`);
+                      
+                      setTimeout(() => {
+                        setRecoveryStep(2);
+                        setError('');
+                        setSuccess('');
+                      }, 2500);
+                    }}
+                    className="w-full rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 py-3 text-xs font-bold text-white shadow-md hover:from-amber-600 hover:to-amber-700 transition duration-200 cursor-pointer"
+                  >
+                    إرسال رمز التوثيق 📬
+                  </button>
+
+                  <div className="text-center pt-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsRecovering(false);
+                        setError('');
+                        setSuccess('');
+                      }}
+                      className="text-2xs font-extrabold text-blue-600 hover:underline cursor-pointer"
+                    >
+                      تراجع والعودة لتسجيل الدخول
+                    </button>
+                  </div>
+                </div>
+              </>
+            ) : (
+              /* Recovery Step 2 UI */
+              <>
+                <div className="mb-6 mt-2 text-center">
+                  <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                    <Shield className="h-5 w-5" />
+                  </div>
+                  <h2 className="mt-3 text-base font-black text-slate-850">
+                    تأكيد الهوية وتعيين كلمة المرور
+                  </h2>
+                  <p className="mt-1 text-2xs text-slate-400 leading-normal max-w-sm mx-auto">
+                    قم بإدخال رمز التحقق ثم أكتب كلمة المرور الجديدة لحسابك.
+                  </p>
+                </div>
+
+                <div className="space-y-4">
+                  {error && (
+                    <div className="rounded-xl bg-red-50 p-3 text-2xs font-bold text-red-600 border border-red-100/60 leading-relaxed">
+                      ⚠️ {error}
+                    </div>
+                  )}
+                  
+                  {success && (
+                    <div className="rounded-xl bg-emerald-50 p-3 text-2xs font-bold text-emerald-800 border border-emerald-100/60 leading-relaxed">
+                      ✅ {success}
+                    </div>
+                  )}
+
+                  {/* Simulated OTP help notice */}
+                  <div className="rounded-xl bg-amber-50/70 border border-amber-100 p-3 text-[11px] text-amber-800 leading-relaxed font-bold text-center">
+                    🔐 رمز استعادة الحساب المؤقت الخاص بجهازك هو: <span className="font-mono text-xs text-amber-950 underline decoration-dashed">{recoveryGeneratedCode}</span>
+                  </div>
+
+                  {/* Verification Code input */}
+                  <div>
+                    <label className="block text-2xs font-bold text-slate-550 mb-1">رمز التحقق المكون من 4 أرقام</label>
+                    <input
+                      type="text"
+                      maxLength={4}
+                      placeholder="0000"
+                      value={recoveryOtp}
+                      onChange={(e) => setRecoveryOtp(e.target.value.replace(/\D/g, ''))}
+                      className="w-full text-center rounded-xl border border-slate-200 bg-slate-50 py-2.5 text-sm font-mono font-bold tracking-widest text-slate-800 transition-all focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
+                      required
+                    />
+                  </div>
+
+                  {/* New Password input */}
+                  <div>
+                    <label className="block text-2xs font-bold text-slate-550 mb-1">كلمة المرور الجديدة</label>
+                    <div className="relative">
+                      <input
+                        type={recoveryShowPassword ? 'text' : 'password'}
+                        placeholder="••••••••"
+                        value={recoveryNewPassword}
+                        onChange={(e) => setRecoveryNewPassword(e.target.value)}
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-10 text-xs font-mono font-bold text-slate-800 transition-all focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-105"
+                        required
+                      />
+                      <div className="absolute inset-y-0 right-3 flex items-center pointer-events-none text-slate-400">
+                        <Lock className="h-4 w-4" />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setRecoveryShowPassword(!recoveryShowPassword)}
+                        className="absolute inset-y-0 left-3 flex items-center text-slate-400 hover:text-slate-600 p-0.5"
+                      >
+                        {recoveryShowPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Confirm New Password input */}
+                  <div>
+                    <label className="block text-2xs font-bold text-slate-550 mb-1">تأكيد كلمة المرور الجديدة</label>
+                    <div className="relative">
+                      <input
+                        type={recoveryShowPassword ? 'text' : 'password'}
+                        placeholder="••••••••"
+                        value={recoveryConfirmPassword}
+                        onChange={(e) => setRecoveryConfirmPassword(e.target.value)}
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-10 text-xs font-mono font-bold text-slate-800 transition-all focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-105"
+                        required
+                      />
+                      <div className="absolute inset-y-0 right-3 flex items-center pointer-events-none text-slate-400">
+                        <Lock className="h-4 w-4" />
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setError('');
+                      setSuccess('');
+
+                      if (recoveryOtp !== recoveryGeneratedCode) {
+                        setError('رمز التوثيق المدخل غير صحيح. يرجى إدخال الرمز الصحيح.');
+                        return;
+                      }
+
+                      if (!recoveryNewPassword || recoveryNewPassword.length < 4) {
+                        setError('يجب أن تتكون كلمة المرور الجديدة من 4 خانات على الأقل.');
+                        return;
+                      }
+
+                      if (recoveryNewPassword !== recoveryConfirmPassword) {
+                        setError('كلمتا الكود غير متطابقتين. يرجى التأكد وإعادة المطابقة.');
+                        return;
+                      }
+
+                      const currentUsers = getLatestUsers();
+                      const updatedUsers = currentUsers.map(u => {
+                        if (u.email === recoveryEmail.trim().toLowerCase()) {
+                          return { ...u, password: recoveryNewPassword };
+                        }
+                        return u;
+                      });
+
+                      saveUsers(updatedUsers);
+                      setSuccess('رائع جداً! تم تغيير وتعيين كلمة المرور الجديدة لحسابك بنجاح. جاري تسجيل دخولك تلقائياً...');
+
+                      setTimeout(() => {
+                        setIsRecovering(false);
+                        setIsRegistering(false);
+                        setEmail(recoveryEmail);
+                        setPassword(recoveryNewPassword);
+                        setError('');
+                        setSuccess('');
+                        
+                        // Let's log them in on-the-spot
+                        onLogin({
+                          email: recoveryEmail.trim().toLowerCase(),
+                          isAdmin: checkIsAdmin(recoveryEmail),
+                          registeredAt: new Date().toISOString()
+                        });
+                        onClose();
+                      }, 1500);
+                    }}
+                    className="w-full rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 py-3 text-xs font-bold text-white shadow-md hover:from-emerald-750 hover:to-teal-700 transition duration-200 cursor-pointer"
+                  >
+                    تأكيد وتحديث كلمة المرور 🔒
+                  </button>
+
+                  <div className="text-center pt-2 flex justify-center gap-4">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRecoveryStep(1);
+                        setError('');
+                        setSuccess('');
+                      }}
+                      className="text-2xs font-extrabold text-slate-500 hover:text-slate-800 underline cursor-pointer"
+                    >
+                      العودة لخطوة البريد
+                    </button>
+                    <span className="text-slate-300">|</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsRecovering(false);
+                        setError('');
+                        setSuccess('');
+                      }}
+                      className="text-2xs font-extrabold text-blue-600 hover:underline cursor-pointer"
+                    >
+                      إلغاء والعودة للدخول
+                    </button>
+                  </div>
+                </div>
+              </>
+            )
+          ) : !showGoogleSelector ? (
             <>
               {/* Title and Intro */}
               <div className="mb-6 mt-2 text-center">
@@ -297,7 +589,23 @@ export default function AuthModal({ isOpen, onClose, onLogin }: AuthModalProps) 
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="block text-2xs font-bold text-slate-550">كلمة المرور</label>
-                    <span className="text-[10px] text-slate-400">أي كلمة مرور من 4 أحرف</span>
+                    {!isRegistering ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsRecovering(true);
+                          setRecoveryStep(1);
+                          setRecoveryEmail(email || '');
+                          setError('');
+                          setSuccess('');
+                        }}
+                        className="text-[10px] text-blue-600 hover:underline font-bold transition select-none cursor-pointer text-left"
+                      >
+                        نسيت كلمة المرور؟
+                      </button>
+                    ) : (
+                      <span className="text-[10px] text-slate-400">أي كلمة مرور من 4 أحرف</span>
+                    )}
                   </div>
                   
                   <div className="relative">
@@ -351,27 +659,6 @@ export default function AuthModal({ isOpen, onClose, onLogin }: AuthModalProps) 
                   {isRegistering ? 'لديك حساب بالفعل؟ سجل دخولك الآن من هنا' : 'ليس لديك بريد مسجل؟ أنشئ حسابك فورياً بكلمة مرور'}
                 </button>
               </div>
-
-              {/* Divider for third party logins */}
-              <div className="relative flex items-center my-5">
-                <div className="flex-grow border-t border-slate-100"></div>
-                <span className="flex-shrink mx-3 text-[10px] text-slate-400 font-bold">أو المتابعة السريعة بواسطة</span>
-                <div className="flex-grow border-t border-slate-105"></div>
-              </div>
-
-              {/* Google OAuth simulated trigger button */}
-              <button
-                id="google-oauth-trigger-btn"
-                type="button"
-                onClick={() => setShowGoogleSelector(true)}
-                className="w-full rounded-xl border border-slate-205 hover:bg-slate-50 py-2.5 px-4 text-xs font-bold text-slate-700 flex items-center justify-center gap-2 transition"
-              >
-                {/* Colorful Google G Logo */}
-                <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24">
-                  <path fill="#EA4335" d="M12.24 10.285V14.4h6.887c-.275 1.565-1.88 4.604-6.887 4.604-4.33 0-7.859-3.578-7.859-8s3.53-8 7.859-8c2.46 0 4.105 1.025 5.047 1.926l3.227-3.107C18.29 1.154 15.42 0 12.24 0 5.58 0 0 5.37 0 12s5.58 12 12.24 12c6.96 0 11.57-4.89 11.57-11.79 0-.79-.085-1.4-.19-1.925H12.24z"/>
-                </svg>
-                <span>الدخول الفوري بحساب Google</span>
-              </button>
             </>
           ) : (
             /* SIMULATED GOOGLE ACCOUNT SELECTOR SCREEN overlay inside container */
