@@ -26,7 +26,7 @@ import {
   Building,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Carrier, PackageBox, SavedAddress, DiscountCoupon } from '../types';
+import { Carrier, PackageBox, SavedAddress, DiscountCoupon, User } from '../types';
 
 interface CheckoutModalProps {
   isOpen: boolean;
@@ -69,6 +69,7 @@ interface CheckoutModalProps {
   bankIban: string;
   isBankTransferEnabled?: boolean;
   isCardPaymentEnabled?: boolean;
+  user?: User | null;
 }
 
 export default function CheckoutModal({
@@ -85,6 +86,7 @@ export default function CheckoutModal({
   bankIban,
   isBankTransferEnabled = true,
   isCardPaymentEnabled = true,
+  user = null,
 }: CheckoutModalProps) {
   const [recipientName, setRecipientName] = useState('');
   const [recipientPhone, setRecipientPhone] = useState('');
@@ -102,6 +104,7 @@ export default function CheckoutModal({
   const [pickupDate, setPickupDate] = useState('');
   const [pickupTime, setPickupTime] = useState('صباحاً (9:00 ص - 12:00 م)');
   const [shouldSaveAddress, setShouldSaveAddress] = useState(true);
+  const [shouldSaveSenderAddress, setShouldSaveSenderAddress] = useState(true);
   const [shipmentContent, setShipmentContent] = useState('');
   const [itemsCost, setItemsCost] = useState<number | ''>('');
 
@@ -210,38 +213,29 @@ export default function CheckoutModal({
   const [cardExpiry, setCardExpiry] = useState('');
   const [cardCvc, setCardCvc] = useState('');
 
+  const getAddressStorageKey = (email?: string | null) => {
+    if (!email) return 'shipgate_saved_addresses_guest';
+    return `shipgate_saved_addresses_${email.toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
+  };
+
   // Address book states
-  const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>(() => {
-    const saved = localStorage.getItem('shipgate_saved_addresses');
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch (e) {
-        return [];
+  const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
+
+  useEffect(() => {
+    if (isOpen) {
+      const storageKey = getAddressStorageKey(user?.email);
+      const saved = localStorage.getItem(storageKey);
+      if (saved) {
+        try {
+          setSavedAddresses(JSON.parse(saved));
+        } catch (e) {
+          setSavedAddresses([]);
+        }
+      } else {
+        setSavedAddresses([]);
       }
     }
-    // Pre-populate with typical mock saudi address for preview demo convenience
-    const demo = [
-      {
-        id: 'addr_demo1',
-        name: 'عماد الشريف',
-        phone: '+966501234567',
-        address: 'الرياض، حي الملقا، شارع طريق أنس بن مالك، فيلا رقم 12',
-        shortAddress: 'KAFD1030',
-        label: 'المنزل الرياض',
-      },
-      {
-        id: 'addr_demo2',
-        name: 'سارة عبدالرحمن الغامدي',
-        phone: '+966559876543',
-        address: 'جدة، حي النعيم، شارع حراء، برج النعيم التجاري مكتب 4',
-        shortAddress: 'JEDD4420',
-        label: 'مكتب العمل بجدة',
-      }
-    ];
-    localStorage.setItem('shipgate_saved_addresses', JSON.stringify(demo));
-    return demo;
-  });
+  }, [isOpen, user?.email]);
 
   const [receiptImage, setReceiptImage] = useState<string>('');
   const [dragActive, setDragActive] = useState(false);
@@ -254,17 +248,6 @@ export default function CheckoutModal({
     if (isOpen) {
       setError('');
       setSuccess('');
-      setSenderName('');
-      setSenderPhone('');
-      setSenderAddress('');
-      setSenderCity('');
-      setSenderAddressDetail('');
-      setRecipientName('');
-      setRecipientPhone('');
-      setRecipientAddress('');
-      setRecipientCity('');
-      setRecipientAddressDetail('');
-      setRecipientShortAddress('');
       setShipmentContent('');
       setItemsCost('');
       setCouponCodeInput('');
@@ -276,8 +259,70 @@ export default function CheckoutModal({
       } else {
         setPaymentMethod('bank');
       }
+
+      // Check default sender or receiver from savedAddresses!
+      const storageKey = getAddressStorageKey(user?.email);
+      let list: SavedAddress[] = [];
+      const saved = localStorage.getItem(storageKey);
+      if (saved) {
+        try {
+          list = JSON.parse(saved);
+        } catch (e) {}
+      }
+
+      // Find default sender
+      const defaultSender = list.find(a => a.isDefaultSender);
+      if (defaultSender) {
+        setSenderName(defaultSender.name);
+        setSenderPhone(defaultSender.phone);
+        setSenderAddress(defaultSender.address);
+        const delimiter = defaultSender.address.includes('،') ? '،' : defaultSender.address.includes(',') ? ',' : ' ';
+        const parts = defaultSender.address.split(delimiter);
+        if (parts.length > 1) {
+          setSenderCity(parts[0].trim());
+          setSenderAddressDetail(parts.slice(1).join(delimiter).trim());
+        } else {
+          setSenderCity('');
+          setSenderAddressDetail(defaultSender.address);
+        }
+      } else {
+        setSenderName('');
+        setSenderPhone('');
+        setSenderAddress('');
+        setSenderCity('');
+        setSenderAddressDetail('');
+      }
+
+      // Find default receiver
+      const defaultReceiver = list.find(a => a.isDefaultReceiver);
+      if (defaultReceiver) {
+        setRecipientName(defaultReceiver.name);
+        setRecipientPhone(defaultReceiver.phone);
+        setRecipientAddress(defaultReceiver.address);
+        const delimiter = defaultReceiver.address.includes('،') ? '،' : defaultReceiver.address.includes(',') ? ',' : ' ';
+        const parts = defaultReceiver.address.split(delimiter);
+        if (parts.length > 1) {
+          setRecipientCity(parts[0].trim());
+          setRecipientAddressDetail(parts.slice(1).join(delimiter).trim());
+        } else {
+          setRecipientCity('');
+          setRecipientAddressDetail(defaultReceiver.address);
+        }
+        if (defaultReceiver.shortAddress) {
+          setRecipientShortAddress(defaultReceiver.shortAddress);
+        } else {
+          setRecipientShortAddress('');
+        }
+      } else {
+        setRecipientName('');
+        setRecipientPhone('');
+        setRecipientAddress('');
+        setRecipientCity('');
+        setRecipientAddressDetail('');
+        setRecipientShortAddress('');
+      }
     }
-  }, [isOpen, isBankTransferEnabled, isCardPaymentEnabled]);
+  }, [isOpen, isBankTransferEnabled, isCardPaymentEnabled, user?.email]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -315,11 +360,53 @@ export default function CheckoutModal({
     }
   };
 
+  const selectSenderSavedAddress = (addr: SavedAddress) => {
+    setSenderName(addr.name);
+    setSenderPhone(addr.phone);
+    setSenderAddress(addr.address);
+    const delimiter = addr.address.includes('،') ? '،' : addr.address.includes(',') ? ',' : ' ';
+    const parts = addr.address.split(delimiter);
+    if (parts.length > 1) {
+      setSenderCity(parts[0].trim());
+      setSenderAddressDetail(parts.slice(1).join(delimiter).trim());
+    } else {
+      setSenderCity('');
+      setSenderAddressDetail(addr.address);
+    }
+  };
+
   const deleteSavedAddress = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
     const updated = savedAddresses.filter(item => item.id !== id);
     setSavedAddresses(updated);
-    localStorage.setItem('shipgate_saved_addresses', JSON.stringify(updated));
+    const storageKey = getAddressStorageKey(user?.email);
+    localStorage.setItem(storageKey, JSON.stringify(updated));
+  };
+
+  const toggleDefaultSender = (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const updated = savedAddresses.map(addr => {
+      if (addr.id === id) {
+        return { ...addr, isDefaultSender: !addr.isDefaultSender };
+      }
+      return { ...addr, isDefaultSender: false };
+    });
+    setSavedAddresses(updated);
+    const storageKey = getAddressStorageKey(user?.email);
+    localStorage.setItem(storageKey, JSON.stringify(updated));
+  };
+
+  const toggleDefaultReceiver = (id: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const updated = savedAddresses.map(addr => {
+      if (addr.id === id) {
+        return { ...addr, isDefaultReceiver: !addr.isDefaultReceiver };
+      }
+      return { ...addr, isDefaultReceiver: false };
+    });
+    setSavedAddresses(updated);
+    const storageKey = getAddressStorageKey(user?.email);
+    localStorage.setItem(storageKey, JSON.stringify(updated));
   };
 
   const handleDrag = (e: React.DragEvent) => {
@@ -459,23 +546,48 @@ export default function CheckoutModal({
     }
 
     // Save of current address if checked
+    let updatedAddrs = [...savedAddresses];
+    let addressBookChanged = false;
+
     if (shouldSaveAddress) {
-      const alreadySaved = savedAddresses.some(
+      const alreadySaved = updatedAddrs.some(
         item => item.name === recipientName.trim() || item.address === fullRecipientAddress
       );
       if (!alreadySaved) {
         const newAddr: SavedAddress = {
-          id: `addr_${Date.now()}`,
+          id: `addr_rec_${Date.now()}`,
           name: recipientName.trim(),
           phone: recipientPhone.trim(),
           address: fullRecipientAddress,
           shortAddress: recipientShortAddress.trim() || undefined,
           label: recipientName.split(' ')[0] || 'عنوان جديد',
         };
-        const updatedAddrs = [...savedAddresses, newAddr];
-        setSavedAddresses(updatedAddrs);
-        localStorage.setItem('shipgate_saved_addresses', JSON.stringify(updatedAddrs));
+        updatedAddrs.push(newAddr);
+        addressBookChanged = true;
       }
+    }
+
+    if (shouldSaveSenderAddress) {
+      const alreadySaved = updatedAddrs.some(
+        item => item.name === senderName.trim() || item.address === fullSenderAddress
+      );
+      if (!alreadySaved) {
+        const newSenderAddr: SavedAddress = {
+          id: `addr_send_${Date.now()}`,
+          name: senderName.trim(),
+          phone: senderPhone.trim(),
+          address: fullSenderAddress,
+          label: senderName.split(' ')[0] || 'عنوان جديد',
+        };
+        updatedAddrs.push(newSenderAddr);
+        addressBookChanged = true;
+      }
+    }
+
+    if (addressBookChanged) {
+      setSavedAddresses(updatedAddrs);
+      const storageKey = getAddressStorageKey(user?.email);
+      localStorage.setItem(storageKey, JSON.stringify(updatedAddrs));
     }
 
     // Save coupon usage count if one was applied
@@ -746,26 +858,102 @@ export default function CheckoutModal({
               <div className="rounded-xl bg-slate-50 border p-3.5 space-y-2 text-right">
                 <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-700">
                   <BookMarked className="h-4 w-4 text-blue-600 shrink-0" />
-                  <span>دفتر عناوينك المحفوظة (عبّئ البيانات بنقرة واحدة):</span>
+                  <span>دفتر عناوينك المحفوظة (خاص بك):</span>
                 </div>
-                <div className="flex flex-wrap gap-1.5 justify-start">
-                  {savedAddresses.map((addr) => (
-                    <div
-                      key={addr.id}
-                      onClick={() => selectSavedAddress(addr)}
-                      className="flex items-center gap-1 bg-white hover:bg-blue-50/50 border hover:border-blue-200 rounded-lg px-2.5 py-1 text-[10px] font-sans font-bold text-slate-700 cursor-pointer transition select-none group"
-                    >
-                      <span>👤 {addr.label || addr.name}</span>
-                      <button
-                        type="button"
-                        onClick={(e) => deleteSavedAddress(addr.id, e)}
-                        className="text-slate-300 hover:text-rose-600 transition p-0.5"
-                        title="حذف من محفوظاتي"
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {savedAddresses.map((addr) => {
+                    const isDefSend = !!addr.isDefaultSender;
+                    const isDefRec = !!addr.isDefaultReceiver;
+                    return (
+                      <div
+                        key={addr.id}
+                        className={`flex flex-col justify-between gap-3 bg-white border rounded-xl p-3 text-[10px] font-sans font-bold text-slate-700 transition ${
+                          isDefSend || isDefRec ? 'border-blue-300 bg-blue-50/10 shadow-sm' : 'border-slate-150 hover:border-slate-200'
+                        }`}
                       >
-                        <X className="h-3 w-3" />
-                      </button>
-                    </div>
-                  ))}
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex-1 min-w-0 pr-1 text-right">
+                            <div className="text-[11px] font-black text-slate-800 flex items-center gap-1.5 flex-wrap">
+                              <span>👤 {addr.label || addr.name}</span>
+                              {isDefSend && (
+                                <span className="text-[8px] bg-indigo-100 text-indigo-700 px-1.5 py-0.5 rounded-full font-sans">
+                                  المرسل الافتراضي ⭐
+                                </span>
+                              )}
+                              {isDefRec && (
+                                <span className="text-[8px] bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded-full font-sans">
+                                  المستقبل الافتراضي ⭐
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[9px] text-slate-450 mt-1 truncate leading-tight font-medium" title={addr.address}>
+                              {addr.address}
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={(e) => deleteSavedAddress(addr.id, e)}
+                            className="text-slate-300 hover:text-rose-600 transition p-0.5"
+                            title="حذف من محفوظاتي"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+
+                        {/* Control Buttons & Toggles */}
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-t border-slate-100 pt-2 mt-1">
+                          {/* Fill Actions */}
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => selectSenderSavedAddress(addr)}
+                              className="bg-slate-100 hover:bg-slate-200 text-slate-700 text-[9px] font-black px-1.5 py-0.5 rounded transition"
+                              title="تعبئة كبيانات المرسل"
+                            >
+                              تعبئة كمرسل
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => selectSavedAddress(addr)}
+                              className="bg-slate-100 hover:bg-slate-200 text-slate-700 text-[9px] font-black px-1.5 py-0.5 rounded transition"
+                              title="تعبئة كبيانات المستلم"
+                            >
+                              تعبئة كمستلم
+                            </button>
+                          </div>
+
+                          {/* Set Defaults Toggles */}
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={(e) => toggleDefaultSender(addr.id, e)}
+                              className={`text-[9px] font-black px-1.5 py-0.5 rounded transition ${
+                                isDefSend 
+                                  ? 'bg-indigo-600 text-white' 
+                                  : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700'
+                              }`}
+                              title="تعيين/إلغاء كمرسل افتراضي للطلبات القادمة"
+                            >
+                              {isDefSend ? '★ مرسل افتراضي' : 'جعل مرسل افتراضي'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => toggleDefaultReceiver(addr.id, e)}
+                              className={`text-[9px] font-black px-1.5 py-0.5 rounded transition ${
+                                isDefRec 
+                                  ? 'bg-emerald-600 text-white' 
+                                  : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700'
+                              }`}
+                              title="تعيين/إلغاء كمستقبل افتراضي للطلبات القادمة"
+                            >
+                              {isDefRec ? '★ مستقبل افتراضي' : 'جعل مستقبل افتراضي'}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -854,6 +1042,19 @@ export default function CheckoutModal({
                     </div>
                   </div>
                 </div>
+              </div>
+
+              {/* Checkbox to save sender address inside savedAddresses database */}
+              <div className="flex justify-end pt-1">
+                <label className="relative inline-flex items-center gap-2.5 select-none cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={shouldSaveSenderAddress}
+                    onChange={(e) => setShouldSaveSenderAddress(e.target.checked)}
+                    className="rounded text-blue-600 border-slate-200 focus:ring-blue-100 cursor-pointer h-4 w-4"
+                  />
+                  <span className="text-[11px] font-bold text-indigo-700 leading-none">حفظ هذا المرسل في دفتر محفوظاتي ليسهل استدعاؤه بضغطة زر مستقبلاً</span>
+                </label>
               </div>
 
               {/* PICKUP DETAILS (وقت بيكاب الشحنة مدمج مع المرسل) */}

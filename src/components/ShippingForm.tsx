@@ -30,7 +30,7 @@ export default function ShippingForm({ onCalculate }: ShippingFormProps) {
 
   // Multi-carton state
   const [boxes, setBoxes] = useState<PackageBox[]>([
-    { id: 'box_1', weight: 2.5, length: 30, width: 20, height: 20 }
+    { id: 'box_1', weight: 0, length: 0, width: 0, height: 0 }
   ]);
 
   const addBox = () => {
@@ -38,10 +38,10 @@ export default function ShippingForm({ onCalculate }: ShippingFormProps) {
       ...prev,
       {
         id: `box_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`,
-        weight: 3.0,
-        length: 30,
-        width: 20,
-        height: 20
+        weight: 0,
+        length: 0,
+        width: 0,
+        height: 0
       }
     ]);
   };
@@ -270,20 +270,21 @@ export default function ShippingForm({ onCalculate }: ShippingFormProps) {
                   <div className="flex items-center gap-2 font-sans select-none">
                     <input
                       type="number"
-                      min="0.1"
+                      min="0"
                       max="1500"
                       step="0.1"
-                      value={b.weight}
-                      onChange={(e) => updateBox(b.id, 'weight', Math.max(0.1, parseFloat(e.target.value) || 0.1))}
+                      value={b.weight === 0 ? '' : b.weight}
+                      onChange={(e) => updateBox(b.id, 'weight', Math.max(0, parseFloat(e.target.value) || 0))}
                       className="w-20 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-bold font-mono text-slate-800 text-center focus:outline-none focus:border-blue-500"
+                      placeholder="0"
                     />
                     <input
                       type="range"
-                      min="0.1"
+                      min="0"
                       max="100"
                       step="0.1"
                       value={b.weight}
-                      onChange={(e) => updateBox(b.id, 'weight', parseFloat(e.target.value))}
+                      onChange={(e) => updateBox(b.id, 'weight', parseFloat(e.target.value) || 0)}
                       className="w-full cursor-pointer rounded-lg bg-slate-200 accent-blue-600"
                     />
                   </div>
@@ -301,10 +302,10 @@ export default function ShippingForm({ onCalculate }: ShippingFormProps) {
                     <div>
                       <input
                         type="number"
-                        min="1"
+                        min="0"
                         max="300"
-                        value={b.length}
-                        onChange={(e) => updateBox(b.id, 'length', Math.max(1, parseInt(e.target.value) || 1))}
+                        value={b.length === 0 ? '' : b.length}
+                        onChange={(e) => updateBox(b.id, 'length', Math.max(0, parseInt(e.target.value) || 0))}
                         className="w-full rounded-lg border border-slate-200 bg-white p-1.5 text-xs font-bold font-mono text-center text-slate-800"
                         placeholder="طول"
                         title="الطول"
@@ -315,10 +316,10 @@ export default function ShippingForm({ onCalculate }: ShippingFormProps) {
                     <div>
                       <input
                         type="number"
-                        min="1"
+                        min="0"
                         max="300"
-                        value={b.width}
-                        onChange={(e) => updateBox(b.id, 'width', Math.max(1, parseInt(e.target.value) || 1))}
+                        value={b.width === 0 ? '' : b.width}
+                        onChange={(e) => updateBox(b.id, 'width', Math.max(0, parseInt(e.target.value) || 0))}
                         className="w-full rounded-lg border border-slate-200 bg-white p-1.5 text-xs font-bold font-mono text-center text-slate-800"
                         placeholder="عرض"
                         title="العرض"
@@ -329,10 +330,10 @@ export default function ShippingForm({ onCalculate }: ShippingFormProps) {
                     <div>
                       <input
                         type="number"
-                        min="1"
+                        min="0"
                         max="300"
-                        value={b.height}
-                        onChange={(e) => updateBox(b.id, 'height', Math.max(1, parseInt(e.target.value) || 1))}
+                        value={b.height === 0 ? '' : b.height}
+                        onChange={(e) => updateBox(b.id, 'height', Math.max(0, parseInt(e.target.value) || 0))}
                         className="w-full rounded-lg border border-slate-200 bg-white p-1.5 text-xs font-bold font-mono text-center text-slate-800"
                         placeholder="ارتفاع"
                         title="الارتفاع"

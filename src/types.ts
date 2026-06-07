@@ -61,6 +61,8 @@ export interface SavedAddress {
   address: string;
   shortAddress?: string;
   label?: string; // e.g. 'منزل', 'عمل'
+  isDefaultSender?: boolean;
+  isDefaultReceiver?: boolean;
 }
 
 export interface ShippingOrder {

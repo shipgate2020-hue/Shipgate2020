@@ -207,7 +207,7 @@ export default function App() {
     localStorage.setItem = function(key: string, value: string) {
       originalSetItem.apply(this, [key, value]);
       if (key.startsWith('shipgate_') || key.startsWith('alkoon_')) {
-        if (key !== 'shipgate_user' && key !== 'alkoon_user') {
+        if (key !== 'shipgate_user' && key !== 'alkoon_user' && !key.startsWith('shipgate_saved_addresses') && !key.startsWith('alkoon_saved_addresses')) {
           // Parse value if it is valid JSON, so we store it clean as object/array on server
           let parsedVal: any = value;
           try {
@@ -226,7 +226,7 @@ export default function App() {
     localStorage.removeItem = function(key: string) {
       originalRemoveItem.apply(this, [key]);
       if (key.startsWith('shipgate_') || key.startsWith('alkoon_')) {
-        if (key !== 'shipgate_user' && key !== 'alkoon_user') {
+        if (key !== 'shipgate_user' && key !== 'alkoon_user' && !key.startsWith('shipgate_saved_addresses') && !key.startsWith('alkoon_saved_addresses')) {
           saveKeyToServer(key, null);
         }
       }
@@ -249,6 +249,9 @@ export default function App() {
 
         // Put inside local storage
         Object.keys(data).forEach((key) => {
+          if (key.startsWith('shipgate_saved_addresses') || key.startsWith('alkoon_saved_addresses')) {
+            return;
+          }
           const val = data[key];
           const strVal = typeof val === 'object' ? JSON.stringify(val) : String(val);
           localStorage.setItem(key, strVal);
@@ -750,12 +753,12 @@ export default function App() {
   }>({
     fromCountry: 'SA',
     toCountry: 'EG',
-    weight: 2.5,
-    length: 30,
-    width: 20,
-    height: 20,
-    volumetricWeight: 2.4,
-    ratedWeight: 2.5,
+    weight: 0,
+    length: 0,
+    width: 0,
+    height: 0,
+    volumetricWeight: 0,
+    ratedWeight: 0,
     unit: 'cm',
   });
 
@@ -1276,29 +1279,433 @@ export default function App() {
                 {/* Outputs Live Calculation side (2 columns weight) */}
                 <div className="col-span-1 lg:col-span-2 rounded-2xl border border-slate-100 bg-slate-50/50 p-1">
                   {/* Visual design representation of the box dimensions */}
-                  <div className="bg-white p-5 rounded-xl border border-slate-100/60 shadow-sm mb-4" dir="rtl">
-                    <h4 className="text-xs font-bold text-slate-700 mb-3">حجم الطرد الافتراضي الحالي</h4>
-                    
-                    <div className="relative h-28 bg-slate-50 rounded-xl flex items-center justify-center border border-slate-100 overflow-hidden">
-                      {/* Box shape scale simulation */}
-                      <div
-                        className="border border-slate-400 bg-slate-200/50 rounded-lg flex items-center justify-center relative transition-all duration-300"
-                        style={{
-                          width: `${Math.min(90, Math.max(30, estimate.length * 1.5))}px`,
-                          height: `${Math.min(75, Math.max(25, estimate.height * 1.5))}px`,
-                        }}
-                      >
-                        <span className="text-[9px] text-slate-500 font-mono font-bold leading-none px-1 text-center">
-                          {estimate.length}×{estimate.width}×{estimate.height} {estimate.unit === 'inch' ? 'إنش' : 'سم'}
-                        </span>
-                      </div>
-                      
-                      {/* Scale metadata details absolute */}
-                      <div className="absolute bottom-2 right-2 flex items-center gap-1.5 text-[9px] font-mono text-slate-400 bg-white px-1.5 py-0.5 rounded border border-slate-100">
-                        <span>الوزن الحجمي المبرمج:</span>
-                        <strong className="text-slate-700">{estimate.volumetricWeight} كجم</strong>
-                      </div>
+                  <div id="shipgate-package-preview-wrapper" className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm mb-4" dir="rtl">
+                    <div className="flex justify-between items-center mb-3">
+                      <h4 id="shipgate-package-title" className="text-xs font-bold text-slate-700">مخطط أبعاد الطرد الحالي</h4>
+                      <span className="text-[10px] font-mono text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full font-bold">
+                        {estimate.unit === 'inch' ? 'بوصة' : 'سم'}
+                      </span>
                     </div>
+                    
+                    {(() => {
+                      const lVal = parseFloat(String(estimate.length)) || 10;
+                      const wVal = parseFloat(String(estimate.width)) || 10;
+                      const hVal = parseFloat(String(estimate.height)) || 10;
+                      const unit = estimate.unit === 'inch' ? 'إنش' : 'سم';
+
+                      // Dynamic visual scaling factors for a much bigger, grander, and gorgeous box representation
+                      const scale = 1.5;
+                      const L = Math.min(125, Math.max(50, lVal * scale));
+                      const W = Math.min(125, Math.max(50, wVal * scale));
+                      const H = Math.min(110, Math.max(40, hVal * scale));
+
+                      // Isometric anchor center points in 460x320 Canvas Space to maximize screen usage
+                      const cx = 230;
+                      const cy = 155;
+
+                      // Isometric points calculations
+                      // Bottom points
+                      const x0 = cx;
+                      const y0 = cy + H/2; // Bottom front
+
+                      const x1 = cx - L;
+                      const y1 = cy + H/2 - L * 0.35; // Bottom left
+
+                      const x2 = cx + W;
+                      const y2 = cy + H/2 - W * 0.35; // Bottom right
+
+                      const x_b_back = cx - L + W;
+                      const y_b_back = cy + H/2 - L * 0.35 - W * 0.35; // Bottom back
+
+                      // Top points
+                      const x3 = cx;
+                      const y3 = cy - H/2; // Top front
+
+                      const x4 = cx - L;
+                      const y4 = cy - H/2 - L * 0.35; // Top left
+
+                      const x5 = cx + W;
+                      const y5 = cy - H/2 - W * 0.35; // Top right
+
+                      const x6 = cx - L + W;
+                      const y6 = cy - H/2 - L * 0.35 - W * 0.35; // Top back
+
+                      // Guidelines positions (offsets for labels readability)
+                      const lenGuideYOffset = 30;
+                      const widGuideYOffset = 30;
+                      const hgtGuideXOffset = 30;
+
+                      // Soft Ground Shadow scaling
+                      const shadowWidth = Math.min(240, Math.max(100, (L + W) * 1.3));
+                      const shadowHeight = Math.min(75, Math.max(30, (L + W) * 0.45));
+
+                      return (
+                        <div id="shipgate-cardboard-box-view" className="relative w-full bg-slate-50 rounded-2xl border border-slate-100 p-4 flex flex-col items-center justify-center overflow-hidden transition-all duration-300">
+                          {/* Main Dynamic Vector SVG - Enlarged & Detailed */}
+                          <svg viewBox="0 0 460 320" className="w-full max-w-[420px] h-auto drop-shadow-md select-none transition-all duration-300">
+                            <defs>
+                              {/* Arrow Markers for Measurement Guidelines */}
+                              <marker id="arrow-blue" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb" />
+                              </marker>
+                              <marker id="arrow-emerald" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" />
+                              </marker>
+                              <marker id="arrow-indigo" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                <path d="M 0 1 L 10 5 L 0 9 z" fill="#4f46e5" />
+                              </marker>
+                              
+                              {/* Carton Premium Textures and Gradients */}
+                              <linearGradient id="lid-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                                <stop offset="0%" stopColor="#fbbf24" />
+                                <stop offset="50%" stopColor="#f59e0b" />
+                                <stop offset="100%" stopColor="#d97706" />
+                              </linearGradient>
+                              <linearGradient id="left-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                                <stop offset="0%" stopColor="#ba8903" />
+                                <stop offset="100%" stopColor="#78350f" />
+                              </linearGradient>
+                              <linearGradient id="right-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                                <stop offset="0%" stopColor="#fbbf24" />
+                                <stop offset="100%" stopColor="#d97706" />
+                              </linearGradient>
+                              <radialGradient id="shadow-grad" cx="50%" cy="50%" r="50%">
+                                <stop offset="0%" stopColor="rgba(33,18,6,0.35)" />
+                                <stop offset="100%" stopColor="rgba(33,18,6,0)" />
+                              </radialGradient>
+                            </defs>
+
+                            {/* 1. Ground shadow showing depth */}
+                            <ellipse 
+                              cx={cx} 
+                              cy={cy + H/2 + 5} 
+                              rx={shadowWidth / 2} 
+                              ry={shadowHeight / 2} 
+                              fill="url(#shadow-grad)" 
+                            />
+
+                            {/* Cute cartoon feet & legs standing on ground */}
+                            <g>
+                              {/* Left Leg */}
+                              <path 
+                                d={`M ${x0 - L * 0.3} ${y0} L ${x0 - L * 0.3 - 4} ${y0 + 16}`} 
+                                stroke="#2d1607" 
+                                strokeWidth="4.5" 
+                                strokeLinecap="round" 
+                              />
+                              <ellipse 
+                                cx={x0 - L * 0.3 - 8} 
+                                cy={y0 + 15} 
+                                rx="9" 
+                                ry="5" 
+                                fill="#2d1607" 
+                              />
+
+                              {/* Right Leg */}
+                              <path 
+                                d={`M ${x0 + W * 0.3} ${y0 - 2} L ${x0 + W * 0.3 + 4} ${y0 + 14}`} 
+                                stroke="#2d1607" 
+                                strokeWidth="4.5" 
+                                strokeLinecap="round" 
+                              />
+                              <ellipse 
+                                cx={x0 + W * 0.3 + 8} 
+                                cy={y0 + 13} 
+                                rx="9" 
+                                ry="5" 
+                                fill="#2d1607" 
+                              />
+                            </g>
+
+                            {/* 2. LEFT FACE (Length × Height) */}
+                            <polygon 
+                              points={`${x1},${y1} ${x0},${y0} ${x3},${y3} ${x4},${y4}`} 
+                              fill="url(#left-grad)"
+                              stroke="#2d1607"
+                              strokeWidth="3.5"
+                              strokeLinejoin="round"
+                            />
+
+                            {/* 3. RIGHT FACE (Width × Height) */}
+                            <polygon 
+                              points={`${x0},${y0} ${x2},${y2} ${x5},${y5} ${x3},${y3}`} 
+                              fill="url(#right-grad)"
+                              stroke="#2d1607"
+                              strokeWidth="3.5"
+                              strokeLinejoin="round"
+                            />
+
+                            {/* 4. TOP LID FACE (Length × Width) */}
+                            <polygon 
+                              points={`${x4},${y4} ${x3},${y3} ${x5},${y5} ${x6},${y6}`} 
+                              fill="url(#lid-grad)"
+                              stroke="#2d1607"
+                              strokeWidth="3.5"
+                              strokeLinejoin="round"
+                            />
+
+                            {/* Flaps / joint seam lines styled like cartoon lines */}
+                            <line x1={(x4+x3)/2} y1={(y4+y3)/2} x2={(x6+x5)/2} y2={(y6+y5)/2} stroke="#2d1607" strokeWidth="2.5" />
+                            <line x1={(x4+x6)/2} y1={(y4+y6)/2} x2={(x3+x5)/2} y2={(y3+y5)/2} stroke="#2d1607" strokeWidth="2.5" />
+
+                            {/* Stylized Purple Adhesive Tape across center seam */}
+                            <polygon 
+                              points={`${(x4+x3)/2 - 8},${(y4+y3)/2 - 1.5} ${(x4+x3)/2 + 8},${(y4+y3)/2 + 1.5} ${(x6+x5)/2 + 8},${(y6+y5)/2 + 1.5} ${(x6+x5)/2 - 8},${(y6+y5)/2 - 1.5}`}
+                              fill="#6b21a8" 
+                              opacity="0.85"
+                            />
+                            
+                            {/* Stylized Red Love/Fragile sticker in cartoon style */}
+                            <g transform={`translate(${x1 + L * 0.35}, ${y4 + H * 0.45}) skewY(18.5)`} opacity="0.95">
+                              <rect x="-4" y="-4" width="16" height="16" rx="2" fill="#ef4444" stroke="#2d1607" strokeWidth="2" />
+                              <path d="M4,-1 C4,-1 2.5,-2.5 1,-2.5 C-0.5,-2.5 -1.2,-1.2 -1.2,0.4 C-1.2,1.8 1,3.2 4,4.5 C7,3.2 9.2,1.8 9.2,0.4 C9.2,-1.2 8.5,-2.5 7,-2.5 C5.5,-2.5 4,-1 4,-1 Z" fill="#ffffff" transform="scale(0.8) translate(1, 1)" />
+                            </g>
+
+                            {/* Waving Playful Arms */}
+                            <g>
+                              {/* Left Arm waving down */}
+                              <path 
+                                d={`M ${x1} ${y1 - H*0.45} Q ${x1 - 18} ${y1 - H*0.45 - 2} ${x1 - 25} ${y1 - H*0.45 + 10}`} 
+                                stroke="#2d1607" 
+                                strokeWidth="4" 
+                                strokeLinecap="round" 
+                                fill="none"
+                              />
+                              
+                              {/* Right Arm waving high in the air */}
+                              <path 
+                                d={`M ${x2} ${y2 - H*0.45} Q ${x2 + 20} ${y2 - H*0.45 - 18} ${x2 + 26} ${y2 - H*0.45 - 30}`} 
+                                stroke="#2d1607" 
+                                strokeWidth="4" 
+                                strokeLinecap="round" 
+                                fill="none"
+                              />
+                              <circle cx={x2 + 26} cy={y2 - H*0.45 - 31} r="3" fill="#2d1607" />
+                            </g>
+
+                            {/* Super Cute Anime Face on the front-right face */}
+                            {(() => {
+                              const faceX = (x0 + x5) / 2;
+                              const faceY = (y0 + y5) / 2;
+
+                              return (
+                                <g>
+                                  {/* Left Eye */}
+                                  <circle cx={faceX - 16} cy={faceY - 9} r="7.5" fill="#2d1607" />
+                                  <circle cx={faceX - 18.5} cy={faceY - 11.5} r="2.5" fill="#ffffff" />
+                                  <circle cx={faceX - 14.5} cy={faceY - 7.5} r="1" fill="#ffffff" />
+
+                                  {/* Right Eye */}
+                                  <circle cx={faceX + 11} cy={faceY - 13} r="7.5" fill="#2d1607" />
+                                  <circle cx={faceX + 8.5} cy={faceY - 15.5} r="2.5" fill="#ffffff" />
+                                  <circle cx={faceX + 12.5} cy={faceY - 11.5} r="1" fill="#ffffff" />
+
+                                  {/* Rosy blushing cheeks */}
+                                  <circle cx={faceX - 22} cy={faceY} r="5" fill="#f87171" opacity="0.65" />
+                                  <circle cx={faceX + 17} cy={faceY - 4} r="5" fill="#f87171" opacity="0.65" />
+
+                                  {/* Playful curved mouth */}
+                                  <path 
+                                    d={`M ${faceX - 5} ${faceY - 3} Q ${faceX + 2} ${faceY + 6} ${faceX + 9} ${faceY - 6}`} 
+                                    fill="#f43f5e" 
+                                    stroke="#2d1607" 
+                                    strokeWidth="3.2" 
+                                    strokeLinecap="round" 
+                                  />
+                                  <path 
+                                    d={`M ${faceX - 1.5} ${faceY + 1} Q ${faceX + 2} ${faceY + 6} ${faceX + 5.5} ${faceY + 0.5}`} 
+                                    fill="#fda4af" 
+                                    stroke="none" 
+                                  />
+
+                                  {/* Double playful eyebrows */}
+                                  <path 
+                                    d={`M ${faceX - 21} ${faceY - 17} Q ${faceX - 16} ${faceY - 21} ${faceX - 10} ${faceY - 16}`} 
+                                    fill="none" 
+                                    stroke="#2d1607" 
+                                    strokeWidth="2.2" 
+                                    strokeLinecap="round" 
+                                  />
+                                  <path 
+                                    d={`M ${faceX + 5} ${faceY - 20} Q ${faceX + 10} ${faceY - 24} ${faceX + 16} ${faceY - 19}`} 
+                                    fill="none" 
+                                    stroke="#2d1607" 
+                                    strokeWidth="2.2" 
+                                    strokeLinecap="round" 
+                                  />
+                                </g>
+                              );
+                            })()}
+
+                            {/* Dialogue balloon speaking bubble */}
+                            <g transform="translate(300, 42)">
+                              <rect x="-5" y="-12" width="125" height="25" rx="8" fill="#fef08a" stroke="#2d1607" strokeWidth="2.5" />
+                              <polygon points="12,13 3,22 19,13" fill="#fef08a" stroke="#2d1607" strokeWidth="2.5" />
+                              <polygon points="10,12 3,19 17,12" fill="#fef08a" />
+                              <text x="58" y="4" textAnchor="middle" fill="#7c2d12" fontSize="9" fontWeight="black" fontFamily="system-ui, sans-serif">
+                                احسب وزني الحجمي! 📦
+                              </text>
+                            </g>
+
+                            {/* Barcode labels on the side to look like a real shipping carton */}
+                            <rect 
+                              x={x1 + L * 0.2} 
+                              y={y4 + H * 0.2 + (L * 0.05)} 
+                              width={Math.min(42, L * 0.55)} 
+                              height={Math.min(22, H * 0.45)} 
+                              fill="#ffffff" 
+                              rx="1.5" 
+                              transform={`skewY(18.5)`} 
+                              visibility={L > 35 && H > 30 ? 'visible' : 'hidden'}
+                              opacity="0.95"
+                              stroke="#9a6e36"
+                              strokeWidth="0.5"
+                            />
+                            
+                            {/* Barcode lines inside label */}
+                            <g transform={`skewY(18.5)`} visibility={L > 35 && H > 30 ? 'visible' : 'hidden'}>
+                              <line x1={x1 + L * 0.2 + 4} y1={y4 + H * 0.2 + (L * 0.05) + 4} x2={x1 + L * 0.2 + 4} y2={y4 + H * 0.2 + (L * 0.05) + 14} stroke="#000" strokeWidth="1.5" />
+                              <line x1={x1 + L * 0.2 + 8} y1={y4 + H * 0.2 + (L * 0.05) + 4} x2={x1 + L * 0.2 + 8} y2={y4 + H * 0.2 + (L * 0.05) + 14} stroke="#000" strokeWidth="0.8" />
+                              <line x1={x1 + L * 0.2 + 11} y1={y4 + H * 0.2 + (L * 0.05) + 4} x2={x1 + L * 0.2 + 11} y2={y4 + H * 0.2 + (L * 0.05) + 14} stroke="#000" strokeWidth="2.3" />
+                              <line x1={x1 + L * 0.2 + 16} y1={y4 + H * 0.2 + (L * 0.05) + 4} x2={x1 + L * 0.2 + 16} y2={y4 + H * 0.2 + (L * 0.05) + 14} stroke="#000" strokeWidth="0.6" />
+                              <line x1={x1 + L * 0.2 + 20} y1={y4 + H * 0.2 + (L * 0.05) + 4} x2={x1 + L * 0.2 + 20} y2={y4 + H * 0.2 + (L * 0.05) + 14} stroke="#000" strokeWidth="1.8" />
+                            </g>
+
+                            {/* Fragile & Upward arrows stamps on right side */}
+                            <g fill="none" stroke="#7e531e" strokeWidth="1" opacity="0.6" visibility={W > 35 && H > 30 ? 'visible' : 'hidden'}>
+                              <rect x={x0 + 8} y={y3 + H * 0.3} width="11" height="11" rx="1" />
+                              <path d={`M ${x0 + 13.5} ${y3 + H * 0.3 + 9} L ${x0 + 13.5} ${y3 + H * 0.3 + 2} M ${x0 + 13.5} ${y3 + H * 0.3 + 2} L ${x0 + 11} ${y3 + H * 0.3 + 4} M ${x0 + 13.5} ${y3 + H * 0.3 + 2} L ${x0 + 16} ${y3 + H * 0.3 + 4}`} strokeWidth="1.2" />
+                            </g>
+
+                            {/* 5. MEASUREMENT GUIDE LINES & DIMENSIONS MAP with gorgeous precision */}
+
+                            {/* HEIGHT Guideline (الارتفاع) */}
+                            <line 
+                              x1={x2 + hgtGuideXOffset} 
+                              y1={y2} 
+                              x2={x5 + hgtGuideXOffset} 
+                              y2={y5} 
+                              stroke="#4f46e5" 
+                              strokeWidth="1.5" 
+                              strokeDasharray="4 3"
+                              markerStart="url(#arrow-indigo)"
+                              markerEnd="url(#arrow-indigo)"
+                            />
+
+                            {/* LENGTH Guideline (الطول) */}
+                            <line 
+                              x1={x1 - lenGuideYOffset * 0.6} 
+                              y1={y1 + lenGuideYOffset * 0.5} 
+                              x2={x0 - lenGuideYOffset * 0.6} 
+                              y2={y0 + lenGuideYOffset * 0.5} 
+                              stroke="#2563eb" 
+                              strokeWidth="1.5" 
+                              strokeDasharray="4 3"
+                              markerStart="url(#arrow-blue)"
+                              markerEnd="url(#arrow-blue)"
+                            />
+
+                            {/* WIDTH Guideline (العرض) */}
+                            <line 
+                              x1={x0 + widGuideYOffset * 0.6} 
+                              y1={y0 + widGuideYOffset * 0.5} 
+                              x2={x2 + widGuideYOffset * 0.6} 
+                              y2={y2 + widGuideYOffset * 0.5} 
+                              stroke="#059669" 
+                              strokeWidth="1.5" 
+                              strokeDasharray="4 3"
+                              markerStart="url(#arrow-emerald)"
+                              markerEnd="url(#arrow-emerald)"
+                            />
+
+                            {/* 6. VECTOR TEXT LABELS with solid background cards for readability */}
+                            
+                            {/* Length Label */}
+                            <g>
+                              <rect 
+                                x={(x1 + x0)/2 - 38} 
+                                y={(y1 + y0)/2 + lenGuideYOffset - 3} 
+                                width="68" 
+                                height="18" 
+                                rx="4" 
+                                fill="#2563eb" 
+                                filter="drop-shadow(0px 2px 4px rgba(37, 99, 235, 0.15))"
+                              />
+                              <text 
+                                x={(x1 + x0)/2 - 4} 
+                                y={(y1 + y0)/2 + lenGuideYOffset + 9} 
+                                fill="#ffffff" 
+                                fontSize="9" 
+                                fontWeight="bold" 
+                                textAnchor="middle"
+                                fontFamily="system-ui, sans-serif"
+                              >
+                                الطول: {lVal} {unit}
+                              </text>
+                            </g>
+
+                            {/* Width Label */}
+                            <g>
+                              <rect 
+                                x={(x0 + x2)/2 - 30} 
+                                y={(y0 + y2)/2 + widGuideYOffset - 3} 
+                                width="68" 
+                                height="18" 
+                                rx="4" 
+                                fill="#059669" 
+                                filter="drop-shadow(0px 2px 4px rgba(5, 150, 105, 0.15))"
+                              />
+                              <text 
+                                x={(x0 + x2)/2 + 4} 
+                                y={(y0 + y2)/2 + widGuideYOffset + 9} 
+                                fill="#ffffff" 
+                                fontSize="9" 
+                                fontWeight="bold" 
+                                textAnchor="middle"
+                                fontFamily="system-ui, sans-serif"
+                              >
+                                العرض: {wVal} {unit}
+                              </text>
+                            </g>
+
+                            {/* Height Label */}
+                            <g>
+                              <rect 
+                                x={x2 + hgtGuideXOffset - 5} 
+                                y={(y2 + y5)/2 - 9} 
+                                width="74" 
+                                height="18" 
+                                rx="4" 
+                                fill="#4f46e5" 
+                                filter="drop-shadow(0px 2px 4px rgba(79, 70, 229, 0.15))"
+                              />
+                              <text 
+                                x={x2 + hgtGuideXOffset + 32} 
+                                y={(y2 + y5)/2 + 3} 
+                                fill="#ffffff" 
+                                fontSize="9" 
+                                fontWeight="bold" 
+                                textAnchor="middle"
+                                fontFamily="system-ui, sans-serif"
+                              >
+                                الارتفاع: {hVal} {unit}
+                              </text>
+                            </g>
+                          </svg>
+
+                          {/* Quick summary stats sticker overlay */}
+                          <div className="w-full flex justify-between items-center text-[11px] font-sans text-slate-500 bg-white/95 px-3 py-1.5 rounded-lg border border-slate-100 shadow-xs mt-1">
+                            <span className="flex items-center gap-1.5 font-bold text-slate-700">
+                              <span className="w-2 h-2 rounded-full bg-indigo-500 animate-pulse"></span>
+                              الوزن الحجمي: {estimate.volumetricWeight} كجم
+                            </span>
+                            <span className="text-[9px] text-slate-400 font-mono">
+                              معامل الحجم: {estimate.unit === 'inch' ? 'W×L×H / 305' : 'W×L×H / 5000'}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   {/* Summary rates of countries matching selection */}
@@ -1367,6 +1774,7 @@ export default function App() {
         bankIban={bankIban}
         isBankTransferEnabled={isBankTransferEnabled}
         isCardPaymentEnabled={isCardPaymentEnabled}
+        user={user}
       />
 
       {/* Lightbox Overlay */}
