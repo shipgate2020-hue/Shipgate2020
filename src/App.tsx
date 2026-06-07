@@ -115,6 +115,7 @@ export default function App() {
   });
 
   const [serverDataLoaded, setServerDataLoaded] = useState(false);
+  const serverDataRef = useRef<Record<string, any>>({});
 
   // Buffer and queue of pending updates to write to database server in a single batch
   const pendingUpdatesRef = useRef<Record<string, any>>({});
@@ -124,6 +125,17 @@ export default function App() {
   const saveKeyToServer = (key: string, value: any) => {
     if (!serverDataLoaded) return;
     
+    // Check if the new value is identical to the last value loaded from or stored on the server
+    const lastServerVal = serverDataRef.current[key];
+    const isSame = JSON.stringify(lastServerVal) === JSON.stringify(value);
+    if (isSame) {
+      // Do not send redundant save requests
+      return;
+    }
+
+    // Update the reference so we don't save the same change multiple times
+    serverDataRef.current[key] = value;
+
     // Buffer this update
     pendingUpdatesRef.current[key] = value;
     
@@ -197,6 +209,9 @@ export default function App() {
       })
       .then((data) => {
         if (data && Object.keys(data).length > 0) {
+          // Keep reference of all fields initially loaded from the server
+          serverDataRef.current = { ...data };
+
           // Put inside local storage
           Object.keys(data).forEach((key) => {
             const val = data[key];
@@ -271,7 +286,12 @@ export default function App() {
             setOrders(parsed);
           }
         }
-        setServerDataLoaded(true);
+        
+        // Timing-guard: Allow React state setters 800ms to stabilize on loaded values before enabling sync to server.
+        // This stops React's initial dependency watchers from falsely triggering default client states on startup.
+        setTimeout(() => {
+          setServerDataLoaded(true);
+        }, 800);
       })
       .catch((err) => {
         console.error('Server connection error, operating in client-local mode:', err);
