@@ -1,0 +1,29 @@
+{
+  "entities": {
+    "AppSharedData": {
+      "title": "App Shared Data",
+      "description": "The global dynamic configuration and data of the ShipGate application",
+      "type": "object",
+      "properties": {
+        "shipgate_admin_whatsapp": { "type": "string" },
+        "shipgate_admin_email": { "type": "string" },
+        "shipgate_bank_name": { "type": "string" },
+        "shipgate_bank_acc_name": { "type": "string" },
+        "shipgate_bank_acc_num": { "type": "string" },
+        "shipgate_bank_iban": { "type": "string" },
+        "shipgate_custom_rates": { "type": "array" },
+        "shipgate_saved_carriers": { "type": "array" },
+        "shipgate_discount_coupons": { "type": "array" },
+        "shipgate_orders": { "type": "array" },
+        "shipgate_country_zones": { "type": "array" },
+        "shipgate_zone_rates": { "type": "array" }
+      }
+    }
+  },
+  "firestore": {
+    "config/sharedStore": {
+      "schema": "AppSharedData",
+      "description": "Active data store for ShipGate dynamically replicated across Cloud Run containers"
+    }
+  }
+}
