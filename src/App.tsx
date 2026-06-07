@@ -4,6 +4,9 @@
  */
 
 import React, { useState, useEffect, useRef } from 'react';
+import { initializeApp } from 'firebase/app';
+import { getFirestore, doc, getDoc, setDoc } from 'firebase/firestore';
+import firebaseConfig from '../firebase-applet-config.json';
 import Header from './components/Header';
 import ShippingForm from './components/ShippingForm';
 import RateCalculator from './components/RateCalculator';
@@ -114,6 +117,18 @@ export default function App() {
     return saved;
   });
 
+  // Initialize direct client-side Firestore for direct cross-device real-time sync (e.g. on GitHub Pages)
+  const clientDbRef = useRef<any>(null);
+  if (!clientDbRef.current) {
+    try {
+      const app = initializeApp(firebaseConfig);
+      clientDbRef.current = getFirestore(app, firebaseConfig.firestoreDatabaseId || "(default)");
+      console.log("Client-side direct Firestore client connected successfully using database:", firebaseConfig.firestoreDatabaseId || "(default)");
+    } catch (e) {
+      console.error("Client-side direct Firestore initialization skipped/failed:", e);
+    }
+  }
+
   const [serverDataLoaded, setServerDataLoaded] = useState(false);
   const serverDataRef = useRef<Record<string, any>>({});
 
@@ -149,6 +164,27 @@ export default function App() {
       const payload = { ...pendingUpdatesRef.current };
       pendingUpdatesRef.current = {}; // Clear buffer BEFORE fetch to avoid missing subsequent updates
       saveTimeoutRef.current = null;
+
+      // Realtime Client-Side Firestore Sync: Keep Firestore in sync directly from the client.
+      // This is extremely powerful as it ensures immediate 1-to-1 sync on all browsers, devices, 
+      // and static deployments (like GitHub Pages/Vercel) without any Node.js proxy needed!
+      if (clientDbRef.current) {
+        const clientDb = clientDbRef.current;
+        getDoc(doc(clientDb, "config", "sharedStore"))
+          .then((snap) => {
+            const currentData = snap.exists() ? snap.data() : {};
+            const merged = { ...currentData, ...payload };
+            setDoc(doc(clientDb, "config", "sharedStore"), merged)
+              .then(() => console.log("Direct client-side Firestore sync updated successfully with keys:", Object.keys(payload)))
+              .catch(fsErr => console.error("Direct client-side Firestore write failed:", fsErr));
+          })
+          .catch((fsReadErr) => {
+            console.warn("Direct Firestore read-before-write failed, trying direct setDoc merge:", fsReadErr);
+            setDoc(doc(clientDb, "config", "sharedStore"), payload, { merge: true })
+              .then(() => console.log("Direct client-side Firestore blind merge completed!"))
+              .catch(fsErr2 => console.error("Direct client-side Firestore blind merge failed:", fsErr2));
+          });
+      }
       
       fetch('/api/data', {
         method: 'POST',
@@ -159,7 +195,9 @@ export default function App() {
         if (!res.ok) throw new Error('Save status not OK');
         return res.json();
       })
-      .catch(err => console.error('Error saving batched updates to server:', err));
+      .catch(err => {
+        console.error('Error saving batched updates to server:', err);
+      });
     }, 350); // 350ms buffer time
   };
 
@@ -200,102 +238,134 @@ export default function App() {
     };
   }, [serverDataLoaded]);
 
-  // Mount effect to load latest data from backend server
+  // Mount effect to load latest data from backend server or direct client-side Firestore
   useEffect(() => {
+    let loadedFromStorage = false;
+
+    const applyServerData = (data: any) => {
+      if (data && Object.keys(data).length > 0) {
+        // Keep reference of all fields initially loaded from the server
+        serverDataRef.current = { ...data };
+
+        // Put inside local storage
+        Object.keys(data).forEach((key) => {
+          const val = data[key];
+          const strVal = typeof val === 'object' ? JSON.stringify(val) : String(val);
+          localStorage.setItem(key, strVal);
+        });
+
+        // Sync into state
+        if (data.shipgate_admin_whatsapp) setAdminWhatsApp(data.shipgate_admin_whatsapp);
+        if (data.shipgate_admin_email) setAdminEmail(data.shipgate_admin_email);
+        if (data.shipgate_bank_name) setBankName(data.shipgate_bank_name);
+        if (data.shipgate_bank_acc_name) setBankAccountName(data.shipgate_bank_acc_name);
+        if (data.shipgate_bank_acc_num) setBankAccountNumber(data.shipgate_bank_acc_num);
+        if (data.shipgate_bank_iban) setBankIban(data.shipgate_bank_iban);
+        if (data.shipgate_profit_margin !== undefined) {
+          setProfitMargin(Number(data.shipgate_profit_margin));
+        }
+        if (data.shipgate_bank_transfer_enabled !== undefined) {
+          setIsBankTransferEnabled(data.shipgate_bank_transfer_enabled === 'true' || data.shipgate_bank_transfer_enabled === true);
+        }
+        if (data.shipgate_card_payment_enabled !== undefined) {
+          setIsCardPaymentEnabled(data.shipgate_card_payment_enabled === 'true' || data.shipgate_card_payment_enabled === true);
+        }
+        
+        if (data.shipgate_promo_banner_active !== undefined) {
+          setPromoBannerActive(data.shipgate_promo_banner_active === 'true' || data.shipgate_promo_banner_active === true);
+        }
+        if (data.shipgate_promo_banner_image) setPromoBannerImage(data.shipgate_promo_banner_image);
+        if (data.shipgate_promo_banner_link) setPromoBannerLink(data.shipgate_promo_banner_link);
+        if (data.shipgate_promo_banner_title) setPromoBannerTitle(data.shipgate_promo_banner_title);
+        if (data.shipgate_promo_banner_subtitle) setPromoBannerSubtitle(data.shipgate_promo_banner_subtitle);
+
+        if (data.shipgate_hero_badge_text) setHeroBadgeText(data.shipgate_hero_badge_text);
+        if (data.shipgate_hero_title) setHeroTitle(data.shipgate_hero_title);
+        if (data.shipgate_hero_desc) setHeroDesc(data.shipgate_hero_desc);
+        if (data.shipgate_hero_image) setHeroImage(data.shipgate_hero_image);
+
+        if (data.shipgate_footer_col1_title) setFooterCol1Title(data.shipgate_footer_col1_title);
+        if (data.shipgate_footer_col1_desc) setFooterCol1Desc(data.shipgate_footer_col1_desc);
+        if (data.shipgate_footer_col2_title) setFooterCol2Title(data.shipgate_footer_col2_title);
+        if (data.shipgate_footer_col2_b1) setFooterCol2Bullet1(data.shipgate_footer_col2_b1);
+        if (data.shipgate_footer_col2_b2) setFooterCol2Bullet2(data.shipgate_footer_col2_b2);
+        if (data.shipgate_footer_col2_b3) setFooterCol2Bullet3(data.shipgate_footer_col2_b3);
+        if (data.shipgate_footer_col3_title) setFooterCol3Title(data.shipgate_footer_col3_title);
+        if (data.shipgate_footer_col3_desc) setFooterCol3Desc(data.shipgate_footer_col3_desc);
+        if (data.shipgate_footer_col3_contact) setFooterCol3Contact(data.shipgate_footer_col3_contact);
+        if (data.shipgate_footer_copyright) setFooterCopyright(data.shipgate_footer_copyright);
+
+        // Objects or arrays
+        if (data.shipgate_custom_rates) {
+          const parsed = typeof data.shipgate_custom_rates === 'string' ? JSON.parse(data.shipgate_custom_rates) : data.shipgate_custom_rates;
+          setRates(parsed);
+        }
+        if (data.shipgate_saved_carriers) {
+          const parsed = typeof data.shipgate_saved_carriers === 'string' ? JSON.parse(data.shipgate_saved_carriers) : data.shipgate_saved_carriers;
+          setCarriers(parsed);
+        }
+        if (data.shipgate_saved_shipments) {
+          const parsed = typeof data.shipgate_saved_shipments === 'string' ? JSON.parse(data.shipgate_saved_shipments) : data.shipgate_saved_shipments;
+          setSavedShipments(parsed);
+        }
+        if (data.shipgate_country_zones) {
+          const parsed = typeof data.shipgate_country_zones === 'string' ? JSON.parse(data.shipgate_country_zones) : data.shipgate_country_zones;
+          setCountryZones(parsed);
+        }
+        if (data.shipgate_zone_rates) {
+          const parsed = typeof data.shipgate_zone_rates === 'string' ? JSON.parse(data.shipgate_zone_rates) : data.shipgate_zone_rates;
+          setZoneRates(parsed);
+        }
+        if (data.shipgate_orders) {
+          const parsed = typeof data.shipgate_orders === 'string' ? JSON.parse(data.shipgate_orders) : data.shipgate_orders;
+          setOrders(parsed);
+        }
+      }
+    };
+
+    const loadDirectFromFirestore = () => {
+      if (clientDbRef.current) {
+        console.log("Local Express endpoint failed or not running (e.g. on GitHub Pages static deployment). Accessing Firestore directly...");
+        const clientDb = clientDbRef.current;
+        getDoc(doc(clientDb, 'config', 'sharedStore'))
+          .then((snap) => {
+            if (snap.exists()) {
+              const data = snap.data();
+              console.log("Successfully connected and loaded direct database snapshot from Google Cloud Firestore!");
+              applyServerData(data);
+            } else {
+              console.log("No previous database state found in Firestore. Operating with default values.");
+            }
+          })
+          .catch((fsErr) => {
+            console.error("Direct Firestore read operation failed:", fsErr);
+          })
+          .finally(() => {
+            setTimeout(() => {
+              setServerDataLoaded(true);
+            }, 800);
+          });
+      } else {
+        setTimeout(() => {
+          setServerDataLoaded(true);
+        }, 800);
+      }
+    };
+
     fetch('/api/data')
       .then((res) => {
-        if (!res.ok) throw new Error('Network failed');
+        if (!res.ok) throw new Error('Express endpoint returned invalid status / 404');
         return res.json();
       })
       .then((data) => {
-        if (data && Object.keys(data).length > 0) {
-          // Keep reference of all fields initially loaded from the server
-          serverDataRef.current = { ...data };
-
-          // Put inside local storage
-          Object.keys(data).forEach((key) => {
-            const val = data[key];
-            const strVal = typeof val === 'object' ? JSON.stringify(val) : String(val);
-            localStorage.setItem(key, strVal);
-          });
-
-          // Sync into state
-          if (data.shipgate_admin_whatsapp) setAdminWhatsApp(data.shipgate_admin_whatsapp);
-          if (data.shipgate_admin_email) setAdminEmail(data.shipgate_admin_email);
-          if (data.shipgate_bank_name) setBankName(data.shipgate_bank_name);
-          if (data.shipgate_bank_acc_name) setBankAccountName(data.shipgate_bank_acc_name);
-          if (data.shipgate_bank_acc_num) setBankAccountNumber(data.shipgate_bank_acc_num);
-          if (data.shipgate_bank_iban) setBankIban(data.shipgate_bank_iban);
-          if (data.shipgate_profit_margin !== undefined) {
-            setProfitMargin(Number(data.shipgate_profit_margin));
-          }
-          if (data.shipgate_bank_transfer_enabled !== undefined) {
-            setIsBankTransferEnabled(data.shipgate_bank_transfer_enabled === 'true' || data.shipgate_bank_transfer_enabled === true);
-          }
-          if (data.shipgate_card_payment_enabled !== undefined) {
-            setIsCardPaymentEnabled(data.shipgate_card_payment_enabled === 'true' || data.shipgate_card_payment_enabled === true);
-          }
-          
-          if (data.shipgate_promo_banner_active !== undefined) {
-            setPromoBannerActive(data.shipgate_promo_banner_active === 'true' || data.shipgate_promo_banner_active === true);
-          }
-          if (data.shipgate_promo_banner_image) setPromoBannerImage(data.shipgate_promo_banner_image);
-          if (data.shipgate_promo_banner_link) setPromoBannerLink(data.shipgate_promo_banner_link);
-          if (data.shipgate_promo_banner_title) setPromoBannerTitle(data.shipgate_promo_banner_title);
-          if (data.shipgate_promo_banner_subtitle) setPromoBannerSubtitle(data.shipgate_promo_banner_subtitle);
-
-          if (data.shipgate_hero_badge_text) setHeroBadgeText(data.shipgate_hero_badge_text);
-          if (data.shipgate_hero_title) setHeroTitle(data.shipgate_hero_title);
-          if (data.shipgate_hero_desc) setHeroDesc(data.shipgate_hero_desc);
-          if (data.shipgate_hero_image) setHeroImage(data.shipgate_hero_image);
-
-          if (data.shipgate_footer_col1_title) setFooterCol1Title(data.shipgate_footer_col1_title);
-          if (data.shipgate_footer_col1_desc) setFooterCol1Desc(data.shipgate_footer_col1_desc);
-          if (data.shipgate_footer_col2_title) setFooterCol2Title(data.shipgate_footer_col2_title);
-          if (data.shipgate_footer_col2_b1) setFooterCol2Bullet1(data.shipgate_footer_col2_b1);
-          if (data.shipgate_footer_col2_b2) setFooterCol2Bullet2(data.shipgate_footer_col2_b2);
-          if (data.shipgate_footer_col2_b3) setFooterCol2Bullet3(data.shipgate_footer_col2_b3);
-          if (data.shipgate_footer_col3_title) setFooterCol3Title(data.shipgate_footer_col3_title);
-          if (data.shipgate_footer_col3_desc) setFooterCol3Desc(data.shipgate_footer_col3_desc);
-          if (data.shipgate_footer_col3_contact) setFooterCol3Contact(data.shipgate_footer_col3_contact);
-          if (data.shipgate_footer_copyright) setFooterCopyright(data.shipgate_footer_copyright);
-
-          // Objects or arrays
-          if (data.shipgate_custom_rates) {
-            const parsed = typeof data.shipgate_custom_rates === 'string' ? JSON.parse(data.shipgate_custom_rates) : data.shipgate_custom_rates;
-            setRates(parsed);
-          }
-          if (data.shipgate_saved_carriers) {
-            const parsed = typeof data.shipgate_saved_carriers === 'string' ? JSON.parse(data.shipgate_saved_carriers) : data.shipgate_saved_carriers;
-            setCarriers(parsed);
-          }
-          if (data.shipgate_saved_shipments) {
-            const parsed = typeof data.shipgate_saved_shipments === 'string' ? JSON.parse(data.shipgate_saved_shipments) : data.shipgate_saved_shipments;
-            setSavedShipments(parsed);
-          }
-          if (data.shipgate_country_zones) {
-            const parsed = typeof data.shipgate_country_zones === 'string' ? JSON.parse(data.shipgate_country_zones) : data.shipgate_country_zones;
-            setCountryZones(parsed);
-          }
-          if (data.shipgate_zone_rates) {
-            const parsed = typeof data.shipgate_zone_rates === 'string' ? JSON.parse(data.shipgate_zone_rates) : data.shipgate_zone_rates;
-            setZoneRates(parsed);
-          }
-          if (data.shipgate_orders) {
-            const parsed = typeof data.shipgate_orders === 'string' ? JSON.parse(data.shipgate_orders) : data.shipgate_orders;
-            setOrders(parsed);
-          }
-        }
-        
-        // Timing-guard: Allow React state setters 800ms to stabilize on loaded values before enabling sync to server.
-        // This stops React's initial dependency watchers from falsely triggering default client states on startup.
+        applyServerData(data);
         setTimeout(() => {
           setServerDataLoaded(true);
         }, 800);
       })
       .catch((err) => {
-        console.error('Server connection error, operating in client-local mode:', err);
-        setServerDataLoaded(true);
+        console.warn('Backend API is unavailable, falling back to direct Firestore:', err);
+        loadDirectFromFirestore();
       });
   }, []);
 

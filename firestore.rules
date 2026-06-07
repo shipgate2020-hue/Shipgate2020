@@ -1,14 +1,14 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Config Collection Rules: Allow read/write for sync
+    match /config/{document} {
+      allow read, write: if true;
+    }
+
     // Global Safety Net: Default-deny catch-all
     match /{document=**} {
       allow read, write: if false;
-    }
-
-    // Config Collection Rules: Allow read/write for sync
-    match /config/sharedStore {
-      allow read, write: if true;
     }
   }
 }
