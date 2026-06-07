@@ -1753,6 +1753,7 @@ export default function App() {
                 countryZones={countryZones}
                 zoneRates={zoneRates}
                 profitMargin={profitMargin}
+                packages={estimate.packages}
               />
             </motion.div>
           )}

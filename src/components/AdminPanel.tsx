@@ -46,6 +46,7 @@ import {
   Percent,
   Ticket,
   Megaphone,
+  ShieldAlert,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -191,6 +192,9 @@ export default function AdminPanel({
   const [activeTab, setActiveTab] = useState<'rates' | 'zones' | 'orders' | 'shipments' | 'carriers' | 'users' | 'payments' | 'coupons'>('zones');
   const [apiCardExpandedId, setApiCardExpandedId] = useState<string | null>(null);
   const [profitCardExpandedId, setProfitCardExpandedId] = useState<string | null>(null);
+  const [hazardCardExpandedId, setHazardCardExpandedId] = useState<string | null>(null);
+  const [selectedHazardCountry, setSelectedHazardCountry] = useState<string>('YE');
+  const [hazardPriceInput, setHazardPriceInput] = useState<string>('');
   
   // Tab 1 (Rates Management) State
   const [searchFrom, setSearchFrom] = useState('');
@@ -3151,6 +3155,119 @@ export default function AdminPanel({
                             <p className="text-[8px] text-slate-450 leading-tight font-sans">
                               * سيتم استخدام هذا الهامش المخصص لهذه الشركة بدلاً من هامش ربح المنصة الافتراضي الموحد ({profitMargin}%).
                             </p>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Hazard Surcharge Settings Toggle & Collapsible form */}
+                      <div className="mt-2 border-t border-slate-100 pt-2.5 space-y-2">
+                        <button
+                          type="button"
+                          onClick={() => setHazardCardExpandedId(hazardCardExpandedId === carrier.id ? null : carrier.id)}
+                          className={`w-full text-center text-[10px] font-bold py-1.5 rounded-lg flex items-center justify-center gap-1 border transition ${
+                            (carrier.hazardSurcharges && Object.keys(carrier.hazardSurcharges).length > 0)
+                              ? 'text-amber-700 bg-amber-50 border-amber-200 hover:bg-amber-100/50'
+                              : hazardCardExpandedId === carrier.id
+                              ? 'text-indigo-700 bg-indigo-50 border-indigo-200'
+                              : 'text-slate-600 bg-slate-50 border-slate-200 hover:bg-slate-100'
+                          }`}
+                        >
+                          <ShieldAlert className="h-3 w-3 text-current shrink-0" />
+                          <span>تعديل رسوم خطر الدول (بدل خطر) {(carrier.hazardSurcharges && Object.keys(carrier.hazardSurcharges).length > 0) ? `● (${Object.keys(carrier.hazardSurcharges).length} دولة)` : ''}</span>
+                        </button>
+
+                        {hazardCardExpandedId === carrier.id && (
+                          <div className="bg-slate-50 p-3 rounded-xl border border-slate-200/50 space-y-3.5 text-right w-full">
+                            <span className="text-[10px] text-slate-500 font-bold block">إضافة أو تحديث رسم خطر (بدل خطر) لدولة معينة:</span>
+                            
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-right">
+                              {/* Country Select */}
+                              <div>
+                                <label className="block text-[9px] text-slate-400 font-bold mb-0.5 font-sans">الدولة</label>
+                                <select
+                                  value={selectedHazardCountry}
+                                  onChange={(e) => setSelectedHazardCountry(e.target.value)}
+                                  className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-[10px] focus:outline-none"
+                                >
+                                  {COUNTRIES.map((c) => (
+                                    <option key={c.code} value={c.code}>
+                                      {c.flag} {c.nameAr} ({c.code})
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+
+                              {/* Amount Input */}
+                              <div>
+                                <label className="block text-[9px] text-slate-400 font-bold mb-0.5 font-sans font-sans">رسم الخطر (ر.س)</label>
+                                <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-lg p-1 font-sans">
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    value={hazardPriceInput}
+                                    onChange={(e) => setHazardPriceInput(e.target.value)}
+                                    placeholder="مثال: 50"
+                                    className="w-full text-center font-mono font-bold text-slate-800 focus:outline-none text-[10px]"
+                                  />
+                                  <span className="text-[9px] text-slate-450 font-bold shrink-0">ر.س</span>
+                                </div>
+                              </div>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const amount = parseFloat(hazardPriceInput) || 0;
+                                if (amount <= 0) {
+                                  alert('الرجاء إدخال قيمة رسم خطر أكبر من الصفر.');
+                                  return;
+                                }
+                                const currentSurcharges = carrier.hazardSurcharges || {};
+                                const updatedSurcharges = {
+                                  ...currentSurcharges,
+                                  [selectedHazardCountry]: amount,
+                                };
+                                updateCarrierDetails(carrier.id, { hazardSurcharges: updatedSurcharges });
+                                setHazardPriceInput('');
+                              }}
+                              className="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold text-[10px] py-1.5 rounded-lg transition"
+                            >
+                              إضافة / تحديث الرسم
+                            </button>
+
+                            {/* List of registered surcharges */}
+                            {carrier.hazardSurcharges && Object.keys(carrier.hazardSurcharges).length > 0 && (
+                              <div className="border-t border-slate-200/60 pt-2.5 space-y-1.5">
+                                <span className="text-[9px] text-slate-400 font-bold block">الرسوم المضافة حالياً للشركة:</span>
+                                <div className="space-y-1 max-h-[120px] overflow-y-auto pr-1">
+                                  {Object.entries(carrier.hazardSurcharges).map(([cCode, amt]) => {
+                                    const matchCountry = COUNTRIES.find(c => c.code === cCode);
+                                    return (
+                                      <div key={cCode} className="flex items-center justify-between bg-white border border-slate-100 rounded-lg p-1.5 text-[10px] font-sans">
+                                        <div className="flex items-center gap-1 text-slate-700 font-bold">
+                                          <span>{matchCountry?.flag || '🏳️'}</span>
+                                          <span>{matchCountry?.nameAr || cCode}</span>
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                          <span className="font-mono font-extrabold text-amber-700 font-sans leading-none">+{amt} ر.س</span>
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              const updated = { ...carrier.hazardSurcharges };
+                                              delete updated[cCode];
+                                              updateCarrierDetails(carrier.id, { hazardSurcharges: updated });
+                                            }}
+                                            className="text-red-500 hover:text-red-700 p-0.5"
+                                          >
+                                            <Trash2 className="h-3 w-3" />
+                                          </button>
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            )}
                           </div>
                         )}
                       </div>

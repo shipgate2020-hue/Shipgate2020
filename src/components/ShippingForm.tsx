@@ -120,7 +120,7 @@ export default function ShippingForm({ onCalculate }: ShippingFormProps) {
       volumetricWeight: totalVolumetricWeight,
       ratedWeight: totalRatedWeight,
       unit,
-      packages: boxes,
+      packages: boxesCalculated,
     });
   }, [fromCountry, toCountry, boxes, unit]);
 

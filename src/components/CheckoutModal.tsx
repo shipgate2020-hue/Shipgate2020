@@ -749,6 +749,24 @@ export default function CheckoutModal({
               </div>
             </div>
 
+            {(() => {
+              const hazardFrom = matchedCarrier?.hazardSurcharges?.[estimate.fromCountry] || 0;
+              const hazardTo = matchedCarrier?.hazardSurcharges?.[estimate.toCountry] || 0;
+              const hazardTotal = hazardFrom + hazardTo;
+              if (hazardTotal > 0) {
+                return (
+                  <div className="rounded-xl bg-amber-50 border border-amber-200/50 p-3 flex items-center justify-between text-xs font-bold text-amber-800">
+                    <span className="flex items-center gap-1.5">
+                      <span className="text-sm">⚠️</span>
+                      <span>رسوم الشحن المطبقة (رسوم بدل خطر):</span>
+                    </span>
+                    <span className="font-mono text-amber-900 font-extrabold flex items-center shrink-0">+{hazardTotal} ر.س</span>
+                  </div>
+                );
+              }
+              return null;
+            })()}
+
             {/* CUSTOM COUPON SECTION */}
             <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-3.5 space-y-3 text-right">
               <div className="flex items-center justify-between">

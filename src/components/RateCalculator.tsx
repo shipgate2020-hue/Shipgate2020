@@ -35,6 +35,7 @@ interface RateCalculatorProps {
   countryZones: CountryZone[];
   zoneRates: ZoneRate[];
   profitMargin?: number;
+  packages?: any[];
 }
 
 export default function RateCalculator({
@@ -54,13 +55,14 @@ export default function RateCalculator({
   countryZones,
   zoneRates,
   profitMargin = 0,
+  packages = [],
 }: RateCalculatorProps) {
   const [loading, setLoading] = useState<string | null>(null);
   const [savedSuccess, setSavedSuccess] = useState<string | null>(null);
   const [hideWholesaleCost, setHideWholesaleCost] = useState(true);
 
   // Filter or match rate for a specific carrier
-  const calculateCarrierPrice = (carrierObj: Carrier) => {
+  const calculateCarrierPrice = (carrierObj: Carrier, targetRatedWeight = ratedWeight) => {
     // 1. Try Zone-to-Zone Lookup First
     const fromZone = countryZones.find((cz) => cz.countryCode === fromCountry)?.zone;
     const toZone = countryZones.find((cz) => cz.countryCode === toCountry)?.zone;
@@ -79,7 +81,7 @@ export default function RateCalculator({
         const sortedRules = [...matchedZoneRules].sort((a, b) => a.weightLimit - b.weightLimit);
         
         // Find first bracket that fits the rated weight
-        const matchingBracket = sortedRules.find((rule) => rule.weightLimit >= ratedWeight);
+        const matchingBracket = sortedRules.find((rule) => rule.weightLimit >= targetRatedWeight);
 
         if (matchingBracket) {
           return {
@@ -97,7 +99,7 @@ export default function RateCalculator({
         } else {
           // Weight exceeds largest bracket in zone sheet! Pro-rate the rest using per-kg
           const maxBracket = sortedRules[sortedRules.length - 1];
-          const extraWeight = Math.max(0, ratedWeight - maxBracket.weightLimit);
+          const extraWeight = Math.max(0, targetRatedWeight - maxBracket.weightLimit);
           const perKgPrice = carrierObj.defaultPricePerKg || 40;
           const surcharge = extraWeight * perKgPrice;
           const finalPrice = maxBracket.price + surcharge;
@@ -138,24 +140,164 @@ export default function RateCalculator({
   const hasZeroDimension = weight <= 0 || length <= 0 || width <= 0 || height <= 0;
 
   const carriersArr = activeCarriers.map((carrier) => {
-    // Determine raw stats from standard/zone database sheets
-    let stats = calculateCarrierPrice(carrier);
-
     // If carrier API integration is active, let's simulate returning dynamic retrieved quote
     const isMockApiSecured = !!(carrier.apiActive && carrier.apiEndpoint);
-    if (isMockApiSecured && !stats.noZonePrice) {
-      // API call returns a base price with a tiny dynamic adjustment for realistic feeling!
-      const randomAdjustment = Math.sin(ratedWeight) * 5; // dynamic but stable based on weight
-      const apiQueriedBase = stats.basePrice + randomAdjustment;
-      const apiSurcharge = (Math.max(0, ratedWeight - (stats.matchedByZone ? stats.weightLimitMatched || 1 : 1))) * (stats.pricePerKg || 30);
-      const apiRawPrice = parseFloat((apiQueriedBase + apiSurcharge).toFixed(2));
-      
-      stats = {
-        ...stats,
-        basePrice: parseFloat(apiQueriedBase.toFixed(2)),
-        surcharge: parseFloat(apiSurcharge.toFixed(2)),
-        finalPrice: apiRawPrice,
+
+    let totalBasePrice = 0;
+    let totalSurcharge = 0;
+    let totalFinalPrice = 0;
+    let hasNoZonePrice = false;
+    let matchedByZone = false;
+    let isProRated = false;
+    let fromZone = '';
+    let toZone = '';
+    let days = 'غير متوفر';
+
+    const hasMultiplePackages = packages && packages.length > 1;
+
+    // Helper to calculate a single package's price (base, surcharge, final, etc.) with its specific ratedWeight
+    const getPackagePriceStats = (pRatedWeight: number) => {
+      let pStats = calculateCarrierPrice(carrier, pRatedWeight);
+      if (isMockApiSecured && !pStats.noZonePrice) {
+        const randomAdjustment = Math.sin(pRatedWeight) * 5;
+        const apiQueriedBase = pStats.basePrice + randomAdjustment;
+        const apiSurcharge = (Math.max(0, pRatedWeight - (pStats.matchedByZone ? pStats.weightLimitMatched || 1 : 1))) * (pStats.pricePerKg || 30);
+        const apiRawPrice = parseFloat((apiQueriedBase + apiSurcharge).toFixed(2));
+        pStats = {
+          ...pStats,
+          basePrice: parseFloat(apiQueriedBase.toFixed(2)),
+          surcharge: parseFloat(apiSurcharge.toFixed(2)),
+          finalPrice: apiRawPrice,
+        };
+      }
+      return pStats;
+    };
+
+    let individualPackagePrices: {
+      id: string;
+      weight: number;
+      ratedWeight: number;
+      originalPrice: number;
+      discountedPrice: number;
+      discountApplied: boolean;
+    }[] = [];
+
+    let overallStats = {
+      basePrice: 0,
+      pricePerKg: 0,
+      surcharge: 0,
+      finalPrice: 0,
+      days: 'غير متوفر',
+      isFallback: false,
+      matchedByZone: false,
+      fromZone: '',
+      toZone: '',
+      weightLimitMatched: 0,
+      isProRated: false,
+      noZonePrice: false,
+    };
+
+    if (hasMultiplePackages) {
+      packages.forEach((pkg, idx) => {
+        const pkgRatedWeight = pkg.ratedWeight || pkg.weight || 0;
+        const pStats = getPackagePriceStats(pkgRatedWeight);
+        if (pStats.noZonePrice) {
+          hasNoZonePrice = true;
+        }
+        if (pStats.matchedByZone) {
+          matchedByZone = true;
+          fromZone = pStats.fromZone || '';
+          toZone = pStats.toZone || '';
+          days = pStats.days;
+          overallStats.weightLimitMatched = pStats.weightLimitMatched || 0;
+        }
+        if (pStats.isProRated) {
+          isProRated = true;
+        }
+
+        // Calculate lower weight discount (10% discount based on the price of the lesser of weight or volumetric weight)
+        const pkgMinWeight = Math.min(pkg.weight, pkg.volumetricWeight || 0);
+        const minStats = getPackagePriceStats(pkgMinWeight);
+        const lesserWeightDiscount = parseFloat((minStats.finalPrice * 0.10).toFixed(2));
+
+        const originalPrice = pStats.finalPrice;
+        const priceAfterLesserWeightDiscount = Math.max(0, originalPrice - lesserWeightDiscount);
+
+        const isAdditional = idx > 0;
+        // 10% discount on additional cartons (idx > 0)
+        const discountedPrice = isAdditional ? parseFloat((priceAfterLesserWeightDiscount * 0.9).toFixed(2)) : priceAfterLesserWeightDiscount;
+
+        totalBasePrice += pStats.basePrice;
+        totalSurcharge += pStats.surcharge;
+        totalFinalPrice += discountedPrice;
+
+        individualPackagePrices.push({
+          id: pkg.id,
+          weight: pkg.weight,
+          ratedWeight: pkgRatedWeight,
+          originalPrice,
+          discountedPrice,
+          discountApplied: isAdditional || lesserWeightDiscount > 0,
+        });
+
+        if (idx === 0) {
+          overallStats.pricePerKg = pStats.pricePerKg;
+          overallStats.isFallback = pStats.isFallback;
+        }
+      });
+
+      overallStats.basePrice = parseFloat(totalBasePrice.toFixed(2));
+      overallStats.surcharge = parseFloat(totalSurcharge.toFixed(2));
+      overallStats.finalPrice = parseFloat(totalFinalPrice.toFixed(2));
+      overallStats.days = days;
+      overallStats.matchedByZone = matchedByZone;
+      overallStats.fromZone = fromZone;
+      overallStats.toZone = toZone;
+      overallStats.isProRated = isProRated;
+      overallStats.noZonePrice = hasNoZonePrice;
+    } else {
+      // Single package standard calculation
+      const pStats = getPackagePriceStats(ratedWeight);
+      hasNoZonePrice = pStats.noZonePrice;
+      matchedByZone = pStats.matchedByZone;
+      isProRated = pStats.isProRated || false;
+      fromZone = pStats.fromZone || '';
+      toZone = pStats.toZone || '';
+      days = pStats.days;
+
+      // Calculate lower weight discount for single package
+      const pkgMinWeight = Math.min(weight, volumetricWeight || 0);
+      const minStats = getPackagePriceStats(pkgMinWeight);
+      const lesserWeightDiscount = parseFloat((minStats.finalPrice * 0.10).toFixed(2));
+      const priceAfterLesserWeightDiscount = Math.max(0, pStats.finalPrice - lesserWeightDiscount);
+
+      totalBasePrice = pStats.basePrice;
+      totalSurcharge = pStats.surcharge;
+      totalFinalPrice = priceAfterLesserWeightDiscount;
+
+      overallStats = {
+        basePrice: pStats.basePrice,
+        pricePerKg: pStats.pricePerKg || 0,
+        surcharge: pStats.surcharge,
+        finalPrice: priceAfterLesserWeightDiscount,
+        days: pStats.days,
+        isFallback: pStats.isFallback,
+        matchedByZone: pStats.matchedByZone,
+        fromZone,
+        toZone,
+        weightLimitMatched: pStats.weightLimitMatched || 0,
+        isProRated: pStats.isProRated || false,
+        noZonePrice: pStats.noZonePrice,
       };
+
+      individualPackagePrices.push({
+        id: 'box_1',
+        weight: weight,
+        ratedWeight: ratedWeight,
+        originalPrice: pStats.finalPrice,
+        discountedPrice: priceAfterLesserWeightDiscount,
+        discountApplied: lesserWeightDiscount > 0,
+      });
     }
 
     // Apply the customizable profit margin (either per-carrier custom setting or global fallback)
@@ -169,15 +311,18 @@ export default function RateCalculator({
         marginAmount = carrier.profitValue;
         marginLabel = `+${carrier.profitValue} ر.س`;
       } else {
-        marginAmount = stats.finalPrice * (carrier.profitValue / 100);
+        marginAmount = totalFinalPrice * (carrier.profitValue / 100);
         marginLabel = `+${carrier.profitValue}%`;
       }
     } else {
-      marginAmount = stats.finalPrice * (profitMargin / 100);
+      marginAmount = totalFinalPrice * (profitMargin / 100);
       marginLabel = `+${profitMargin}%`;
     }
 
-    const calculatedFinalPrice = parseFloat((stats.finalPrice + marginAmount).toFixed(2));
+    const hazardFrom = carrier.hazardSurcharges?.[fromCountry] || 0;
+    const hazardTo = carrier.hazardSurcharges?.[toCountry] || 0;
+    const hazardSurcharge = hazardFrom + hazardTo;
+    const calculatedFinalPrice = parseFloat((totalFinalPrice + marginAmount + hazardSurcharge).toFixed(2));
 
     return {
       id: carrier.id,
@@ -187,13 +332,15 @@ export default function RateCalculator({
       logoChar: carrier.logoChar,
       apiActive: carrier.apiActive,
       isMockApiSecured,
-      originalPrice: stats.finalPrice,
+      originalPrice: parseFloat(totalFinalPrice.toFixed(2)),
       marginAmount: parseFloat(marginAmount.toFixed(2)),
       marginPercent: isCarrierSpecific ? (carrier.profitType === 'fixed' ? 0 : carrier.profitValue) : profitMargin,
       marginLabel,
       isCarrierSpecific,
+      individualPackagePrices,
+      hazardSurcharge,
       stats: {
-        ...stats,
+        ...overallStats,
         finalPrice: calculatedFinalPrice,
       },
     };
@@ -383,6 +530,12 @@ export default function RateCalculator({
                             <span className="font-mono font-bold text-amber-900">+{s.surcharge} ر.س</span>
                           </div>
                         )}
+                        {carrier.hazardSurcharge > 0 && (
+                          <div className="flex items-center justify-between text-xs bg-amber-50 text-amber-800 p-1.5 rounded font-bold border border-amber-200/55">
+                            <span>رسوم بدل خطر:</span>
+                            <span className="font-mono font-extrabold text-amber-900">+{carrier.hazardSurcharge} ر.س</span>
+                          </div>
+                        )}
                       </>
                     ) : (
                       <>
@@ -403,6 +556,12 @@ export default function RateCalculator({
                             <span className="font-mono font-semibold text-slate-600">+{s.surcharge.toFixed(2)} ر.س</span>
                           </div>
                         )}
+                        {carrier.hazardSurcharge > 0 && (
+                          <div className="flex items-center justify-between text-xs bg-amber-50 text-amber-800 p-1.5 rounded font-bold border border-amber-200/55">
+                            <span>رسوم بدل خطر:</span>
+                            <span className="font-mono font-extrabold text-amber-900">+{carrier.hazardSurcharge} ر.س</span>
+                          </div>
+                        )}
                       </>
                     )
                   ) : (
@@ -420,7 +579,49 @@ export default function RateCalculator({
                         <span className="text-slate-400">ميزة تسعير الوجهة</span>
                         <span className="text-slate-600 font-sans">زون مباشر ⇄ شامل الدعم والضريبة</span>
                       </div>
+                      {carrier.hazardSurcharge > 0 && (
+                        <div className="flex items-center justify-between text-xs bg-amber-50 text-amber-800 p-1.5 rounded border border-amber-200/50 font-sans font-bold">
+                          <span className="flex items-center gap-1">⚠️ رسوم بدل خطر:</span>
+                          <span className="font-mono text-amber-900 font-extrabold flex items-center shrink-0">+{carrier.hazardSurcharge} ر.س</span>
+                        </div>
+                      )}
                     </>
+                  )}
+
+                  {/* Carton-by-carton list & 10% discount breakdown */}
+                  {user?.isAdmin && !hideWholesaleCost && carrier.individualPackagePrices && carrier.individualPackagePrices.length > 1 && (
+                    <div className="mt-3 pt-3 border-t border-slate-100 space-y-1.5 text-[11px] font-sans bg-slate-50/50 p-2 rounded-xl">
+                      <div className="text-slate-705 font-extrabold flex items-center justify-between gap-1 mb-1.5 bg-white border border-slate-150 px-2 py-1 rounded-lg">
+                        <span>📦 تفاصيل حساب الكراتين على حدة:</span>
+                        {user?.isAdmin && !hideWholesaleCost && (
+                          <span className="text-[9px] bg-red-50 text-red-700 px-1.5 py-0.5 rounded font-black select-none">خصم الكرتون الإضافي (10%)</span>
+                        )}
+                      </div>
+                      {carrier.individualPackagePrices.map((p, pIdx) => (
+                        <div key={p.id || pIdx} className="flex items-center justify-between font-bold text-slate-600 px-1">
+                          <span>الكرتون {pIdx + 1} ({p.ratedWeight} كجم):</span>
+                          <div className="flex items-center gap-1.5">
+                            {p.discountApplied && user?.isAdmin && !hideWholesaleCost ? (
+                              <>
+                                <span className="text-[9px] text-slate-400 line-through font-mono font-bold">
+                                  {p.originalPrice} ر.س
+                                </span>
+                                <span className="text-[9px] bg-red-100 text-red-700 px-1.5 py-0.2 rounded font-sans font-bold select-none scale-90">
+                                  خصم مطبق
+                                </span>
+                                <span className="font-extrabold text-[#163A6E] font-mono">
+                                  {p.discountedPrice} ر.س
+                                </span>
+                              </>
+                            ) : (
+                              <span className="font-extrabold text-[#163A6E] font-mono">
+                                {p.discountedPrice} ر.س
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   )}
                 </div>
               </div>

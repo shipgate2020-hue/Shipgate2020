@@ -52,6 +52,8 @@ export interface PackageBox {
   length: number;
   width: number;
   height: number;
+  volumetricWeight?: number;
+  ratedWeight?: number;
 }
 
 export interface SavedAddress {
@@ -132,6 +134,7 @@ export interface Carrier {
   apiAccountNumber?: string;
   profitType?: 'percentage' | 'fixed'; // 'percentage' or 'fixed'
   profitValue?: number; // can be percentage (e.g. 15) or SAR fixed amount (e.g. 50)
+  hazardSurcharges?: { [countryCode: string]: number }; // country code -> hazard surcharge amount
 }
 
 export interface CountryZone {
