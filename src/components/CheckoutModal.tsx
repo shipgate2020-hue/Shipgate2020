@@ -284,10 +284,10 @@ export default function CheckoutModal({
   if (!isOpen) return null;
 
   const bankDetails = {
-    bankName: bankName || 'مصرف الراجحي الكويتي/السعودي',
-    accountName: bankAccountName || 'بوابة شوب قيت لخدمات شحن الطرود',
-    accountNumber: bankAccountNumber || '435609823419082',
-    iban: bankIban || 'SA80800000435609823419082',
+    bankName: bankName || 'البنك العربي (Arab National Bank)',
+    accountName: bankAccountName || 'مؤسسة بوابة شوب قيت للشحن اللوجستي (ShipGate)',
+    accountNumber: bankAccountNumber || '991106337230832',
+    iban: bankIban || 'SA9430100991106337230832',
   };
 
   const handleCopyIBAN = () => {

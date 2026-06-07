@@ -3335,7 +3335,7 @@ export default function AdminPanel({
                 <label className="block text-[11px] font-bold text-slate-700 mb-1.5">رقم الوتساب الإداري المباشر</label>
                 <input
                   type="text"
-                  placeholder="مثال: 966508381153"
+                  placeholder="مثال: 966578808983"
                   value={adminWhatsApp}
                   onChange={(e) => setAdminWhatsApp(e.target.value)}
                   className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs font-sans font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500"

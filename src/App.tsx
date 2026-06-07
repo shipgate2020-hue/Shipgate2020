@@ -75,7 +75,11 @@ const DEFAULT_CARRIERS: Carrier[] = [
 export default function App() {
   // Notification configuration variables for Mazen/Administration
   const [adminWhatsApp, setAdminWhatsApp] = useState<string>(() => {
-    return localStorage.getItem('shipgate_admin_whatsapp') || '966508381153';
+    const saved = localStorage.getItem('shipgate_admin_whatsapp');
+    if (!saved || saved === '966508381153') {
+      return '966578808983';
+    }
+    return saved;
   });
 
   const [adminEmail, setAdminEmail] = useState<string>(() => {
@@ -83,7 +87,11 @@ export default function App() {
   });
 
   const [bankName, setBankName] = useState<string>(() => {
-    return localStorage.getItem('shipgate_bank_name') || 'مصرف الراجحي (Al Rajhi Bank)';
+    const saved = localStorage.getItem('shipgate_bank_name');
+    if (!saved || saved === 'مصرف الراجحي (Al Rajhi Bank)') {
+      return 'البنك العربي (Arab National Bank)';
+    }
+    return saved;
   });
 
   const [bankAccountName, setBankAccountName] = useState<string>(() => {
@@ -91,11 +99,19 @@ export default function App() {
   });
 
   const [bankAccountNumber, setBankAccountNumber] = useState<string>(() => {
-    return localStorage.getItem('shipgate_bank_acc_num') || '4820000100060801053421';
+    const saved = localStorage.getItem('shipgate_bank_acc_num');
+    if (!saved || saved === '4820000100060801053421') {
+      return '991106337230832';
+    }
+    return saved;
   });
 
   const [bankIban, setBankIban] = useState<string>(() => {
-    return localStorage.getItem('shipgate_bank_iban') || 'SA824000004820000100060801053421';
+    const saved = localStorage.getItem('shipgate_bank_iban');
+    if (!saved || saved === 'SA824000004820000100060801053421') {
+      return 'SA9430100991106337230832';
+    }
+    return saved;
   });
 
   // Persists notification options
