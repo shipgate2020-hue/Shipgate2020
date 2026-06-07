@@ -6,9 +6,9 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // Config Collection Rules: Trusted writes only (handled by server-side Admin/Adc)
+    // Config Collection Rules: Allow read/write for sync
     match /config/sharedStore {
-      allow read, write: if false;
+      allow read, write: if true;
     }
   }
 }

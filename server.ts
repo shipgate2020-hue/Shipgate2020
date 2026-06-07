@@ -2,7 +2,8 @@ import express from "express";
 import path from "path";
 import fs from "fs";
 import { createServer as createViteServer } from "vite";
-import { Firestore } from "@google-cloud/firestore";
+import { initializeApp } from "firebase/app";
+import { getFirestore, doc, getDoc, setDoc } from "firebase/firestore";
 
 const app = express();
 const PORT = 3000;
@@ -11,20 +12,18 @@ const STORE_PATH = path.join(process.cwd(), "data-store.json");
 // Middleware to parse JSON bodies
 app.use(express.json({ limit: "25mb" }));
 
-// Initialize Firestore client with configuration from firebase-applet-config.json
+// Initialize Web Firestore client with configuration from firebase-applet-config.json
 let db: any = null;
 try {
   const configPath = path.join(process.cwd(), "firebase-applet-config.json");
   if (fs.existsSync(configPath)) {
     const firebaseConfig = JSON.parse(fs.readFileSync(configPath, "utf-8"));
-    db = new Firestore({
-      projectId: firebaseConfig.projectId,
-      databaseId: firebaseConfig.firestoreDatabaseId || "(default)",
-    });
-    console.log("Firestore client initialized successfully for project:", firebaseConfig.projectId);
+    const fbApp = initializeApp(firebaseConfig);
+    db = getFirestore(fbApp, firebaseConfig.firestoreDatabaseId || "(default)");
+    console.log("Web Firestore client initialized successfully for project:", firebaseConfig.projectId);
   }
 } catch (error) {
-  console.error("Failed to initialize Firestore, operating in local-only mode:", error);
+  console.error("Failed to initialize Web Firestore client, operating in local-only mode:", error);
 }
 
 // Helper to read storage safely
@@ -44,10 +43,10 @@ async function readStore(): Promise<Record<string, any>> {
   }
 
   try {
-    const docRef = db.collection("config").doc("sharedStore");
-    const docSnap = await docRef.get();
+    const docRef = doc(db, "config", "sharedStore");
+    const docSnap = await getDoc(docRef);
     
-    if (docSnap.exists) {
+    if (docSnap.exists()) {
       const dbData = docSnap.data() || {};
       if (Object.keys(dbData).length > 0) {
         // Sync local cache file asynchronously
@@ -59,7 +58,7 @@ async function readStore(): Promise<Record<string, any>> {
     // Seed database on first boot if Firestore is empty but local dataset is healthy
     if (Object.keys(localData).length > 0) {
       console.log("Syncing database with initial local dataset...");
-      await docRef.set(localData);
+      await setDoc(docRef, localData);
     }
     return localData;
   } catch (error) {
@@ -81,8 +80,8 @@ async function writeStore(data: Record<string, any>): Promise<void> {
   }
 
   try {
-    const docRef = db.collection("config").doc("sharedStore");
-    await docRef.set(data);
+    const docRef = doc(db, "config", "sharedStore");
+    await setDoc(docRef, data);
     console.log("Successfully synchronized updates with Google Cloud Firestore database!");
   } catch (error) {
     console.error("Firestore write failed, operating on local model only:", error);
