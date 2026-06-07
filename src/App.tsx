@@ -182,7 +182,7 @@ export default function App() {
 
   const [isCardPaymentEnabled, setIsCardPaymentEnabled] = useState<boolean>(() => {
     const saved = localStorage.getItem('shipgate_card_payment_enabled');
-    return saved !== null ? saved === 'true' : true;
+    return saved !== null ? saved === 'true' : false;
   });
 
   // Footer interactive configuration states
