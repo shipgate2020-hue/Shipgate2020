@@ -114,31 +114,140 @@ export default function App() {
     return saved;
   });
 
+  const [serverDataLoaded, setServerDataLoaded] = useState(false);
+
+  // Helper to save setting to server
+  const saveKeyToServer = (key: string, value: any) => {
+    if (!serverDataLoaded) return;
+    fetch('/api/data', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ [key]: value })
+    }).catch(err => console.error('Error saving ' + key + ' to server:', err));
+  };
+
+  // Mount effect to load latest data from backend server
+  useEffect(() => {
+    fetch('/api/data')
+      .then((res) => {
+        if (!res.ok) throw new Error('Network failed');
+        return res.json();
+      })
+      .then((data) => {
+        if (data && Object.keys(data).length > 0) {
+          // Put inside local storage
+          Object.keys(data).forEach((key) => {
+            const val = data[key];
+            const strVal = typeof val === 'object' ? JSON.stringify(val) : String(val);
+            localStorage.setItem(key, strVal);
+          });
+
+          // Sync into state
+          if (data.shipgate_admin_whatsapp) setAdminWhatsApp(data.shipgate_admin_whatsapp);
+          if (data.shipgate_admin_email) setAdminEmail(data.shipgate_admin_email);
+          if (data.shipgate_bank_name) setBankName(data.shipgate_bank_name);
+          if (data.shipgate_bank_acc_name) setBankAccountName(data.shipgate_bank_acc_name);
+          if (data.shipgate_bank_acc_num) setBankAccountNumber(data.shipgate_bank_acc_num);
+          if (data.shipgate_bank_iban) setBankIban(data.shipgate_bank_iban);
+          if (data.shipgate_profit_margin !== undefined) {
+            setProfitMargin(Number(data.shipgate_profit_margin));
+          }
+          if (data.shipgate_bank_transfer_enabled !== undefined) {
+            setIsBankTransferEnabled(data.shipgate_bank_transfer_enabled === 'true' || data.shipgate_bank_transfer_enabled === true);
+          }
+          if (data.shipgate_card_payment_enabled !== undefined) {
+            setIsCardPaymentEnabled(data.shipgate_card_payment_enabled === 'true' || data.shipgate_card_payment_enabled === true);
+          }
+          
+          if (data.shipgate_promo_banner_active !== undefined) {
+            setPromoBannerActive(data.shipgate_promo_banner_active === 'true' || data.shipgate_promo_banner_active === true);
+          }
+          if (data.shipgate_promo_banner_image) setPromoBannerImage(data.shipgate_promo_banner_image);
+          if (data.shipgate_promo_banner_link) setPromoBannerLink(data.shipgate_promo_banner_link);
+          if (data.shipgate_promo_banner_title) setPromoBannerTitle(data.shipgate_promo_banner_title);
+          if (data.shipgate_promo_banner_subtitle) setPromoBannerSubtitle(data.shipgate_promo_banner_subtitle);
+
+          if (data.shipgate_hero_badge_text) setHeroBadgeText(data.shipgate_hero_badge_text);
+          if (data.shipgate_hero_title) setHeroTitle(data.shipgate_hero_title);
+          if (data.shipgate_hero_desc) setHeroDesc(data.shipgate_hero_desc);
+          if (data.shipgate_hero_image) setHeroImage(data.shipgate_hero_image);
+
+          if (data.shipgate_footer_col1_title) setFooterCol1Title(data.shipgate_footer_col1_title);
+          if (data.shipgate_footer_col1_desc) setFooterCol1Desc(data.shipgate_footer_col1_desc);
+          if (data.shipgate_footer_col2_title) setFooterCol2Title(data.shipgate_footer_col2_title);
+          if (data.shipgate_footer_col2_b1) setFooterCol2Bullet1(data.shipgate_footer_col2_b1);
+          if (data.shipgate_footer_col2_b2) setFooterCol2Bullet2(data.shipgate_footer_col2_b2);
+          if (data.shipgate_footer_col2_b3) setFooterCol2Bullet3(data.shipgate_footer_col2_b3);
+          if (data.shipgate_footer_col3_title) setFooterCol3Title(data.shipgate_footer_col3_title);
+          if (data.shipgate_footer_col3_desc) setFooterCol3Desc(data.shipgate_footer_col3_desc);
+          if (data.shipgate_footer_col3_contact) setFooterCol3Contact(data.shipgate_footer_col3_contact);
+          if (data.shipgate_footer_copyright) setFooterCopyright(data.shipgate_footer_copyright);
+
+          // Objects or arrays
+          if (data.shipgate_custom_rates) {
+            const parsed = typeof data.shipgate_custom_rates === 'string' ? JSON.parse(data.shipgate_custom_rates) : data.shipgate_custom_rates;
+            setRates(parsed);
+          }
+          if (data.shipgate_saved_carriers) {
+            const parsed = typeof data.shipgate_saved_carriers === 'string' ? JSON.parse(data.shipgate_saved_carriers) : data.shipgate_saved_carriers;
+            setCarriers(parsed);
+          }
+          if (data.shipgate_saved_shipments) {
+            const parsed = typeof data.shipgate_saved_shipments === 'string' ? JSON.parse(data.shipgate_saved_shipments) : data.shipgate_saved_shipments;
+            setSavedShipments(parsed);
+          }
+          if (data.shipgate_country_zones) {
+            const parsed = typeof data.shipgate_country_zones === 'string' ? JSON.parse(data.shipgate_country_zones) : data.shipgate_country_zones;
+            setCountryZones(parsed);
+          }
+          if (data.shipgate_zone_rates) {
+            const parsed = typeof data.shipgate_zone_rates === 'string' ? JSON.parse(data.shipgate_zone_rates) : data.shipgate_zone_rates;
+            setZoneRates(parsed);
+          }
+          if (data.shipgate_orders) {
+            const parsed = typeof data.shipgate_orders === 'string' ? JSON.parse(data.shipgate_orders) : data.shipgate_orders;
+            setOrders(parsed);
+          }
+        }
+        setServerDataLoaded(true);
+      })
+      .catch((err) => {
+        console.error('Server connection error, operating in client-local mode:', err);
+        setServerDataLoaded(true);
+      });
+  }, []);
+
   // Persists notification options
   useEffect(() => {
     localStorage.setItem('shipgate_admin_whatsapp', adminWhatsApp);
-  }, [adminWhatsApp]);
+    if (serverDataLoaded) saveKeyToServer('shipgate_admin_whatsapp', adminWhatsApp);
+  }, [adminWhatsApp, serverDataLoaded]);
 
   useEffect(() => {
     localStorage.setItem('shipgate_admin_email', adminEmail);
-  }, [adminEmail]);
+    if (serverDataLoaded) saveKeyToServer('shipgate_admin_email', adminEmail);
+  }, [adminEmail, serverDataLoaded]);
 
   // Persists bank info
   useEffect(() => {
     localStorage.setItem('shipgate_bank_name', bankName);
-  }, [bankName]);
+    if (serverDataLoaded) saveKeyToServer('shipgate_bank_name', bankName);
+  }, [bankName, serverDataLoaded]);
 
   useEffect(() => {
     localStorage.setItem('shipgate_bank_acc_name', bankAccountName);
-  }, [bankAccountName]);
+    if (serverDataLoaded) saveKeyToServer('shipgate_bank_acc_name', bankAccountName);
+  }, [bankAccountName, serverDataLoaded]);
 
   useEffect(() => {
     localStorage.setItem('shipgate_bank_acc_num', bankAccountNumber);
-  }, [bankAccountNumber]);
+    if (serverDataLoaded) saveKeyToServer('shipgate_bank_acc_num', bankAccountNumber);
+  }, [bankAccountNumber, serverDataLoaded]);
 
   useEffect(() => {
     localStorage.setItem('shipgate_bank_iban', bankIban);
-  }, [bankIban]);
+    if (serverDataLoaded) saveKeyToServer('shipgate_bank_iban', bankIban);
+  }, [bankIban, serverDataLoaded]);
 
   // 7. Store Promo Banner & Interactive Brochure configuration states
   const [promoBannerActive, setPromoBannerActive] = useState<boolean>(() => {
@@ -164,23 +273,28 @@ export default function App() {
 
   useEffect(() => {
     localStorage.setItem('shipgate_promo_banner_active', String(promoBannerActive));
-  }, [promoBannerActive]);
+    if (serverDataLoaded) saveKeyToServer('shipgate_promo_banner_active', promoBannerActive);
+  }, [promoBannerActive, serverDataLoaded]);
 
   useEffect(() => {
     localStorage.setItem('shipgate_promo_banner_image', promoBannerImage);
-  }, [promoBannerImage]);
+    if (serverDataLoaded) saveKeyToServer('shipgate_promo_banner_image', promoBannerImage);
+  }, [promoBannerImage, serverDataLoaded]);
 
   useEffect(() => {
     localStorage.setItem('shipgate_promo_banner_link', promoBannerLink);
-  }, [promoBannerLink]);
+    if (serverDataLoaded) saveKeyToServer('shipgate_promo_banner_link', promoBannerLink);
+  }, [promoBannerLink, serverDataLoaded]);
 
   useEffect(() => {
     localStorage.setItem('shipgate_promo_banner_title', promoBannerTitle);
-  }, [promoBannerTitle]);
+    if (serverDataLoaded) saveKeyToServer('shipgate_promo_banner_title', promoBannerTitle);
+  }, [promoBannerTitle, serverDataLoaded]);
 
   useEffect(() => {
     localStorage.setItem('shipgate_promo_banner_subtitle', promoBannerSubtitle);
-  }, [promoBannerSubtitle]);
+    if (serverDataLoaded) saveKeyToServer('shipgate_promo_banner_subtitle', promoBannerSubtitle);
+  }, [promoBannerSubtitle, serverDataLoaded]);
 
   const [profitMargin, setProfitMargin] = useState<number>(() => {
     const saved = localStorage.getItem('shipgate_profit_margin');
@@ -189,7 +303,8 @@ export default function App() {
 
   useEffect(() => {
     localStorage.setItem('shipgate_profit_margin', String(profitMargin));
-  }, [profitMargin]);
+    if (serverDataLoaded) saveKeyToServer('shipgate_profit_margin', profitMargin);
+  }, [profitMargin, serverDataLoaded]);
 
   const [isBankTransferEnabled, setIsBankTransferEnabled] = useState<boolean>(() => {
     const saved = localStorage.getItem('shipgate_bank_transfer_enabled');
@@ -235,42 +350,54 @@ export default function App() {
 
   useEffect(() => {
     localStorage.setItem('shipgate_footer_col1_title', footerCol1Title);
-  }, [footerCol1Title]);
+    if (serverDataLoaded) saveKeyToServer('shipgate_footer_col1_title', footerCol1Title);
+  }, [footerCol1Title, serverDataLoaded]);
   useEffect(() => {
     localStorage.setItem('shipgate_footer_col1_desc', footerCol1Desc);
-  }, [footerCol1Desc]);
+    if (serverDataLoaded) saveKeyToServer('shipgate_footer_col1_desc', footerCol1Desc);
+  }, [footerCol1Desc, serverDataLoaded]);
   useEffect(() => {
     localStorage.setItem('shipgate_footer_col2_title', footerCol2Title);
-  }, [footerCol2Title]);
+    if (serverDataLoaded) saveKeyToServer('shipgate_footer_col2_title', footerCol2Title);
+  }, [footerCol2Title, serverDataLoaded]);
   useEffect(() => {
     localStorage.setItem('shipgate_footer_col2_b1', footerCol2Bullet1);
-  }, [footerCol2Bullet1]);
+    if (serverDataLoaded) saveKeyToServer('shipgate_footer_col2_b1', footerCol2Bullet1);
+  }, [footerCol2Bullet1, serverDataLoaded]);
   useEffect(() => {
     localStorage.setItem('shipgate_footer_col2_b2', footerCol2Bullet2);
-  }, [footerCol2Bullet2]);
+    if (serverDataLoaded) saveKeyToServer('shipgate_footer_col2_b2', footerCol2Bullet2);
+  }, [footerCol2Bullet2, serverDataLoaded]);
   useEffect(() => {
     localStorage.setItem('shipgate_footer_col2_b3', footerCol2Bullet3);
-  }, [footerCol2Bullet3]);
+    if (serverDataLoaded) saveKeyToServer('shipgate_footer_col2_b3', footerCol2Bullet3);
+  }, [footerCol2Bullet3, serverDataLoaded]);
   useEffect(() => {
     localStorage.setItem('shipgate_footer_col3_title', footerCol3Title);
-  }, [footerCol3Title]);
+    if (serverDataLoaded) saveKeyToServer('shipgate_footer_col3_title', footerCol3Title);
+  }, [footerCol3Title, serverDataLoaded]);
   useEffect(() => {
     localStorage.setItem('shipgate_footer_col3_desc', footerCol3Desc);
-  }, [footerCol3Desc]);
+    if (serverDataLoaded) saveKeyToServer('shipgate_footer_col3_desc', footerCol3Desc);
+  }, [footerCol3Desc, serverDataLoaded]);
   useEffect(() => {
     localStorage.setItem('shipgate_footer_col3_contact', footerCol3Contact);
-  }, [footerCol3Contact]);
+    if (serverDataLoaded) saveKeyToServer('shipgate_footer_col3_contact', footerCol3Contact);
+  }, [footerCol3Contact, serverDataLoaded]);
   useEffect(() => {
     localStorage.setItem('shipgate_footer_copyright', footerCopyright);
-  }, [footerCopyright]);
+    if (serverDataLoaded) saveKeyToServer('shipgate_footer_copyright', footerCopyright);
+  }, [footerCopyright, serverDataLoaded]);
 
   useEffect(() => {
     localStorage.setItem('shipgate_bank_transfer_enabled', String(isBankTransferEnabled));
-  }, [isBankTransferEnabled]);
+    if (serverDataLoaded) saveKeyToServer('shipgate_bank_transfer_enabled', isBankTransferEnabled);
+  }, [isBankTransferEnabled, serverDataLoaded]);
 
   useEffect(() => {
     localStorage.setItem('shipgate_card_payment_enabled', String(isCardPaymentEnabled));
-  }, [isCardPaymentEnabled]);
+    if (serverDataLoaded) saveKeyToServer('shipgate_card_payment_enabled', isCardPaymentEnabled);
+  }, [isCardPaymentEnabled, serverDataLoaded]);
 
   // States to make the Hero section content fully editable
   const [heroBadgeText, setHeroBadgeText] = useState<string>(() => {
@@ -291,19 +418,23 @@ export default function App() {
 
   useEffect(() => {
     localStorage.setItem('shipgate_hero_badge_text', heroBadgeText);
-  }, [heroBadgeText]);
+    if (serverDataLoaded) saveKeyToServer('shipgate_hero_badge_text', heroBadgeText);
+  }, [heroBadgeText, serverDataLoaded]);
 
   useEffect(() => {
     localStorage.setItem('shipgate_hero_title', heroTitle);
-  }, [heroTitle]);
+    if (serverDataLoaded) saveKeyToServer('shipgate_hero_title', heroTitle);
+  }, [heroTitle, serverDataLoaded]);
 
   useEffect(() => {
     localStorage.setItem('shipgate_hero_desc', heroDesc);
-  }, [heroDesc]);
+    if (serverDataLoaded) saveKeyToServer('shipgate_hero_desc', heroDesc);
+  }, [heroDesc, serverDataLoaded]);
 
   useEffect(() => {
     localStorage.setItem('shipgate_hero_image', heroImage);
-  }, [heroImage]);
+    if (serverDataLoaded) saveKeyToServer('shipgate_hero_image', heroImage);
+  }, [heroImage, serverDataLoaded]);
 
   // Newly booked order reference for displaying success details and routing to WhatsApp
   const [lastCreatedOrder, setLastCreatedOrder] = useState<ShippingOrder | null>(null);
@@ -328,7 +459,8 @@ export default function App() {
   // Track state changes to sync prices in real time (CMS)
   useEffect(() => {
     localStorage.setItem('shipgate_custom_rates', JSON.stringify(rates));
-  }, [rates]);
+    if (serverDataLoaded) saveKeyToServer('shipgate_custom_rates', rates);
+  }, [rates, serverDataLoaded]);
 
   // 1.5. Dynamic carriers (shipping companies) state
   const [carriers, setCarriers] = useState<Carrier[]>(() => {
@@ -345,7 +477,8 @@ export default function App() {
 
   useEffect(() => {
     localStorage.setItem('shipgate_saved_carriers', JSON.stringify(carriers));
-  }, [carriers]);
+    if (serverDataLoaded) saveKeyToServer('shipgate_saved_carriers', carriers);
+  }, [carriers, serverDataLoaded]);
 
   // 2. Saved estimate logs (Shipment quotes saved by customer)
   const [savedShipments, setSavedShipments] = useState<ShipmentEstimate[]>(() => {
@@ -355,7 +488,8 @@ export default function App() {
 
   useEffect(() => {
     localStorage.setItem('shipgate_saved_shipments', JSON.stringify(savedShipments));
-  }, [savedShipments]);
+    if (serverDataLoaded) saveKeyToServer('shipgate_saved_shipments', savedShipments);
+  }, [savedShipments, serverDataLoaded]);
 
   // 2.5 Country Zones database
   const [countryZones, setCountryZones] = useState<CountryZone[]>(() => {
@@ -372,7 +506,8 @@ export default function App() {
 
   useEffect(() => {
     localStorage.setItem('shipgate_country_zones', JSON.stringify(countryZones));
-  }, [countryZones]);
+    if (serverDataLoaded) saveKeyToServer('shipgate_country_zones', countryZones);
+  }, [countryZones, serverDataLoaded]);
 
   // 2.6 Zone-to-Zone Weight rates
   const [zoneRates, setZoneRates] = useState<ZoneRate[]>(() => {
@@ -389,7 +524,8 @@ export default function App() {
 
   useEffect(() => {
     localStorage.setItem('shipgate_zone_rates', JSON.stringify(zoneRates));
-  }, [zoneRates]);
+    if (serverDataLoaded) saveKeyToServer('shipgate_zone_rates', zoneRates);
+  }, [zoneRates, serverDataLoaded]);
 
   // 3. Authenticated user profile state
   const [user, setUser] = useState<User | null>(() => {
@@ -501,7 +637,8 @@ export default function App() {
 
   useEffect(() => {
     localStorage.setItem('shipgate_orders', JSON.stringify(orders));
-  }, [orders]);
+    if (serverDataLoaded) saveKeyToServer('shipgate_orders', orders);
+  }, [orders, serverDataLoaded]);
 
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [selectedCheckoutCarrier, setSelectedCheckoutCarrier] = useState<string>('aramex');
