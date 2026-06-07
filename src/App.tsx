@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Header from './components/Header';
 import ShippingForm from './components/ShippingForm';
 import RateCalculator from './components/RateCalculator';
@@ -116,15 +116,77 @@ export default function App() {
 
   const [serverDataLoaded, setServerDataLoaded] = useState(false);
 
-  // Helper to save setting to server
+  // Buffer and queue of pending updates to write to database server in a single batch
+  const pendingUpdatesRef = useRef<Record<string, any>>({});
+  const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Helper to save settings to server (safely debounced and batched)
   const saveKeyToServer = (key: string, value: any) => {
     if (!serverDataLoaded) return;
-    fetch('/api/data', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ [key]: value })
-    }).catch(err => console.error('Error saving ' + key + ' to server:', err));
+    
+    // Buffer this update
+    pendingUpdatesRef.current[key] = value;
+    
+    // Clear any pending triggers
+    if (saveTimeoutRef.current) {
+      clearTimeout(saveTimeoutRef.current);
+    }
+    
+    // Queue execution
+    saveTimeoutRef.current = setTimeout(() => {
+      const payload = { ...pendingUpdatesRef.current };
+      pendingUpdatesRef.current = {}; // Clear buffer BEFORE fetch to avoid missing subsequent updates
+      saveTimeoutRef.current = null;
+      
+      fetch('/api/data', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      })
+      .then(res => {
+        if (!res.ok) throw new Error('Save status not OK');
+        return res.json();
+      })
+      .catch(err => console.error('Error saving batched updates to server:', err));
+    }, 350); // 350ms buffer time
   };
+
+  // Override localStorage methods to auto-sync ANY client-side localStorage writes
+  useEffect(() => {
+    const originalSetItem = localStorage.setItem;
+    localStorage.setItem = function(key: string, value: string) {
+      originalSetItem.apply(this, [key, value]);
+      if (key.startsWith('shipgate_') || key.startsWith('alkoon_')) {
+        if (key !== 'shipgate_user' && key !== 'alkoon_user') {
+          // Parse value if it is valid JSON, so we store it clean as object/array on server
+          let parsedVal: any = value;
+          try {
+            if ((value.startsWith('{') && value.endsWith('}')) || (value.startsWith('[') && value.endsWith(']'))) {
+              parsedVal = JSON.parse(value);
+            }
+          } catch (e) {
+            // Keep as string if parsing fails
+          }
+          saveKeyToServer(key, parsedVal);
+        }
+      }
+    };
+
+    const originalRemoveItem = localStorage.removeItem;
+    localStorage.removeItem = function(key: string) {
+      originalRemoveItem.apply(this, [key]);
+      if (key.startsWith('shipgate_') || key.startsWith('alkoon_')) {
+        if (key !== 'shipgate_user' && key !== 'alkoon_user') {
+          saveKeyToServer(key, null);
+        }
+      }
+    };
+
+    return () => {
+      localStorage.setItem = originalSetItem;
+      localStorage.removeItem = originalRemoveItem;
+    };
+  }, [serverDataLoaded]);
 
   // Mount effect to load latest data from backend server
   useEffect(() => {

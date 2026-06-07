@@ -33,6 +33,15 @@ async function writeStore(data: Record<string, any>): Promise<void> {
   }
 }
 
+// Sequential queue helper to avoid overlapping read/writes (race conditions) to filesystem
+let storeQueue = Promise.resolve();
+
+async function runQueued<T>(task: () => Promise<T> | T): Promise<T> {
+  const resultPromise = storeQueue.then(task);
+  storeQueue = resultPromise.then(() => {}, () => {}); // Catch both success and failure to continue the queue
+  return resultPromise;
+}
+
 // API Routes
 app.get("/api/data", async (req, res) => {
   const store = await readStore();
@@ -42,9 +51,13 @@ app.get("/api/data", async (req, res) => {
 app.post("/api/data", async (req, res) => {
   try {
     const newData = req.body || {};
-    const store = await readStore();
-    const updatedStore = { ...store, ...newData };
-    await writeStore(updatedStore);
+    
+    await runQueued(async () => {
+      const store = await readStore();
+      const updatedStore = { ...store, ...newData };
+      await writeStore(updatedStore);
+    });
+
     res.json({ success: true, count: Object.keys(newData).length });
   } catch (err: any) {
     res.status(500).json({ error: err.message || "Failed to save data" });
