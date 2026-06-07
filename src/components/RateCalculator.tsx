@@ -135,6 +135,8 @@ export default function RateCalculator({
 
   const activeCarriers = carriers.filter((c) => c.isActive);
 
+  const hasZeroDimension = weight <= 0 || length <= 0 || width <= 0 || height <= 0;
+
   const carriersArr = activeCarriers.map((carrier) => {
     // Determine raw stats from standard/zone database sheets
     let stats = calculateCarrierPrice(carrier);
@@ -225,6 +227,33 @@ export default function RateCalculator({
       setTimeout(() => setSavedSuccess(null), 3500);
     }, 1200);
   };
+
+  if (hasZeroDimension) {
+    return (
+      <div className="space-y-6" dir="rtl">
+        {/* Title with live notification indicator */}
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-xl font-bold text-slate-800">العروض المتاحة لشركات الشحن</h2>
+            <p className="text-xs text-slate-400 mt-0.5">أسعار فورية لشركات الشحن المعتمدة حسب الوزن المقارن</p>
+          </div>
+          
+          <div className="flex items-center gap-1.5 rounded-lg bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 font-sans border border-emerald-100">
+            <Sparkles className="h-3 w-3 animate-pulse" />
+            <span>مزامنة مباشرة مع الإدارة</span>
+          </div>
+        </div>
+
+        <div className="border border-dashed border-slate-200 bg-slate-50/55 rounded-2xl py-12 px-6 text-center text-slate-400 font-bold space-y-3">
+          <Truck className="h-10 w-10 mx-auto text-blue-600 animate-bounce" />
+          <h4 className="text-sm font-extrabold text-slate-700">بانتظار إدخال أبعاد ومقاسات الكرتون الصحيحة</h4>
+          <p className="text-[11px] text-slate-400 max-w-md mx-auto leading-normal font-medium">
+            يرجى إكمال تفاصيل الشحنة (الوزن، الطول، العرض، الارتفاع) بقيم أكبر من الصفر ليتم إظهار وحساب تكلفة بوليصات شركات الشحن فورياً.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6" dir="rtl">
