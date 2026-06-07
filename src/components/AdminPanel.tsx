@@ -49,6 +49,7 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import GoogleDriveBackup from './GoogleDriveBackup';
 
 interface AdminPanelProps {
   rates: ShippingRate[];
@@ -1438,7 +1439,7 @@ export default function AdminPanel({
                 : 'text-slate-500 hover:text-slate-850'
             }`}
           >
-            إعدادات بوابات الدفع
+            إعدادات الدفع والنسخ الاحتياطي ☁️
           </button>
 
           <button
@@ -4788,6 +4789,79 @@ export default function AdminPanel({
                 </div>
               </form>
             </div>
+
+            {/* Google Drive Sunchronous Cloud Backup */}
+            <GoogleDriveBackup
+              rates={rates}
+              setRates={setRates}
+              savedShipments={savedShipments}
+              orders={orders}
+              setOrders={setOrders}
+              carriers={carriers}
+              setCarriers={setCarriers}
+              countryZones={countryZones}
+              setCountryZones={setCountryZones}
+              zoneRates={zoneRates}
+              setZoneRates={setZoneRates}
+              adminWhatsApp={adminWhatsApp}
+              setAdminWhatsApp={setAdminWhatsApp}
+              adminEmail={adminEmail}
+              setAdminEmail={setAdminEmail}
+              bankName={bankName}
+              setBankName={setBankName}
+              bankAccountName={bankAccountName}
+              setBankAccountName={setBankAccountName}
+              bankAccountNumber={bankAccountNumber}
+              setBankAccountNumber={setBankAccountNumber}
+              bankIban={bankIban}
+              setBankIban={setBankIban}
+              profitMargin={profitMargin}
+              setProfitMargin={setProfitMargin}
+              isBankTransferEnabled={isBankTransferEnabled}
+              setIsBankTransferEnabled={setIsBankTransferEnabled}
+              isCardPaymentEnabled={isCardPaymentEnabled}
+              setIsCardPaymentEnabled={setIsCardPaymentEnabled}
+              promoBannerActive={promoBannerActive}
+              setPromoBannerActive={setPromoBannerActive}
+              promoBannerImage={promoBannerImage}
+              setPromoBannerImage={setPromoBannerImage}
+              promoBannerLink={promoBannerLink}
+              setPromoBannerLink={setPromoBannerLink}
+              promoBannerTitle={promoBannerTitle}
+              setPromoBannerTitle={setPromoBannerTitle}
+              promoBannerSubtitle={promoBannerSubtitle}
+              setPromoBannerSubtitle={setPromoBannerSubtitle}
+              footerCol1Title={footerCol1Title}
+              setFooterCol1Title={setFooterCol1Title}
+              footerCol1Desc={footerCol1Desc}
+              setFooterCol1Desc={setFooterCol1Desc}
+              footerCol2Title={footerCol2Title}
+              setFooterCol2Title={setFooterCol2Title}
+              footerCol2Bullet1={footerCol2Bullet1}
+              setFooterCol2Bullet1={setFooterCol2Bullet1}
+              footerCol2Bullet2={footerCol2Bullet2}
+              setFooterCol2Bullet2={setFooterCol2Bullet2}
+              footerCol2Bullet3={footerCol2Bullet3}
+              setFooterCol2Bullet3={setFooterCol2Bullet3}
+              footerCol3Title={footerCol3Title}
+              setFooterCol3Title={setFooterCol3Title}
+              footerCol3Desc={footerCol3Desc}
+              setFooterCol3Desc={setFooterCol3Desc}
+              footerCol3Contact={footerCol3Contact}
+              setFooterCol3Contact={setFooterCol3Contact}
+              footerCopyright={footerCopyright}
+              setFooterCopyright={setFooterCopyright}
+              heroBadgeText={heroBadgeText}
+              setHeroBadgeText={setHeroBadgeText}
+              heroTitle={heroTitle}
+              setHeroTitle={setHeroTitle}
+              heroDesc={heroDesc}
+              setHeroDesc={setHeroDesc}
+              heroImage={heroImage}
+              setHeroImage={setHeroImage}
+              couponsList={couponsList}
+              setCouponsList={setCouponsList}
+            />
           </div>
         </div>
       )}

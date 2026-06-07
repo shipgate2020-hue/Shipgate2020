@@ -122,8 +122,9 @@ export default function App() {
   if (!clientDbRef.current) {
     try {
       const app = initializeApp(firebaseConfig);
-      clientDbRef.current = getFirestore(app, firebaseConfig.firestoreDatabaseId || "(default)");
-      console.log("Client-side direct Firestore client connected successfully using database:", firebaseConfig.firestoreDatabaseId || "(default)");
+      const configAny = firebaseConfig as any;
+      clientDbRef.current = getFirestore(app, configAny.firestoreDatabaseId || "(default)");
+      console.log("Client-side direct Firestore client connected successfully using database:", configAny.firestoreDatabaseId || "(default)");
     } catch (e) {
       console.error("Client-side direct Firestore initialization skipped/failed:", e);
     }
