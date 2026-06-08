@@ -47,6 +47,7 @@ import {
   Ticket,
   Megaphone,
   ShieldAlert,
+  Maximize,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import GoogleDriveBackup from './GoogleDriveBackup';
@@ -194,6 +195,7 @@ export default function AdminPanel({
   const [apiCardExpandedId, setApiCardExpandedId] = useState<string | null>(null);
   const [profitCardExpandedId, setProfitCardExpandedId] = useState<string | null>(null);
   const [hazardCardExpandedId, setHazardCardExpandedId] = useState<string | null>(null);
+  const [oversizeCardExpandedId, setOversizeCardExpandedId] = useState<string | null>(null);
   const [selectedHazardCountry, setSelectedHazardCountry] = useState<string>('YE');
   const [hazardPriceInput, setHazardPriceInput] = useState<string>('');
   
@@ -440,6 +442,30 @@ export default function AdminPanel({
     setTimeout(() => {
       setSettingsSaveMsg(null);
     }, 4500);
+  };
+
+  const [profitSaveMsg, setProfitSaveMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const handleSaveProfitSettings = (e: React.FormEvent) => {
+    e.preventDefault();
+    setProfitSaveMsg(null);
+
+    // Save directly to localStorage
+    localStorage.setItem('shipgate_saved_carriers', JSON.stringify(carriers));
+    localStorage.setItem('shipgate_profit_margin', String(profitMargin));
+
+    // Force updates on parents to invoke immediate server synchronization
+    setProfitMargin(profitMargin);
+    setCarriers([...carriers]);
+
+    setProfitSaveMsg({
+      type: 'success',
+      text: 'تم حفظ وتعميم كافة هوامش الأرباح الموحدة للمنصة والنسب الإضافية، ورسوم الأبعاد الزائدة ومستويات الأبعاد المخصصة لشركاء الشحن بنجاح في السيرفر وتحديثها فوراً لجميع المتصفحات الاخرى! 💾'
+    });
+
+    setTimeout(() => {
+      setProfitSaveMsg(null);
+    }, 6000);
   };
 
   // ================= ADMIN DISCOUNT COUPON CODES MANAGEMENT =================
@@ -2794,7 +2820,7 @@ export default function AdminPanel({
             </table>
           </div>
         </div>
-      ) : (
+      ) : activeTab === 'carriers' ? (
         /* CARRIERS & DYNAMIC PARTNERS MANAGEMENT SUB-TAB */
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3" dir="rtl">
           {/* List of registered carriers */}
@@ -2807,7 +2833,7 @@ export default function AdminPanel({
             </div>
 
             {/* NEW: Global & Carrier Specific Profit Margin Settings Panel */}
-            <div className="rounded-2xl border border-sky-100 bg-gradient-to-br from-sky-50 to-white p-5 shadow-sm space-y-4 mb-4 text-right">
+            <form onSubmit={handleSaveProfitSettings} className="rounded-2xl border border-sky-100 bg-gradient-to-br from-sky-50 to-white p-5 shadow-sm space-y-4 mb-4 text-right w-full">
               <div className="flex items-center justify-between border-b border-sky-100 pb-3">
                 <div className="flex items-center gap-2.5">
                   <div className="h-9 w-9 rounded-xl bg-sky-600 text-white flex items-center justify-center shadow-sm">
@@ -2819,6 +2845,14 @@ export default function AdminPanel({
                   </div>
                 </div>
               </div>
+
+              {profitSaveMsg && (
+                <div className={`p-3.5 rounded-xl text-xs font-bold border transition duration-200 shadow-sm ${
+                  profitSaveMsg.type === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-800 pointer-events-auto' : 'bg-red-50 border-red-200 text-red-800'
+                }`}>
+                  {profitSaveMsg.text}
+                </div>
+              )}
 
               {/* Grid: Global Margins + Company Specifics */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -2918,7 +2952,21 @@ export default function AdminPanel({
                 </div>
 
               </div>
-            </div>
+
+              {/* Submit Button */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-3 border-t border-sky-100/60 mt-2">
+                <p className="text-[10px] text-slate-400 leading-normal max-w-md">
+                  ⚠️ تأكد من النقر على زر الحفظ أدناه لتثبيت وتعميم هوامش الأرباح، ونسب الشركات، ورسوم الأبعاد الزائدة والبدلات على السيرفر مباشرة لتنعكس في المتصفحات والأجهزة الأخرى فورياً.
+                </p>
+                <button
+                  type="submit"
+                  className="rounded-xl bg-sky-600 hover:bg-sky-700 active:scale-95 text-white font-extrabold py-2.5 px-6 text-xs transition duration-200 shadow-sm flex items-center justify-center gap-2 cursor-pointer shrink-0"
+                >
+                  <TrendingUp className="h-4 w-4" />
+                  <span>حفظ وتعميم جميع عروض وإعدادات شركات الشحن 💾</span>
+                </button>
+              </div>
+            </form>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {carriers.map((carrier) => {
@@ -3272,6 +3320,76 @@ export default function AdminPanel({
                           </div>
                         )}
                       </div>
+
+                      {/* Oversize Dimensions Surcharge Settings Toggle & Collapsible form */}
+                      <div className="mt-2 border-t border-slate-100 pt-2.5 space-y-2">
+                        <button
+                          type="button"
+                          onClick={() => setOversizeCardExpandedId(oversizeCardExpandedId === carrier.id ? null : carrier.id)}
+                          className={`w-full text-center text-[10px] font-bold py-1.5 rounded-lg flex items-center justify-center gap-1 border transition ${
+                            (carrier.oversizeThreshold && carrier.oversizeThreshold > 0 && carrier.oversizeSurcharge && carrier.oversizeSurcharge > 0)
+                              ? 'text-orange-700 bg-orange-50 border-orange-200 hover:bg-orange-100/50'
+                              : oversizeCardExpandedId === carrier.id
+                              ? 'text-sky-700 bg-sky-50 border-sky-200'
+                              : 'text-slate-600 bg-slate-50 border-slate-200 hover:bg-slate-100'
+                          }`}
+                        >
+                          <Maximize className="h-3 w-3 text-current shrink-0" />
+                          <span>تعديل رسوم الأبعاد الزائدة للكرتون {(carrier.oversizeThreshold && carrier.oversizeThreshold > 0) ? `● (أكبر من ${carrier.oversizeThreshold} سم)` : ''}</span>
+                        </button>
+
+                        {oversizeCardExpandedId === carrier.id && (
+                          <div className="bg-slate-50 p-3 rounded-xl border border-slate-200/50 space-y-3 text-right w-full">
+                            <span className="text-[10px] text-slate-505 font-bold block">تحديد حد الأبعاد الأقصى والرسوم الإضافية للشركة:</span>
+                            
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-right">
+                              {/* Dimension Threshold Input */}
+                              <div>
+                                <label className="block text-[9px] text-slate-400 font-bold mb-0.5 font-sans">حد الأبعاد الأقصى (سم)</label>
+                                <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-lg p-1.5 font-sans font-sans">
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    value={carrier.oversizeThreshold ?? ''}
+                                    onChange={(e) => {
+                                      const textVal = e.target.value;
+                                      const val = textVal === '' ? undefined : Math.max(0, parseFloat(textVal) || 0);
+                                      updateCarrierDetails(carrier.id, { oversizeThreshold: val });
+                                    }}
+                                    placeholder="مثال: 120"
+                                    className="w-full text-center font-mono font-bold text-slate-800 focus:outline-none text-[10px]"
+                                  />
+                                  <span className="text-[9px] text-slate-450 font-bold shrink-0">سم</span>
+                                </div>
+                              </div>
+
+                              {/* Oversize Surcharge Amount Input */}
+                              <div>
+                                <label className="block text-[9px] text-slate-400 font-bold mb-0.5 font-sans font-sans">الرسوم الإضافية للشركة (ر.س)</label>
+                                <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-lg p-1.5 font-sans font-sans">
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    value={carrier.oversizeSurcharge ?? ''}
+                                    onChange={(e) => {
+                                      const textVal = e.target.value;
+                                      const val = textVal === '' ? undefined : Math.max(0, parseFloat(textVal) || 0);
+                                      updateCarrierDetails(carrier.id, { oversizeSurcharge: val });
+                                    }}
+                                    placeholder="مثال: 100"
+                                    className="w-full text-center font-mono font-bold text-slate-800 focus:outline-none text-[10px]"
+                                  />
+                                  <span className="text-[9px] text-slate-450 font-bold shrink-0">ر.س</span>
+                                </div>
+                              </div>
+                            </div>
+                            
+                            <p className="text-[9px] text-indigo-650/90 leading-tight">
+                              💡 سيتم تلقائياً تفعيل وإضافة رسوم قدرها <strong className="font-extrabold">({carrier.oversizeSurcharge || 0} ر.س)</strong> لو فاق أي بعد من أبعاد الكرتون (طول، عرض، ارتفاع) سقف الـ <strong className="font-extrabold">({carrier.oversizeThreshold || 0} سم)</strong>.
+                            </p>
+                          </div>
+                        )}
+                      </div>
                     </div>
 
                     <div className="flex items-center justify-between pt-3 border-t border-slate-50/50 mt-1">
@@ -3560,7 +3678,7 @@ export default function AdminPanel({
             </button>
           </form>
         </div>
-      )}
+      ) : null}
 
       {activeTab === 'users' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6" dir="rtl">

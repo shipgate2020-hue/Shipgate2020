@@ -135,6 +135,8 @@ export interface Carrier {
   profitType?: 'percentage' | 'fixed'; // 'percentage' or 'fixed'
   profitValue?: number; // can be percentage (e.g. 15) or SAR fixed amount (e.g. 50)
   hazardSurcharges?: { [countryCode: string]: number }; // country code -> hazard surcharge amount
+  oversizeThreshold?: number; // carton dimension threshold in cm (e.g., if any of L, W, H exceeds this)
+  oversizeSurcharge?: number; // extra shipping fee in SAR for oversized cartons
 }
 
 export interface CountryZone {

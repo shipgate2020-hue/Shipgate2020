@@ -322,7 +322,36 @@ export default function RateCalculator({
     const hazardFrom = carrier.hazardSurcharges?.[fromCountry] || 0;
     const hazardTo = carrier.hazardSurcharges?.[toCountry] || 0;
     const hazardSurcharge = hazardFrom + hazardTo;
-    const calculatedFinalPrice = parseFloat((totalFinalPrice + marginAmount + hazardSurcharge).toFixed(2));
+
+    // Check if any package exceeds the oversize threshold of this specific carrier
+    let isOversized = false;
+    let oversizeMaxDim = 0;
+    let appliedOversizeSurcharge = 0;
+
+    if (carrier.oversizeThreshold && carrier.oversizeThreshold > 0 && carrier.oversizeSurcharge && carrier.oversizeSurcharge > 0) {
+      if (hasMultiplePackages) {
+        isOversized = packages.some((pkg) => {
+          const maxDim = Math.max(pkg.length || 0, pkg.width || 0, pkg.height || 0);
+          if (maxDim > (carrier.oversizeThreshold || 0)) {
+            oversizeMaxDim = Math.max(oversizeMaxDim, maxDim);
+            return true;
+          }
+          return false;
+        });
+      } else {
+        const maxDim = Math.max(length, width, height);
+        if (maxDim > carrier.oversizeThreshold) {
+          isOversized = true;
+          oversizeMaxDim = maxDim;
+        }
+      }
+
+      if (isOversized) {
+        appliedOversizeSurcharge = carrier.oversizeSurcharge;
+      }
+    }
+
+    const calculatedFinalPrice = parseFloat((totalFinalPrice + marginAmount + hazardSurcharge + appliedOversizeSurcharge).toFixed(2));
 
     return {
       id: carrier.id,
@@ -339,6 +368,9 @@ export default function RateCalculator({
       isCarrierSpecific,
       individualPackagePrices,
       hazardSurcharge,
+      isOversized,
+      oversizeThreshold: carrier.oversizeThreshold,
+      appliedOversizeSurcharge,
       stats: {
         ...overallStats,
         finalPrice: calculatedFinalPrice,
@@ -536,6 +568,12 @@ export default function RateCalculator({
                             <span className="font-mono font-extrabold text-amber-900">+{carrier.hazardSurcharge} ر.س</span>
                           </div>
                         )}
+                        {carrier.isOversized && carrier.appliedOversizeSurcharge > 0 && (
+                          <div className="flex items-center justify-between text-xs bg-orange-50 text-orange-800 p-1.5 rounded font-bold border border-orange-200/55">
+                            <span>⚠️ رسوم أبعاد زائدة (&gt; {carrier.oversizeThreshold} سم):</span>
+                            <span className="font-mono font-extrabold text-orange-900">+{carrier.appliedOversizeSurcharge} ر.س</span>
+                          </div>
+                        )}
                       </>
                     ) : (
                       <>
@@ -562,6 +600,12 @@ export default function RateCalculator({
                             <span className="font-mono font-extrabold text-amber-900">+{carrier.hazardSurcharge} ر.س</span>
                           </div>
                         )}
+                        {carrier.isOversized && carrier.appliedOversizeSurcharge > 0 && (
+                          <div className="flex items-center justify-between text-xs bg-orange-50 text-orange-800 p-1.5 rounded font-bold border border-orange-200/55">
+                            <span>⚠️ رسوم أبعاد زائدة (&gt; {carrier.oversizeThreshold} سم):</span>
+                            <span className="font-mono font-extrabold text-orange-900">+{carrier.appliedOversizeSurcharge} ر.س</span>
+                          </div>
+                        )}
                       </>
                     )
                   ) : (
@@ -583,6 +627,12 @@ export default function RateCalculator({
                         <div className="flex items-center justify-between text-xs bg-amber-50 text-amber-800 p-1.5 rounded border border-amber-200/50 font-sans font-bold">
                           <span className="flex items-center gap-1">⚠️ رسوم بدل خطر:</span>
                           <span className="font-mono text-amber-900 font-extrabold flex items-center shrink-0">+{carrier.hazardSurcharge} ر.س</span>
+                        </div>
+                      )}
+                      {carrier.isOversized && carrier.appliedOversizeSurcharge > 0 && (
+                        <div className="flex items-center justify-between text-xs bg-orange-50 text-orange-805 p-1.5 rounded border border-orange-200/50 font-sans font-bold">
+                          <span className="flex items-center gap-1">⚠️ رسوم أبعاد زائدة (&gt; {carrier.oversizeThreshold} سم):</span>
+                          <span className="font-mono text-orange-900 font-extrabold flex items-center shrink-0">+{carrier.appliedOversizeSurcharge} ر.س</span>
                         </div>
                       )}
                     </>
