@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { User } from '../types';
+import { User, SavedUserRecord } from '../types';
 import { Mail, Shield, User as UserIcon, X, Lock, Eye, EyeOff, Sparkles } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -12,16 +12,17 @@ interface AuthModalProps {
   isOpen: boolean;
   onClose: () => void;
   onLogin: (user: User) => void;
+  userAccounts: SavedUserRecord[];
+  setUserAccounts: (accounts: SavedUserRecord[]) => void;
 }
 
-interface SavedUserRecord {
-  email: string;
-  password?: string;
-  isGoogleUser?: boolean;
-  registeredAt: string;
-}
-
-export default function AuthModal({ isOpen, onClose, onLogin }: AuthModalProps) {
+export default function AuthModal({ 
+  isOpen, 
+  onClose, 
+  onLogin,
+  userAccounts,
+  setUserAccounts
+}: AuthModalProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -43,45 +44,15 @@ export default function AuthModal({ isOpen, onClose, onLogin }: AuthModalProps) 
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
-  // Local state for mocked accounts (persisted in localStorage)
+  // Local state for mocked accounts mapped to props (persisted and synced across all panels/devices)
+  const registeredUsers = userAccounts;
+
   const getLatestUsers = (): SavedUserRecord[] => {
-    const list = localStorage.getItem('shipgate_user_accounts');
-    if (list) {
-      try {
-        return JSON.parse(list);
-      } catch (e) {
-        return [];
-      }
-    }
-    // Pre-seed admin and a customer account
-    const initialSeed: SavedUserRecord[] = [
-      {
-        email: 'shipgate2020@gmail.com',
-        password: 'shipgate2020',
-        registeredAt: new Date().toISOString()
-      },
-      {
-        email: 'mazenphone@gmail.com',
-        password: '123456',
-        registeredAt: new Date().toISOString()
-      }
-    ];
-    localStorage.setItem('shipgate_user_accounts', JSON.stringify(initialSeed));
-    return initialSeed;
+    return userAccounts;
   };
 
-  const [registeredUsers, setRegisteredUsers] = useState<SavedUserRecord[]>(() => getLatestUsers());
-
-  // Reload the absolute latest users from localStorage whenever the modal is opened
-  useEffect(() => {
-    if (isOpen) {
-      setRegisteredUsers(getLatestUsers());
-    }
-  }, [isOpen]);
-
   const saveUsers = (updatedList: SavedUserRecord[]) => {
-    setRegisteredUsers(updatedList);
-    localStorage.setItem('shipgate_user_accounts', JSON.stringify(updatedList));
+    setUserAccounts(updatedList);
   };
 
   const checkIsAdmin = (testEmail: string) => {

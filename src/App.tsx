@@ -15,7 +15,7 @@ import AuthModal from './components/AuthModal';
 import CheckoutModal from './components/CheckoutModal';
 import OrderSuccessModal from './components/OrderSuccessModal';
 import RouteMap from './components/RouteMap';
-import { ShippingRate, User, ShipmentEstimate, ShippingOrder, Carrier, CountryZone, ZoneRate } from './types';
+import { ShippingRate, User, ShipmentEstimate, ShippingOrder, Carrier, CountryZone, ZoneRate, SavedUserRecord, SavedAddress, DiscountCoupon } from './types';
 import { DEFAULT_SHIPPING_RATES, COUNTRIES, DEFAULT_COUNTRY_ZONES, DEFAULT_ZONE_RATES } from './data';
 import {
   Globe,
@@ -325,6 +325,18 @@ export default function App() {
         if (data.shipgate_orders) {
           const parsed = typeof data.shipgate_orders === 'string' ? JSON.parse(data.shipgate_orders) : data.shipgate_orders;
           setOrders(parsed);
+        }
+        if (data.shipgate_user_accounts) {
+          const parsed = typeof data.shipgate_user_accounts === 'string' ? JSON.parse(data.shipgate_user_accounts) : data.shipgate_user_accounts;
+          setUserAccounts(parsed);
+        }
+        if (data.shipgate_global_saved_addresses) {
+          const parsed = typeof data.shipgate_global_saved_addresses === 'string' ? JSON.parse(data.shipgate_global_saved_addresses) : data.shipgate_global_saved_addresses;
+          setGlobalSavedAddresses(parsed);
+        }
+        if (data.shipgate_discount_coupons) {
+          const parsed = typeof data.shipgate_discount_coupons === 'string' ? JSON.parse(data.shipgate_discount_coupons) : data.shipgate_discount_coupons;
+          setCouponsList(parsed);
         }
       }
     };
@@ -844,6 +856,78 @@ export default function App() {
     if (serverDataLoaded) saveKeyToServer('shipgate_orders', orders);
   }, [orders, serverDataLoaded]);
 
+  // 7. Registered user/admin accounts with passwords - centralized and synchronized safely
+  const [userAccounts, setUserAccounts] = useState<SavedUserRecord[]>(() => {
+    const saved = localStorage.getItem('shipgate_user_accounts');
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch (e) {}
+    }
+    // Pre-seed default admin and customer accounts
+    return [
+      {
+        email: 'shipgate2020@gmail.com',
+        password: 'shipgate2020',
+        fullName: 'المدير العام الرئيسي',
+        phone: '0500000000',
+        registeredAt: new Date().toISOString(),
+        status: 'active',
+        notes: 'حساب المدير العام المالي واللوجسيتي المدمج تلقائياً.'
+      },
+      {
+        email: 'mazenphone@gmail.com',
+        password: '123456',
+        fullName: 'مازن الشريفي (صاحب الحساب)',
+        phone: '0508381155',
+        registeredAt: new Date().toISOString(),
+        status: 'active',
+        notes: 'عميل مميز للشركة ومؤسس البوابة - يرجى تسريع تسليم بوليصاته باستمرار.'
+      }
+    ];
+  });
+
+  useEffect(() => {
+    localStorage.setItem('shipgate_user_accounts', JSON.stringify(userAccounts));
+    if (serverDataLoaded) saveKeyToServer('shipgate_user_accounts', userAccounts);
+  }, [userAccounts, serverDataLoaded]);
+
+  // 8. Centralized and cloud-saved address book mapped by email key
+  const [globalSavedAddresses, setGlobalSavedAddresses] = useState<{ [emailKey: string]: SavedAddress[] }>(() => {
+    const saved = localStorage.getItem('shipgate_global_saved_addresses');
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch (e) {}
+    }
+    return {};
+  });
+
+  useEffect(() => {
+    localStorage.setItem('shipgate_global_saved_addresses', JSON.stringify(globalSavedAddresses));
+    if (serverDataLoaded) saveKeyToServer('shipgate_global_saved_addresses', globalSavedAddresses);
+  }, [globalSavedAddresses, serverDataLoaded]);
+
+  // 9. Centralized and cloud-saved discount coupons
+  const [couponsList, setCouponsList] = useState<DiscountCoupon[]>(() => {
+    const saved = localStorage.getItem('shipgate_discount_coupons');
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      } catch (e) {}
+    }
+    return [
+      { code: 'SHIPGATE10', type: 'percentage', value: 10, isActive: true, usageCount: 0, minOrderValue: 40 },
+      { code: 'WELCOMESAR', type: 'fixed', value: 30, isActive: true, usageCount: 0, minOrderValue: 80 }
+    ];
+  });
+
+  useEffect(() => {
+    localStorage.setItem('shipgate_discount_coupons', JSON.stringify(couponsList));
+    if (serverDataLoaded) saveKeyToServer('shipgate_discount_coupons', couponsList);
+  }, [couponsList, serverDataLoaded]);
+
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [selectedCheckoutCarrier, setSelectedCheckoutCarrier] = useState<string>('aramex');
   const [selectedCheckoutPrice, setSelectedCheckoutPrice] = useState<number>(0);
@@ -963,6 +1047,8 @@ export default function App() {
 
               {/* Admin Panel content */}
               <AdminPanel
+                userAccounts={userAccounts}
+                setUserAccounts={setUserAccounts}
                 rates={rates}
                 setRates={setRates}
                 savedShipments={savedShipments}
@@ -1032,6 +1118,8 @@ export default function App() {
                 setHeroDesc={setHeroDesc}
                 heroImage={heroImage}
                 setHeroImage={setHeroImage}
+                couponsList={couponsList}
+                setCouponsList={setCouponsList}
               />
             </motion.div>
           ) : (
@@ -2358,6 +2446,10 @@ export default function App() {
         isBankTransferEnabled={isBankTransferEnabled}
         isCardPaymentEnabled={isCardPaymentEnabled}
         user={user}
+        globalSavedAddresses={globalSavedAddresses}
+        setGlobalSavedAddresses={setGlobalSavedAddresses}
+        globalCouponsList={couponsList}
+        setGlobalCouponsList={setCouponsList}
       />
 
       {/* Lightbox Overlay */}
@@ -2453,6 +2545,8 @@ export default function App() {
         isOpen={isAuthOpen}
         onClose={() => setIsAuthOpen(false)}
         onLogin={handleLogin}
+        userAccounts={userAccounts}
+        setUserAccounts={setUserAccounts}
       />
 
       {/* Order Success Modal - triggers on checkout submission */}

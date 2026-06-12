@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useRef } from 'react';
-import { ShippingRate, ShipmentEstimate, Country, ShippingOrder, Carrier, CountryZone, ZoneRate, DiscountCoupon } from '../types';
+import { ShippingRate, ShipmentEstimate, Country, ShippingOrder, Carrier, CountryZone, ZoneRate, DiscountCoupon, SavedUserRecord } from '../types';
 import {
   COUNTRIES,
   exportRatesToCsv,
@@ -53,6 +53,8 @@ import { motion, AnimatePresence } from 'motion/react';
 import GoogleDriveBackup from './GoogleDriveBackup';
 
 interface AdminPanelProps {
+  userAccounts: SavedUserRecord[];
+  setUserAccounts: React.Dispatch<React.SetStateAction<SavedUserRecord[]>>;
   rates: ShippingRate[];
   setRates: React.Dispatch<React.SetStateAction<ShippingRate[]>>;
   savedShipments: ShipmentEstimate[];
@@ -122,6 +124,8 @@ interface AdminPanelProps {
   setHeroDesc: React.Dispatch<React.SetStateAction<string>>;
   heroImage: string;
   setHeroImage: React.Dispatch<React.SetStateAction<string>>;
+  couponsList: DiscountCoupon[];
+  setCouponsList: React.Dispatch<React.SetStateAction<DiscountCoupon[]>>;
 }
 
 export default function AdminPanel({
@@ -194,8 +198,12 @@ export default function AdminPanel({
   setHeroDesc,
   heroImage,
   setHeroImage,
+  userAccounts,
+  setUserAccounts,
+  couponsList,
+  setCouponsList,
 }: AdminPanelProps) {
-  const [activeTab, setActiveTab] = useState<'rates' | 'zones' | 'orders' | 'shipments' | 'carriers' | 'users' | 'payments' | 'coupons'>('zones');
+  const [activeTab, setActiveTab ] = useState<'rates' | 'zones' | 'orders' | 'shipments' | 'carriers' | 'users' | 'payments' | 'coupons' | 'margins'>('zones');
   const [apiCardExpandedId, setApiCardExpandedId] = useState<string | null>(null);
   const [profitCardExpandedId, setProfitCardExpandedId] = useState<string | null>(null);
   const [hazardCardExpandedId, setHazardCardExpandedId] = useState<string | null>(null);
@@ -276,42 +284,6 @@ export default function AdminPanel({
   const [editOrderWaybillNum, setEditOrderWaybillNum] = useState('');
 
   // ================= ADMIN CUSTOMERS & INVOICES MANAGEMENT STATES =================
-  const [userAccounts, setUserAccounts] = useState<any[]>(() => {
-    const saved = localStorage.getItem('shipgate_user_accounts');
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch (e) {}
-    }
-    const demoAccounts = [
-      {
-        email: 'mazenphone@gmail.com',
-        fullName: 'مازن الشريفي (صاحب الحساب)',
-        phone: '0508381155',
-        registeredAt: '2026-05-20T10:00:00Z',
-        status: 'active',
-        notes: 'عميل مميز للشركة ومؤسس البوابة - يرجى تسريع تسليم بوليصاته باستمرار.'
-      },
-      {
-        email: 'ahmed.saudi@gmail.com',
-        fullName: 'أحمد بن عبد الرحمن الماجد',
-        phone: '0551122334',
-        registeredAt: '2026-05-24T12:30:00Z',
-        status: 'active',
-        notes: 'تاجر عطور من الرياض - يشحن كرتونات وطرود ثقيلة تتجاوز 20 كجم لجدة ومصر.'
-      },
-      {
-        email: 'fatima.jeddah@outlook.com',
-        fullName: 'فاطمة محمد الغامدي',
-        phone: '0544567890',
-        registeredAt: '2026-05-28T15:40:00Z',
-        status: 'active',
-        notes: 'سيدة أعمال متجر أزياء - تشحن هدايا وملابس عبر دي اتش ال كشريك لوجستي مفضل.'
-      }
-    ];
-    localStorage.setItem('shipgate_user_accounts', JSON.stringify(demoAccounts));
-    return demoAccounts;
-  });
 
   const [selectedUserEmail, setSelectedUserEmail] = useState<string | null>(null);
 
@@ -472,22 +444,10 @@ export default function AdminPanel({
     }, 6000);
   };
 
+  // ================= ADMIN MARGINS LIVE PREVIEW DEMO STATE =================
+  const [demoBasePrice, setDemoBasePrice] = useState<number>(100);
+
   // ================= ADMIN DISCOUNT COUPON CODES MANAGEMENT =================
-  const [couponsList, setCouponsList] = useState<DiscountCoupon[]>(() => {
-    const saved = localStorage.getItem('shipgate_discount_coupons');
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return parsed;
-      } catch (e) {}
-    }
-    const initialSeed: DiscountCoupon[] = [
-      { code: 'SHIPGATE10', type: 'percentage', value: 10, isActive: true, usageCount: 0, minOrderValue: 40 },
-      { code: 'WELCOMESAR', type: 'fixed', value: 30, isActive: true, usageCount: 0, minOrderValue: 80 }
-    ];
-    localStorage.setItem('shipgate_discount_coupons', JSON.stringify(initialSeed));
-    return initialSeed;
-  });
 
   const [newCouponCode, setNewCouponCode] = useState('');
   const [newCouponType, setNewCouponType] = useState<'percentage' | 'fixed'>('percentage');
@@ -639,11 +599,6 @@ export default function AdminPanel({
   React.useEffect(() => {
     localStorage.setItem('shipgate_assistant_admins', JSON.stringify(assistantAdmins));
   }, [assistantAdmins]);
-
-  // Persists user accounts
-  React.useEffect(() => {
-    localStorage.setItem('shipgate_user_accounts', JSON.stringify(userAccounts));
-  }, [userAccounts]);
 
   const handleUpdateAdminPassword = (targetEmail: string, newPass: string) => {
     let updated = false;
@@ -1388,13 +1343,18 @@ export default function AdminPanel({
             <span>تغيير كلمة مرور الإدارة 🔑</span>
           </button>
         </div>
+      </div>
 
+      <div className="border-b border-slate-100/60 pb-4 mb-6">
         {/* Tab Selection */}
-        <div className="flex gap-1.5 rounded-xl bg-slate-50 p-1.5 border border-slate-100/60 max-w-fit">
+        <div className="flex flex-wrap gap-1.5 rounded-xl bg-slate-50 p-1.5 border border-slate-100/60 w-full lg:w-auto">
           <button
             id="tab-zones-btn"
             type="button"
-            onClick={() => setActiveTab('zones')}
+            onClick={() => {
+              setActiveTab('zones');
+              setUploadStatus(null);
+            }}
             className={`rounded-lg px-4 py-1.5 text-xs font-bold leading-normal transition-all duration-200 ${
               activeTab === 'zones'
                 ? 'bg-white text-indigo-700 shadow-sm'
@@ -1407,7 +1367,10 @@ export default function AdminPanel({
           <button
             id="tab-orders-btn"
             type="button"
-            onClick={() => setActiveTab('orders')}
+            onClick={() => {
+              setActiveTab('orders');
+              setUploadStatus(null);
+            }}
             className={`rounded-lg px-4 py-1.5 text-xs font-bold leading-normal transition-all duration-200 relative ${
               activeTab === 'orders'
                 ? 'bg-white text-[#163A6E] shadow-sm'
@@ -1423,7 +1386,10 @@ export default function AdminPanel({
           <button
             id="tab-shipments-btn"
             type="button"
-            onClick={() => setActiveTab('shipments')}
+            onClick={() => {
+              setActiveTab('shipments');
+              setUploadStatus(null);
+            }}
             className={`rounded-lg px-4 py-1.5 text-xs font-bold leading-normal transition-all duration-200 ${
               activeTab === 'shipments'
                 ? 'bg-white text-slate-800 shadow-sm'
@@ -1436,7 +1402,10 @@ export default function AdminPanel({
           <button
             id="tab-carriers-btn"
             type="button"
-            onClick={() => setActiveTab('carriers')}
+            onClick={() => {
+              setActiveTab('carriers');
+              setUploadStatus(null);
+            }}
             className={`rounded-lg px-4 py-1.5 text-xs font-bold leading-normal transition-all duration-200 ${
               activeTab === 'carriers'
                 ? 'bg-white text-indigo-700 shadow-sm'
@@ -1447,10 +1416,29 @@ export default function AdminPanel({
           </button>
 
           <button
+            id="tab-margins-btn"
+            type="button"
+            onClick={() => {
+              setActiveTab('margins');
+              setUploadStatus(null);
+            }}
+            className={`rounded-lg px-4 py-1.5 text-xs font-bold leading-normal transition-all duration-200 border ${
+              activeTab === 'margins'
+                ? 'bg-white text-sky-700 border-sky-150 shadow-sm'
+                : 'text-slate-500 hover:text-slate-855 border-transparent'
+            }`}
+          >
+            📈 هوامش الأرباح المضافة ({profitMargin}%)
+          </button>
+
+          <button
             id="tab-users-btn"
             type="button"
-            onClick={() => setActiveTab('users')}
-            className={`rounded-lg px-4 py-1.5 text-xs font-bold leading-normal transition-all duration-200 ${
+            onClick={() => {
+              setActiveTab('users');
+              setUploadStatus(null);
+            }}
+            className={`rounded-lg px-4 py-1.5 text-xs font-bold leading-normal transition-all duration-205 ${
               activeTab === 'users'
                 ? 'bg-white text-emerald-700 shadow-sm'
                 : 'text-slate-500 hover:text-slate-850'
@@ -1462,7 +1450,10 @@ export default function AdminPanel({
           <button
             id="tab-payments-btn"
             type="button"
-            onClick={() => setActiveTab('payments')}
+            onClick={() => {
+              setActiveTab('payments');
+              setUploadStatus(null);
+            }}
             className={`rounded-lg px-4 py-1.5 text-xs font-bold leading-normal transition-all duration-200 ${
               activeTab === 'payments'
                 ? 'bg-white text-amber-700 shadow-sm'
@@ -1475,7 +1466,10 @@ export default function AdminPanel({
           <button
             id="tab-coupons-btn"
             type="button"
-            onClick={() => setActiveTab('coupons')}
+            onClick={() => {
+              setActiveTab('coupons');
+              setUploadStatus(null);
+            }}
             className={`rounded-lg px-4 py-1.5 text-xs font-bold leading-normal transition-all duration-200 ${
               activeTab === 'coupons'
                 ? 'bg-white text-teal-800 shadow-sm border border-teal-100/50'
@@ -3695,6 +3689,233 @@ export default function AdminPanel({
             >
               <span>حفظ وتعميم معلومات الحساب البنكي 💾</span>
             </button>
+          </form>
+        </div>
+      ) : activeTab === 'margins' ? (
+        /* MARGINS & PROFITS SETTINGS SUB-TAB */
+        <div className="space-y-6" dir="rtl">
+          {/* Header Advice Card */}
+          <div className="rounded-2xl border border-sky-100 bg-sky-50/20 p-5 space-y-3">
+            <div className="flex items-start gap-3">
+              <div className="h-10 w-10 rounded-xl bg-sky-500/15 flex items-center justify-center text-sky-600 shrink-0">
+                <TrendingUp className="h-6 w-6" />
+              </div>
+              <div className="space-y-1">
+                <h4 className="text-sm font-black text-slate-800">إدارة هوامش الأرباح المضافة للمنصة والشركات (Mazen Profit Settings)</h4>
+                <p className="text-xs text-slate-500 leading-relaxed font-sans">
+                  هنا يمكنك تفعيل وتحديد هامش الربح المالي لجميع عروض الأسعار المقارنة لعملائك. يمكنك فرض نسبة مئوية عامة للمستفيدين أو تخصيص مبالغ مقطوعة (ثابتة) أو مئوية فريدة لكل شركة ناقلة على حدة (فيدكس، أرامكس، دي إتش إل).
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Interactive Pricing Margin Simulator */}
+          <div className="rounded-2xl border border-indigo-150 bg-indigo-50/5 p-5 space-y-4">
+            <div className="flex items-center justify-between border-b border-indigo-50 pb-3">
+              <h4 className="text-xs font-black text-slate-800 flex items-center gap-2">
+                <Info className="h-4.5 w-4.5 text-indigo-600" />
+                <span>محاكي فوري لاحتساب الأرباح (Live Simulation)</span>
+              </h4>
+              <span className="text-[10px] text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded font-bold uppercase tracking-wider font-mono">تحديث فوري تلقائي</span>
+            </div>
+            
+            <p className="text-[11px] text-slate-500 max-w-2xl leading-normal">
+              أدخل تكلفة شحن أساسية (سعر المصدر الافتراضي) لترى بدقة القيمة المُضافة كربح وصافي السعر النهائي الذي سيظهر للعميل في محرك البحث والفوترة:
+            </p>
+
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-center bg-white p-4 rounded-xl border border-slate-100 shadow-sm font-sans">
+              <div className="space-y-1 md:col-span-1">
+                <label className="block text-[11px] font-black text-slate-700">سعر المصنع/المصدر للتجربة:</label>
+                <div className="relative rounded-lg bg-slate-50 border border-slate-200 p-2 flex items-center">
+                  <input
+                    type="number"
+                    min={1}
+                    value={demoBasePrice}
+                    onChange={(e) => setDemoBasePrice(Math.max(1, parseFloat(e.target.value) || 0))}
+                    className="w-full text-center font-mono font-black text-slate-850 bg-transparent focus:outline-none text-xs"
+                  />
+                  <span className="text-[10px] font-bold text-slate-400 shrink-0">ر.س</span>
+                </div>
+              </div>
+
+              <div className="md:col-span-3 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {carriers.map((carrier) => {
+                  const pType = carrier.profitType || 'percentage';
+                  const pVal = carrier.profitValue !== undefined ? carrier.profitValue : profitMargin;
+                  
+                  // Calculate dynamic added rate
+                  let calculatedProfit = 0;
+                  if (pType === 'fixed') {
+                    calculatedProfit = Number(pVal);
+                  } else {
+                    calculatedProfit = (demoBasePrice * Number(pVal)) / 100;
+                  }
+                  
+                  const finalCustomerPrice = demoBasePrice + calculatedProfit;
+
+                  return (
+                    <div key={`sim-${carrier.id}`} className="p-3 rounded-xl border border-slate-100 bg-slate-50/50 space-y-1.5 hover:shadow-inner transition">
+                      <div className="flex items-center gap-1.5 mb-1 justify-between">
+                        <span className="text-xs font-bold text-slate-800">{carrier.name}</span>
+                        <span className="text-[9px] bg-slate-100 text-slate-400 px-1 py-0.5 rounded uppercase font-mono font-bold">{carrier.id}</span>
+                      </div>
+                      
+                      <div className="text-[10px] text-slate-500 leading-normal font-sans space-y-0.5">
+                        <div className="flex justify-between">
+                          <span>الهامش المطبق:</span>
+                          <span className="font-bold text-slate-750 font-mono">
+                            {pType === 'fixed' ? `${pVal} ر.س` : `${pVal}%`}
+                          </span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>الربح المضاف:</span>
+                          <span className="font-bold text-emerald-600 font-mono">+{calculatedProfit.toFixed(1)} ر.س</span>
+                        </div>
+                        <div className="flex justify-between text-[#163A6E] font-medium font-mono pt-1 border-t border-dashed border-slate-200">
+                          <span>السعر للعميل:</span>
+                          <span className="font-extrabold">{finalCustomerPrice.toFixed(1)} ر.س</span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Form settings */}
+          <form onSubmit={handleSaveProfitSettings} className="rounded-2xl border border-sky-100 bg-gradient-to-br from-white to-sky-50/15 p-6 shadow-sm space-y-5 text-right w-full">
+            <div className="flex items-center justify-between border-b border-sky-100 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="h-9 w-9 rounded-xl bg-sky-600 text-white flex items-center justify-center shadow-sm">
+                  <TrendingUp className="h-5 w-5" />
+                </div>
+                <div>
+                  <h4 className="text-xs font-black text-slate-800">إعدادات هوامش الأرباح المضافة للمنصة والشركات (Mazen Margins)</h4>
+                  <p className="text-[10px] text-slate-400">تعديل النسبة التلقائي والمخصص المفروض عند احتساب عروض الأسعار للعملاء</p>
+                </div>
+              </div>
+            </div>
+
+            {profitSaveMsg && (
+              <div className={`p-4 rounded-xl text-xs font-bold border transition duration-200 shadow-sm ${
+                profitSaveMsg.type === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-red-50 border-red-200 text-red-800'
+              }`}>
+                {profitSaveMsg.text}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              
+              {/* Fallback general margin */}
+              <div className="lg:col-span-4 bg-white p-5 rounded-xl border border-sky-100 space-y-3 shadow-inner">
+                <span className="text-[11px] font-black text-slate-700 block">📢 الهامش الافتراضي للمنصة (الاحتياطي)</span>
+                <p className="text-[10px] text-slate-500 leading-relaxed font-sans">
+                  يُطبق تلقائياً كـ (نسبة مئوية) على أي ناقل شحن لم يتم تحديد هامش مخصص له في الجدول المجاور لشوب قيت.
+                </p>
+                <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl p-2.5 select-none">
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={profitMargin}
+                    onChange={(e) => setProfitMargin(Math.max(0, parseFloat(e.target.value) || 0))}
+                    className="w-full text-center font-mono font-black text-slate-800 bg-transparent focus:outline-none text-sm"
+                    placeholder="15"
+                  />
+                  <span className="text-xs text-slate-400 font-bold shrink-0 border-r pr-2.5">% نسبة</span>
+                </div>
+              </div>
+
+              {/* Per carrier specific configuration */}
+              <div className="lg:col-span-8 bg-white p-5 rounded-xl border border-sky-150/60 space-y-4 w-full">
+                <span className="text-[11px] font-black text-slate-700 block">💼 هوامش الأرباح المخصصة لكل شركة شحن على حدة</span>
+                
+                <div className="space-y-3 max-h-[355px] overflow-y-auto pr-1">
+                  {carriers.map((carrier) => {
+                    const isHex = carrier.color.startsWith('#');
+                    const bgCol = isHex ? carrier.color : '#2563eb';
+                    const pType = carrier.profitType || 'percentage';
+                    const pVal = carrier.profitValue !== undefined ? carrier.profitValue : '';
+
+                    return (
+                      <div key={`profit-setting-${carrier.id}`} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-xl border border-slate-100 bg-slate-50/40 hover:bg-slate-50 transition">
+                        <div className="flex items-center gap-2.5">
+                          <div 
+                            className="h-8.5 w-8.5 rounded-lg flex items-center justify-center text-white font-extrabold text-xs shrink-0 shadow-sm"
+                            style={{ backgroundColor: bgCol }}
+                          >
+                            {carrier.logoChar}
+                          </div>
+                          <div>
+                            <span className="text-xs font-bold text-slate-800 block leading-tight">{carrier.name}</span>
+                            <span className="text-[9px] text-slate-400 font-mono block">معرف: {carrier.id}</span>
+                          </div>
+                        </div>
+
+                        {/* Controls */}
+                        <div className="flex items-center gap-2 self-end sm:self-center">
+                          {/* Type toggle */}
+                          <div className="flex rounded-lg bg-white border p-0.5 shrink-0 font-sans">
+                            <button
+                              type="button"
+                              onClick={() => updateCarrierDetails(carrier.id, { profitType: 'percentage' })}
+                              className={`px-3 py-1 text-[9px] font-bold rounded-md transition ${pType !== 'fixed' ? 'bg-sky-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
+                            >
+                              نسبة (%)
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => updateCarrierDetails(carrier.id, { profitType: 'fixed' })}
+                              className={`px-3 py-1 text-[9px] font-bold rounded-md transition ${pType === 'fixed' ? 'bg-sky-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
+                            >
+                              ثابت (ر.س)
+                            </button>
+                          </div>
+
+                          {/* Value input */}
+                          <div className="flex items-center gap-1 bg-white border rounded-lg p-1.5 w-32">
+                            <input
+                              type="number"
+                              min={0}
+                              value={pVal}
+                              onChange={(e) => {
+                                const val = e.target.value === '' ? undefined : Math.max(0, parseFloat(e.target.value) || 0);
+                                updateCarrierDetails(carrier.id, { profitValue: val });
+                              }}
+                              className="w-full text-center font-mono font-bold text-slate-800 focus:outline-none text-xs"
+                              placeholder={`العام: ${profitMargin}`}
+                            />
+                            <span className="text-[10px] text-slate-400 font-medium shrink-0">
+                              {pType === 'fixed' ? 'ر.س' : '%'}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <p className="text-[9px] text-slate-450 leading-relaxed font-sans">
+                  💡 <strong>ملاحظة هامة:</strong> إذا تركت قيمة هامش الربح لإحدى الشركات فارغة أو 0، فسيعتمد النظام تلقائياً على الهامش الاحتياطي العام للمنصة ({profitMargin}%).
+                </p>
+              </div>
+
+            </div>
+
+            {/* Submit Button */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-4 border-t border-sky-100/60 mt-2">
+              <p className="text-[10px] text-slate-400 leading-normal max-w-md">
+                ⚠️ تأكد من النقر على زر الحفظ لحفظ وتثبيت جميع الهوامش وتعديلات شركات الشحن والشركاء فورياً في محركات البحث ومقارنات الأوزان للعملاء.
+              </p>
+              <button
+                type="submit"
+                className="rounded-xl bg-sky-600 hover:bg-sky-700 active:scale-95 text-white font-extrabold py-3 px-6 text-xs transition duration-200 shadow-sm flex items-center justify-center gap-2 cursor-pointer shrink-0"
+              >
+                <TrendingUp className="h-4 w-4" />
+                <span>حفظ وتعميم عروض وإعدادات الأرباح للعملاء 💾</span>
+              </button>
+            </div>
           </form>
         </div>
       ) : null}

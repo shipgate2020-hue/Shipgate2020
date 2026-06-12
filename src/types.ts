@@ -154,3 +154,15 @@ export interface ZoneRate {
   estimatedDays: string;
 }
 
+export interface SavedUserRecord {
+  email: string;
+  password?: string;
+  fullName?: string;
+  phone?: string;
+  registeredAt: string;
+  status?: string;
+  notes?: string;
+  isGoogleUser?: boolean;
+}
+
+
