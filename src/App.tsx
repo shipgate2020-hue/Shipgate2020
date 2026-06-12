@@ -36,6 +36,7 @@ import {
   PhoneCall,
   Send,
   FileText,
+  Info,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -261,6 +262,7 @@ export default function App() {
         // Sync into state
         if (data.shipgate_admin_whatsapp) setAdminWhatsApp(data.shipgate_admin_whatsapp);
         if (data.shipgate_admin_email) setAdminEmail(data.shipgate_admin_email);
+        if (data.shipgate_google_analytics_id) setGoogleAnalyticsId(data.shipgate_google_analytics_id);
         if (data.shipgate_bank_name) setBankName(data.shipgate_bank_name);
         if (data.shipgate_bank_acc_name) setBankAccountName(data.shipgate_bank_acc_name);
         if (data.shipgate_bank_acc_num) setBankAccountNumber(data.shipgate_bank_acc_num);
@@ -595,9 +597,55 @@ export default function App() {
   // Newly booked order reference for displaying success details and routing to WhatsApp
   const [lastCreatedOrder, setLastCreatedOrder] = useState<ShippingOrder | null>(null);
 
+  // Google Analytics Measurement ID State & Navigation tab selection state
+  const [googleAnalyticsId, setGoogleAnalyticsId] = useState<string>(() => {
+    return localStorage.getItem('shipgate_google_analytics_id') || '';
+  });
+
+  const [currentTab, setCurrentTab] = useState<'calculator' | 'how-it-works' | 'about' | 'faq' | 'contact'>('calculator');
+  const [activeAdSlide, setActiveAdSlide] = useState<number>(0);
+
+  useEffect(() => {
+    localStorage.setItem('shipgate_google_analytics_id', googleAnalyticsId);
+    if (serverDataLoaded) saveKeyToServer('shipgate_google_analytics_id', googleAnalyticsId);
+  }, [googleAnalyticsId, serverDataLoaded]);
+
+  // Automated load check for Google Analytics integration
+  useEffect(() => {
+    if (!googleAnalyticsId || googleAnalyticsId.trim() === '') return;
+    
+    const scriptId = 'google-analytics-script';
+    let script = document.getElementById(scriptId) as HTMLScriptElement;
+    if (!script) {
+      script = document.createElement('script');
+      script.id = scriptId;
+      script.async = true;
+      script.src = `https://www.googletagmanager.com/gtag/js?id=${googleAnalyticsId.trim()}`;
+      document.head.appendChild(script);
+
+      const initScript = document.createElement('script');
+      initScript.id = 'google-analytics-init';
+      initScript.innerHTML = `
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        gtag('js', new Date());
+        gtag('config', '${googleAnalyticsId.trim()}');
+      `;
+      document.head.appendChild(initScript);
+    }
+  }, [googleAnalyticsId]);
+
   // Floating Help Support Chat Widget States
   const [isSupportOpen, setIsSupportOpen] = useState(false);
   const [customSupportMsg, setCustomSupportMsg] = useState('');
+
+  // Auto-rotating timer for active ad brochures
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setActiveAdSlide((prev) => (prev + 1) % 3);
+    }, 6000);
+    return () => clearInterval(timer);
+  }, []);
 
   // 1. Core pricing structure data - loaded from localStorage if custom, else defaults
   const [rates, setRates] = useState<ShippingRate[]>(() => {
@@ -930,6 +978,8 @@ export default function App() {
                 setAdminWhatsApp={setAdminWhatsApp}
                 adminEmail={adminEmail}
                 setAdminEmail={setAdminEmail}
+                googleAnalyticsId={googleAnalyticsId}
+                setGoogleAnalyticsId={setGoogleAnalyticsId}
                 bankName={bankName}
                 setBankName={setBankName}
                 bankAccountName={bankAccountName}
@@ -994,41 +1044,177 @@ export default function App() {
               transition={{ duration: 0.3 }}
               className="space-y-8"
             >
-              {/* Promotional Banner Card at the very top of Customer View */}
-              {promoBannerActive && promoBannerImage && (
+              {/* Promotional Brochures Carousel & Ad Banner Card at the very top of Customer View */}
+              {promoBannerActive && (
                 <motion.div
                   initial={{ opacity: 0, scale: 0.98, y: -10 }}
                   animate={{ opacity: 1, scale: 1, y: 0 }}
                   className="w-full text-right"
                   dir="rtl"
                 >
-                  <div className="relative overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-sm hover:shadow-md transition duration-300">
-                    <a
-                      href={promoBannerLink || undefined}
-                      target={promoBannerLink ? "_blank" : undefined}
-                      rel="noopener noreferrer"
-                      className={promoBannerLink ? "block" : "block cursor-default"}
-                    >
-                      <img 
-                        src={promoBannerImage} 
-                        alt="بروشور ترويجي" 
-                        className="w-full h-auto max-h-[160px] md:max-h-[220px] object-cover rounded-3xl"
-                        referrerPolicy="no-referrer"
-                      />
-                    </a>
-                    {/* Live edit badge helper for Admin */}
-                    {user?.isAdmin && (
+                  <div className="relative overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-xl hover:shadow-2xl transition-all duration-350 p-1">
+                    {/* Carousel slides container */}
+                    <div className="relative h-[250px] sm:h-[280px] md:h-[320px] w-full overflow-hidden rounded-2xl bg-slate-950">
+                      {[
+                        {
+                          img: "/src/assets/images/shipgate_promo_banner_1781288890720.jpg",
+                          title: "بوابة ShipGate لتبسيط واستقرار عمليات الشحن الفوري 🚀",
+                          subtitle: "احسب وزنك الحجمي تلقائياً وقارن بين أسعار كبرى شركات الشحن (أرامكس، فيدكس، دي إتش إل) بجانب واحد وبأسعار الموزعين الممتازة المخفضة.",
+                          badge: "حاسبة المقارنة الذكية",
+                          badgeBg: "bg-blue-600",
+                          link: "#shipgate-portal-tabs"
+                        },
+                        {
+                          img: "https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&q=80&w=1200&h=400",
+                          title: "سرعة، موثوقية وبوليصة جاهزة خلال ساعة زمن فقط! ⏱️",
+                          subtitle: "عقود شحن لوجستية مرنة مع جدولة مجانية للمناديب لاستلام طرودك من مقر سكنك أو عملك مباشرة دون أي عناء لحماية وتوفير وقتك بالكامل.",
+                          badge: "عروض الحجز السريعة",
+                          badgeBg: "bg-emerald-600",
+                          link: "#shipgate-portal-tabs"
+                        },
+                        {
+                          img: "https://images.unsplash.com/photo-1578575437130-527eed3abbec?auto=format&fit=crop&q=80&w=1200&h=400",
+                          title: "شركاء النجاح تحت سقف واحد: أرامكس، فيدكس، دي إتش إل، سمسا، وفاستلو 🌍",
+                          subtitle: "حلول تخديم متكاملة محلياً ودولياً للمتاجر الإلكترونية والأفراد المبتدئين مع خدمات التحقق السريعة ودعم فني متواصل عبر الواتساب.",
+                          badge: "شبكة الشركاء المعتمدين",
+                          badgeBg: "bg-amber-600",
+                          link: "#shipgate-portal-tabs"
+                        }
+                      ].map((slide, idx) => (
+                        <div
+                          key={idx}
+                          className={`absolute inset-0 transition-all duration-700 ease-in-out ${
+                            activeAdSlide === idx 
+                              ? 'opacity-100 z-10 scale-100 pointer-events-auto' 
+                              : 'opacity-0 z-0 scale-95 pointer-events-none'
+                          }`}
+                        >
+                          <img
+                            src={slide.img}
+                            alt={slide.title}
+                            className="h-full w-full object-cover opacity-60 brightness-75 rounded-2xl"
+                            referrerPolicy="no-referrer"
+                          />
+                          {/* Elegant semi-transparent bottom overlay for perfect visual contrast */}
+                          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950 via-slate-900/70 to-transparent p-6 sm:p-8 flex flex-col justify-end space-y-2 select-none">
+                            <div className="flex items-center gap-2">
+                              <span className={`${slide.badgeBg} text-white text-[10px] sm:text-xs font-black uppercase tracking-wider px-3 py-1 rounded-full shadow-sm`}>
+                                {slide.badge}
+                              </span>
+                              <span className="text-[10px] sm:text-xs text-white/70 font-semibold">
+                                عرض ترويجي نشط {idx + 1}/3
+                              </span>
+                            </div>
+                            <h3 className="text-sm sm:text-lg md:text-xl font-bold text-white tracking-tight drop-shadow-sm font-sans">
+                              {slide.title}
+                            </h3>
+                            <p className="text-xs sm:text-sm text-slate-200/90 leading-relaxed max-w-3xl font-sans font-light drop-shadow-sm">
+                              {slide.subtitle}
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+
+                      {/* Manual Carousel Next/Prev Controls */}
                       <button
                         type="button"
-                        onClick={() => setShowAdminPanel(true)}
-                        className="absolute top-3 left-3 bg-slate-900/80 hover:bg-slate-900 text-white rounded-full px-3 py-1.5 text-[10px] font-black border border-white/10 flex items-center gap-1 transition select-none cursor-pointer"
+                        onClick={() => setActiveAdSlide((prev) => (prev === 0 ? 2 : prev - 1))}
+                        className="absolute left-4 top-1/2 -translate-y-1/2 z-20 h-9 w-9 bg-black/40 hover:bg-black/60 text-white rounded-full flex items-center justify-center transition border border-white/15 cursor-pointer backdrop-blur-xs select-none"
+                        aria-label="Previous Brochure"
                       >
-                        <span>تعديل البروشور النشط ⚙️</span>
+                        🪶
                       </button>
-                    )}
+                      <button
+                        type="button"
+                        onClick={() => setActiveAdSlide((prev) => (prev + 1) % 3)}
+                        className="absolute right-4 top-1/2 -translate-y-1/2 z-20 h-9 w-9 bg-black/40 hover:bg-black/60 text-white rounded-full flex items-center justify-center transition border border-white/15 cursor-pointer backdrop-blur-xs select-none"
+                        aria-label="Next Brochure"
+                      >
+                        ⚡
+                      </button>
+
+                      {/* Carousel Indicator Dots */}
+                      <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex gap-1.5 select-none">
+                        {[0, 1, 2].map((i) => (
+                          <button
+                            key={i}
+                            type="button"
+                            onClick={() => setActiveAdSlide(i)}
+                            className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${
+                              activeAdSlide === i ? 'w-5 bg-white' : 'w-2 bg-white/40'
+                            }`}
+                          />
+                        ))}
+                      </div>
+
+                      {/* Admin edit badge helper */}
+                      {user?.isAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => setShowAdminPanel(true)}
+                          className="absolute top-3 left-3 bg-slate-900/90 hover:bg-slate-900 text-white rounded-full px-3 py-1.5 text-[10px] font-black border border-white/10 flex items-center gap-1 transition select-none cursor-pointer z-20"
+                        >
+                          <span>إدارة بوابات البروشور والأسعار ⚙️</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </motion.div>
               )}
+
+              {/* Trusted Shipping Carrier Marks (دي اتش ال، فيدكس، أرامكس، سمسا، فاستلو) */}
+              <div dir="rtl" className="bg-slate-50 border border-slate-200/60 p-5 rounded-3xl space-y-3.5 shadow-sm text-right">
+                <div className="flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full bg-blue-600 animate-pulse"></span>
+                  <h3 className="text-xs font-black text-slate-800 tracking-wide font-sans">
+                    الناقلون المعتمدون وشبكة الربط اللوجستي الفوري:
+                  </h3>
+                </div>
+
+                <div className="grid grid-cols-2 md:grid-cols-5 gap-3.5 select-none text-center">
+                  {/* DHL Logo */}
+                  <div className="bg-white border border-slate-200/90 hover:border-[#ffcc00] p-3 rounded-2xl flex flex-col items-center justify-center h-20 transition duration-300 shadow-3xs group cursor-pointer">
+                    <div className="text-xs font-black text-[#ffcc00] tracking-wider font-mono scale-105 group-hover:scale-110 transition duration-300">
+                      DHL
+                    </div>
+                    <span className="text-[10px] font-black font-sans text-slate-500 mt-1">دي اتش ال إكسبريس</span>
+                  </div>
+
+                  {/* FedEx Logo */}
+                  <div className="bg-white border border-slate-200/90 hover:border-[#4d148c] p-3 rounded-2xl flex flex-col items-center justify-center h-20 transition duration-300 shadow-3xs group cursor-pointer">
+                    <div className="flex font-mono text-xs font-black tracking-tighter scale-105 group-hover:scale-110 transition duration-300">
+                      <span className="text-[#4d148c]">Fed</span>
+                      <span className="text-[#ff6600]">Ex</span>
+                    </div>
+                    <span className="text-[10px] font-black font-sans text-slate-500 mt-1">فيدكس للشحن الدولي</span>
+                  </div>
+
+                  {/* Aramex Logo */}
+                  <div className="bg-white border border-slate-200/90 hover:border-[#eb1c24] p-3 rounded-2xl flex flex-col items-center justify-center h-20 transition duration-300 shadow-3xs group cursor-pointer">
+                    <div className="text-xs font-black text-[#eb1c24] tracking-wider font-mono scale-105 group-hover:scale-110 transition duration-300">
+                      aramex
+                    </div>
+                    <span className="text-[10px] font-black font-sans text-slate-500 mt-1">أرامكس الاقتصادي السلس</span>
+                  </div>
+
+                  {/* SMSA Express Logo */}
+                  <div className="bg-white border border-slate-200/90 hover:border-[#0056b3] p-3 rounded-2xl flex flex-col items-center justify-center h-20 transition duration-300 shadow-3xs group cursor-pointer">
+                    <div className="flex items-center gap-1 scale-105 group-hover:scale-110 transition duration-300">
+                      <span className="text-xs font-black text-[#0056b3] font-mono">SMSA</span>
+                      <div className="w-1.5 h-1.5 rounded-full bg-orange-500"></div>
+                    </div>
+                    <span className="text-[10px] font-black font-sans text-slate-500 mt-1">سمسا إكسبريس</span>
+                  </div>
+
+                  {/* Fastlo Logo */}
+                  <div className="bg-white border border-slate-200/90 hover:border-orange-600 p-3 rounded-2xl flex flex-col items-center justify-center h-20 transition duration-300 shadow-3xs group cursor-pointer col-span-2 md:col-span-1">
+                    <div className="text-xs font-black text-orange-600 tracking-widest font-mono scale-105 group-hover:scale-110 transition duration-300">
+                      FASTLO
+                    </div>
+                    <span className="text-[10px] font-black font-sans text-slate-500 mt-1">فاستلو شحن محلي سريع</span>
+                  </div>
+                </div>
+              </div>
 
               {/* Hero Banner Grid section */}
               <div id="customer-hero-banner-section" className="relative overflow-hidden rounded-3xl bg-slate-900 border border-slate-800 text-white shadow-2xl shadow-slate-950/20" dir="rtl">
@@ -1121,7 +1307,82 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Customer Orders Tracking Section */}
+              {/* Premium Interactive Portal Tabs bar */}
+              <div id="shipgate-portal-tabs" dir="rtl" className="bg-white border border-slate-100 p-2 rounded-2xl shadow-xs flex flex-wrap gap-1.5 sm:gap-2 justify-center items-center my-6">
+                <button
+                  type="button"
+                  id="tab-calculator-nav-btn"
+                  onClick={() => setCurrentTab('calculator')}
+                  className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all duration-300 select-none cursor-pointer ${
+                    currentTab === 'calculator'
+                      ? 'bg-blue-600 text-white shadow-md shadow-blue-500/10'
+                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent'
+                  }`}
+                >
+                  <Package className="h-4 w-4" />
+                  <span>حاسبة الشحن ومقارنة الأسعار</span>
+                </button>
+
+                <button
+                  type="button"
+                  id="tab-how-it-works-nav-btn"
+                  onClick={() => setCurrentTab('how-it-works')}
+                  className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all duration-300 select-none cursor-pointer ${
+                    currentTab === 'how-it-works'
+                      ? 'bg-blue-600 text-white shadow-md shadow-blue-500/10'
+                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent'
+                  }`}
+                >
+                  <Compass className="h-4 w-4" />
+                  <span>كيف تعمل الخدمة؟</span>
+                </button>
+
+                <button
+                  type="button"
+                  id="tab-about-nav-btn"
+                  onClick={() => setCurrentTab('about')}
+                  className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all duration-300 select-none cursor-pointer ${
+                    currentTab === 'about'
+                      ? 'bg-blue-600 text-white shadow-md shadow-blue-500/10'
+                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent'
+                  }`}
+                >
+                  <Info className="h-4 w-4" />
+                  <span>من نحن ورؤيتنا</span>
+                </button>
+
+                <button
+                  type="button"
+                  id="tab-faq-nav-btn"
+                  onClick={() => setCurrentTab('faq')}
+                  className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all duration-300 select-none cursor-pointer ${
+                    currentTab === 'faq'
+                      ? 'bg-blue-600 text-white shadow-md shadow-blue-500/10'
+                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent'
+                  }`}
+                >
+                  <HelpCircle className="h-4 w-4" />
+                  <span>الأسئلة الشائعة</span>
+                </button>
+
+                <button
+                  type="button"
+                  id="tab-contact-nav-btn"
+                  onClick={() => setCurrentTab('contact')}
+                  className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all duration-300 select-none cursor-pointer ${
+                    currentTab === 'contact'
+                      ? 'bg-blue-600 text-white shadow-md shadow-blue-500/10'
+                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent'
+                  }`}
+                >
+                  <MessageSquare className="h-4 w-4" />
+                  <span>اتصل بنا</span>
+                </button>
+              </div>
+
+              {currentTab === 'calculator' && (
+                <div key="calculator-tab-view" className="space-y-8 w-full flex flex-col">
+                  {/* Customer Orders Tracking Section */}
               {user && orders.filter(o => o.userEmail === user.email).length > 0 && (
                 <div className="rounded-3xl border border-slate-150 bg-white p-6 shadow-sm space-y-4" dir="rtl">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-100 pb-3 gap-2">
@@ -1756,7 +2017,327 @@ export default function App() {
                 profitMargin={profitMargin}
                 packages={estimate.packages}
               />
+            </div>
+          )}
+
+          {/* How It Works Pages / كيف تعمل الخدمة */}
+          {currentTab === 'how-it-works' && (
+            <motion.div
+              key="tab-how-it-works-view"
+              initial={{ opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -15 }}
+              transition={{ duration: 0.3 }}
+              className="space-y-8 text-right bg-white border border-slate-100 rounded-3xl p-6 sm:p-10 shadow-sm w-full"
+              dir="rtl"
+            >
+              <div className="max-w-3xl mx-auto text-center space-y-3 mb-10">
+                <span className="bg-blue-50 text-blue-700 text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full border border-blue-100">
+                  سهولة الاستخدام مطلقة
+                </span>
+                <h2 className="text-2xl font-black text-slate-800 font-sans">كيف تعمل بوابة شوب قيت في 3 خطوات بسيطة؟</h2>
+                <p className="text-xs text-slate-500 leading-relaxed max-w-xl mx-auto font-sans">
+                  صممنا البوابة لتذليل عقبات التسعير والشحن اللوجستي وتزويدك ببيئة مقارنة لحظية متكاملة لربط كافة طرودك بالناقل المناسب بأعلى درجة من التوفير والذكاء.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-8 relative">
+                {/* Decorative connecting line for desktop flow */}
+                <div className="hidden md:block absolute top-1/2 left-16 right-16 h-0.5 bg-slate-100 -z-10 transform -translate-y-1/2"></div>
+                
+                {/* Step 1 */}
+                <div className="bg-slate-50/50 border border-slate-200 p-6 rounded-2xl relative space-y-4 shadow-2xs hover:bg-white transition duration-300">
+                  <div className="absolute -top-4 right-6 h-8 w-8 bg-blue-600 text-white rounded-full flex items-center justify-center font-black text-xs shadow-md shadow-blue-500/20">
+                    1
+                  </div>
+                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+                    <Package className="h-6 w-6" />
+                  </div>
+                  <h3 className="text-sm font-black text-slate-800">1. قارن الأسعار فورياً (Compare)</h3>
+                  <p className="text-xs text-slate-500 leading-relaxed font-sans">
+                    أدخل طول وعرض ووزن وارتفاع كرتون الشحنة في حاسبة الأسعار الرقمية. سيقوم المحرك الذكي بحساب الوزن الحجمي فورياً ومقارنة أسعار كبرى شركات الشحن (أرامكس، فيدكس، دي إتش إل) بجانب واحد وبأسعار الموزعين المخفضة.
+                  </p>
+                </div>
+
+                {/* Step 2 */}
+                <div className="bg-slate-50/50 border border-slate-200 p-6 rounded-2xl relative space-y-4 shadow-2xs hover:bg-white transition duration-300">
+                  <div className="absolute -top-4 right-6 h-8 w-8 bg-blue-600 text-white rounded-full flex items-center justify-center font-black text-xs shadow-md shadow-blue-500/20">
+                    2
+                  </div>
+                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                    <FileText className="h-6 w-6" />
+                  </div>
+                  <h3 className="text-sm font-black text-slate-800">2. احجز واطلب الشحن (Order)</h3>
+                  <p className="text-xs text-slate-500 leading-relaxed font-sans">
+                    اختر العرض اللوجستي الأمثل لعملك، وقم بتعبئة تفاصيل المستلم ومحتويات الشحنة بمرونة. أكد حجزك إما بالدفع الإلكتروني أو برفع صورة التحويل البنكي لحساب شركة شوب قيت لتأكيد الحوالة إدارياً في ثوانٍ.
+                  </p>
+                </div>
+
+                {/* Step 3 */}
+                <div className="bg-slate-50/50 border border-slate-200 p-6 rounded-2xl relative space-y-4 shadow-2xs hover:bg-white transition duration-300">
+                  <div className="absolute -top-4 right-6 h-8 w-8 bg-blue-600 text-white rounded-full flex items-center justify-center font-black text-xs shadow-md shadow-blue-500/20">
+                    3
+                  </div>
+                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+                    <ShieldCheck className="h-6 w-6" />
+                  </div>
+                  <h3 className="text-sm font-black text-slate-800">3. استلم واطبع البوليصة (Receive Label)</h3>
+                  <p className="text-xs text-slate-500 leading-relaxed font-sans">
+                    بمجرد التحقق، سيتم إصدار بوليصة الشحن والباركود الخاص بشحنتك خلال ساعة زمن وبشكل آمن، مع جدولة المندوب التلقائية للاستلام من باب بيتك لتوفير جهدك ووقتك بالكامل.
+                  </p>
+                </div>
+              </div>
+
+              <div className="pt-6 border-t border-slate-100 flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => { setCurrentTab('calculator'); window.scrollTo({top: 0, behavior: 'smooth'}); }}
+                  className="px-6 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black transition shadow-lg shadow-blue-500/20 flex items-center gap-2 cursor-pointer"
+                >
+                  <span>جرب حاسبة المقارنة المباشرة الآن ⚡</span>
+                </button>
+              </div>
             </motion.div>
+          )}
+
+          {/* About Page / من نحن */}
+          {currentTab === 'about' && (
+            <motion.div
+              key="tab-about-view"
+              initial={{ opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -15 }}
+              transition={{ duration: 0.3 }}
+              className="space-y-8 text-right bg-white border border-slate-100 rounded-3xl p-6 sm:p-10 shadow-sm w-full"
+              dir="rtl"
+            >
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center w-full">
+                <div className="lg:col-span-7 space-y-4">
+                  <span className="bg-sky-50 text-sky-700 text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full border border-sky-100 inline-block font-sans">
+                    منظومة الشحن الذكي الآمن
+                  </span>
+                  <h2 className="text-2xl font-black text-slate-800 font-sans leading-snug">بوابة ShipGate لتمكين المتاجر والأفراد من مقارنة واقتناص أفضل عروض الشحن</h2>
+                  <p className="text-xs text-slate-500 leading-relaxed font-sans">
+                    نحن في <strong className="text-slate-800">شوب قيت (ShipGate)</strong> نؤمن بأن الخدمات اللوجستية وعمليات الشحن يجب أن تكون شفافة وعادلة وسهلة الوصول للجميع. انطلقنا برؤية واضحة تهدف إلى خلق بيئة مقارنة تفاعلية تتيح لعملائنا فرصة المنافسة الكاملة بين كبرى شركات الشحن العالمية والمحلية والوصول الفوري لأفضل الخصومات وأوفر الأسعار المناسبة لجميع أنواع الطرود.
+                  </p>
+                  <p className="text-xs text-slate-500 leading-relaxed font-sans">
+                    سواء كنت تشحن هدية عائلية بسيطة، أو تدير سلة لوجستية لمتجر إلكتروني، فإن مهمتنا هي تسهيل مقارنة العروض المتوفرة تحت سقف واحد واحتساب الوزن الحجمي بدقة متناهية، لنضمن لك اقتناص العرض الأوفر وتفادي أي تكاليف مباغتة بمصداقية لامتناهية وشفافية كاملة.
+                  </p>
+
+                  <div className="grid grid-cols-2 gap-4 pt-4 select-none">
+                    <div className="border border-slate-100 rounded-2xl p-4 bg-slate-50/35">
+                      <span className="text-2xl font-black font-mono text-blue-600 block leading-none mb-1">100%</span>
+                      <span className="text-[10px] font-bold text-slate-600">شفافية بالتسعير والرسوم الصفرية ومقاومة الوزن الحجمي</span>
+                    </div>
+                    <div className="border border-slate-100 rounded-2xl p-4 bg-slate-50/35">
+                      <span className="text-2xl font-black font-mono text-emerald-600 block leading-none mb-1">+٥٠,٠٠٠</span>
+                      <span className="text-[10px] font-bold text-slate-600">بوليصة شحن تم توليدها وتسليمها بأمان</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="lg:col-span-5 space-y-4 bg-slate-900 border border-slate-800 text-white rounded-3xl p-6 sm:p-8 relative overflow-hidden shadow-xl w-full">
+                  {/* Elegant trust badge container */}
+                  <div className="absolute -top-12 -left-12 h-44 w-44 bg-white/5 rounded-full blur-xl pointer-events-none"></div>
+                  <h3 className="text-sm font-black border-b border-white/15 pb-3 font-sans">ركائز ثقتنا وخدمتنا المستمرة:</h3>
+                  <ul className="space-y-4 pt-1 text-xs font-sans">
+                    <li className="flex gap-2 items-start">
+                      <div className="h-5 w-5 bg-emerald-500/20 text-emerald-400 rounded-full flex items-center justify-center shrink-0 mt-0.5">✓</div>
+                      <div>
+                        <strong className="text-white block font-bold">تسعير شفاف مسبق</strong>
+                        <span className="text-white/70 text-[11px] leading-tight block">لا توجد رسوم مخفية مباغتة، احسب وقارن أسعار Aramex و FedEx و DHL فورياً.</span>
+                      </div>
+                    </li>
+                    <li className="flex gap-2 items-start">
+                      <div className="h-5 w-5 bg-emerald-500/20 text-emerald-400 rounded-full flex items-center justify-center shrink-0 mt-0.5">✓</div>
+                      <div>
+                        <strong className="text-white block font-bold">نظام محمي وآمن</strong>
+                        <span className="text-white/70 text-[11px] leading-tight block">جميع بيانات العملاء، طلبات الشحن وتأكيد الحوالات تجري بموثوقية وتدقيق دقيق.</span>
+                      </div>
+                    </li>
+                    <li className="flex gap-2 items-start">
+                      <div className="h-5 w-5 bg-emerald-500/20 text-emerald-400 rounded-full flex items-center justify-center shrink-0 mt-0.5">✓</div>
+                      <div>
+                        <strong className="text-white block font-bold">دعم كفء على مدار الساعة</strong>
+                        <span className="text-white/70 text-[11px] leading-tight block">فريق دعم شوب قيت متواجد دائماً لمساعدتك عبر الواتساب والبريد الإلكتروني للرد على أي طارئ.</span>
+                      </div>
+                    </li>
+                  </ul>
+                </div>
+              </div>
+            </motion.div>
+          )}
+
+          {/* FAQ Page / الأسئلة الشائعة */}
+          {currentTab === 'faq' && (
+            <motion.div
+              key="tab-faq-view"
+              initial={{ opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -15 }}
+              transition={{ duration: 0.3 }}
+              className="space-y-6 text-right bg-white border border-slate-100 rounded-3xl p-6 sm:p-10 shadow-sm w-full"
+              dir="rtl"
+            >
+              <div className="max-w-2xl mx-auto text-center space-y-3 mb-6">
+                <span className="bg-emerald-50 text-emerald-700 text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full border border-emerald-100">
+                  مستودع المعرفة والحلول
+                </span>
+                <h2 className="text-2xl font-black text-slate-800 font-sans">هل لديك استفسار؟ اطلع على الأجوبة الشائعة</h2>
+                <p className="text-xs text-slate-500 leading-relaxed font-sans">
+                  جمعنا لك قائمة بأدق الاستفسارات وأوجز الإجابات اللازمة لتنطلق في رحلة شحن آمنة وخالية من المتاعب.
+                </p>
+              </div>
+
+              {/* Simple Client-side FAQ search box */}
+              <div className="max-w-md mx-auto mb-8 w-full">
+                <input
+                  type="text"
+                  placeholder="ابحث عن سؤالك هنا... (مثال: دفع، بوليصة، كرتون)"
+                  onChange={(e) => {
+                    const query = e.target.value.toLowerCase();
+                    const items = document.querySelectorAll('.faq-item-card');
+                    items.forEach((item) => {
+                      const text = item.getAttribute('data-search-text') || '';
+                      if (text.includes(query)) {
+                        item.classList.remove('hidden');
+                      } else {
+                        item.classList.add('hidden');
+                      }
+                    });
+                  }}
+                  className="w-full rounded-2xl border border-slate-205 bg-slate-50 py-3 px-4 text-xs font-sans text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white transition"
+                />
+              </div>
+
+              <div className="space-y-4 max-w-3xl mx-auto w-full">
+                {[
+                  {
+                    q: "كم يستغرق إصدار بوليصة الشحن الخاصة بي؟",
+                    a: "سيتم إصدار البوليصة وتظهر بحسابك على شوب قيت خلال ساعة زمن كحد أقصى بعد التحقق الإداري من الحوالة أو نجاح الدفع المباشر، يليها جدولة مناديب شركات الشحن لاستلام الطرود من باب موقعكم تلقائياً لتوفير وقتكم.",
+                    key: "كم يستغرق اصدار بوليصة الشحن الخاصة بي دفع بوليصة تأكيد ساعة زمن"
+                  },
+                  {
+                    q: "ما هي وسائل الدفع المدعومة في شوب قيت؟",
+                    a: "في الوقت الحالي، نقبل الدفع عبر التحويل البنكي لحساباتنا المصرفية المعتمدة والمبينة عند إتمام الطلب، وقريباً جداً سيتم إتاحة وتفعيل الدفع الإلكتروني المباشر بالبطاقة (مدى، فيزا، ماستركارد) لتسهيل المعاملات اللوجستية لكم.",
+                    key: "ما هي وسائل الدفع المدعومة في شوب قيت تحويل بنكي حسابات قريبا بطاقات مدى فيزا"
+                  },
+                  {
+                    q: "كيف يقاس ويحتسب الوزن الحجمي بدقة لتفادي الفروقات؟",
+                    a: "الوزن الحجمي يحتسب بمعادلة ضرب أبعاد الكرتون بالسم (الطول × العرض × الارتفاع) ثم قسمتها على معامل الكثافة 505 لإنش أو 5000 لسم. يتم مقارنته مع الوزن الفعلي على الميزان ويسعّر الناقل تلقائياً على الوزن الأثقل لحجز مسار الطائرة.",
+                    key: "كيف يقاس ويحتسب الوزن الحجمي بدقة ابعاد كشكول ميزان"
+                  },
+                  {
+                    q: "هل توجد رسوم إضافية للكرتون أو الأجحام العملاقة الكرتونية؟",
+                    a: "نعم، شركات الشحن تفرض رسوم إضافية للأوزان الكبيرة جداً وتسمى (Oversize Dimension Surcharge) إذا تجاوز أحد الأبعاد العتبة المحددة (Threshold). المحرك يقوم باحتسابها وإدخالها تلقائياً بالريال بالفاتورة لضمان تطابق الفاتورة الحقيقية.",
+                    key: "هل توجد رسوم اضافية للكرتون عتبة وزن ثقيل حجم كبير"
+                  },
+                  {
+                    q: "كيف يتم استلام الشحنة من مكتبي أو منزلي؟",
+                    a: "عند اكتمال حجز بوليصتك، يمكنك تسليم الكرتونة مع البوليصة الملصقة لأقرب فرع للشركة المختارة، أو النقر على جدولة بيكاب ليقوم مندوب الشركة (أرامكس، DHL أو فيدكس) بزيارة مقركم المسجل واستلام طرودكم مباشرة.",
+                    key: "كيف يتم استلام الشحنة من مكتبي بيكاب مندوب تسليم فروع"
+                  }
+                ].map((faq, index) => {
+                  return (
+                    <div 
+                      key={index} 
+                      className="faq-item-card border border-slate-150 rounded-2xl overflow-hidden hover:border-slate-300 transition duration-300 bg-slate-50/30 w-full"
+                      data-search-text={faq.key.toLowerCase()}
+                    >
+                      <details className="group w-full">
+                        <summary className="flex items-center justify-between p-5 font-black text-slate-800 text-xs sm:text-sm list-none cursor-pointer focus:outline-none w-full font-sans">
+                          <span>{faq.q}</span>
+                          <span className="transition duration-300 group-open:rotate-180 text-blue-600">
+                            ▼
+                          </span>
+                        </summary>
+                        <div className="px-5 pb-5 pt-1 text-xs text-slate-500 leading-relaxed border-t border-slate-100 bg-white font-sans">
+                          {faq.a}
+                        </div>
+                      </details>
+                    </div>
+                  );
+                })}
+              </div>
+            </motion.div>
+          )}
+
+          {/* Contact Page / اتصل بنا */}
+          {currentTab === 'contact' && (
+            <motion.div
+              key="tab-contact-view"
+              initial={{ opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -15 }}
+              transition={{ duration: 0.3 }}
+              className="max-w-4xl mx-auto space-y-8 text-center w-full"
+              dir="rtl"
+            >
+              {/* Main Greeting / Call to Action */}
+              <div className="bg-white border border-slate-100 p-8 sm:p-10 rounded-3xl shadow-sm space-y-4 w-full">
+                <span className="bg-blue-50 text-blue-700 text-[10px] font-black uppercase tracking-wider px-4 py-1.5 rounded-full border border-blue-100 inline-block font-sans">
+                  قنوات التواصل المباشرة والآمنة
+                </span>
+                <h2 className="text-2xl font-black text-slate-800 font-sans leading-snug">يسعدنا تواصلكم المباشر معنا دائماً 👋</h2>
+                <p className="text-xs sm:text-sm text-slate-500 leading-relaxed font-sans max-w-2xl mx-auto">
+                  لديك استفسار لوجستي، أو تبحث عن تسعيرة مخصصة وخصومات للمتاجر الإلكترونية والكميات الضخمة؟ قمنا بتسهيل التواصل وتمرير استفساراتكم مباشرة إلى فريق المبيعات والخدمة المختص عبر القنوات المباشرة التالية لخدمتكم بأسرع وقت ممكن وبدون تعقيد النماذج.
+                </p>
+              </div>
+
+              {/* Direct Channels Cards Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 w-full text-right">
+                {/* WhatsApp Direct card */}
+                <div className="bg-emerald-50/40 border border-emerald-100 p-8 rounded-3xl space-y-4 transform hover:scale-[1.01] transition duration-200 flex flex-col justify-between w-full shadow-sm">
+                  <div className="space-y-4">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-500 text-white shadow-md shadow-emerald-500/20">
+                      <Send className="h-6 w-6" />
+                    </div>
+                    <div className="space-y-1.5">
+                      <h3 className="text-base font-black text-emerald-950 font-sans">محادثة فورية عبر الواتساب (WhatsApp)</h3>
+                      <p className="text-xs text-slate-600 leading-relaxed font-sans">
+                        للحصول على استجابة فورية، تنسيق الحوالات وتأكيد حجز بوليصتك، تواصل مع فريق الدعم الفني والمبيعات عبر فتح دردشة آمنة وبنقرة زر واحدة.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const cleanPhone = adminWhatsApp.replace(/[\s\+\-]/g, '');
+                      const defaultMsg = 'مرحباً بوابة شوب قيت، لدي استفسار بخصوص شحنة أو تسعيرة لوجستية مخصصة.';
+                      window.open(`https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(defaultMsg)}`, '_blank', 'noreferrer,noopener');
+                    }}
+                    className="w-full rounded-2xl bg-[#25D366] hover:bg-[#20ba59] text-white py-3 font-extrabold transition text-xs flex items-center justify-center gap-2 cursor-pointer shadow-sm font-sans mt-4"
+                  >
+                    <Send className="h-4 w-4 text-white" />
+                    <span>تحدث معنا عبر الواتساب الآن 🌸</span>
+                  </button>
+                </div>
+
+                {/* Email Direct Card */}
+                <div className="bg-blue-50/20 border border-blue-100 p-8 rounded-3xl space-y-4 transform hover:scale-[1.01] transition duration-200 flex flex-col justify-between w-full shadow-sm">
+                  <div className="space-y-4">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#163A6E] text-white shadow-md shadow-[#163A6E]/20">
+                      <MessageSquare className="h-6 w-6" />
+                    </div>
+                    <div className="space-y-1.5">
+                      <h3 className="text-base font-black text-slate-900 font-sans">مراسلة البريد الإلكتروني الرسمي (Email)</h3>
+                      <p className="text-xs text-slate-600 leading-relaxed font-sans">
+                        نستقبل مقترحات أعمال الربط اللوجستي المتكامل، وعقود المتاجر، وعروض الأسعار المخصصة والكميات على بريدنا المعتمد على مدار الساعة.
+                      </p>
+                    </div>
+                  </div>
+                  <a
+                    href={`mailto:${adminEmail}`}
+                    className="w-full rounded-2xl bg-[#163A6E] hover:bg-slate-800 text-white py-3 font-extrabold transition text-xs flex items-center justify-center gap-2 cursor-pointer font-sans mt-4 shadow-sm"
+                  >
+                    <FileText className="h-4 w-4 text-white" />
+                    <span>مراسلة البريد الإلكتروني: {adminEmail}</span>
+                  </a>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </motion.div>
           )}
         </AnimatePresence>
       </main>
@@ -1838,6 +2419,13 @@ export default function App() {
                 <li className="whitespace-pre-wrap">{footerCol2Bullet1}</li>
                 <li className="whitespace-pre-wrap">{footerCol2Bullet2}</li>
                 <li className="whitespace-pre-wrap">{footerCol2Bullet3}</li>
+                <li className="pt-2 border-t border-slate-100 flex flex-wrap gap-x-3 gap-y-1 font-black text-blue-600">
+                  <button type="button" onClick={() => { setCurrentTab('calculator'); window.scrollTo({top: 0, behavior: 'smooth'}); }} className="hover:underline cursor-pointer">حاسبة الشحن</button>
+                  <button type="button" onClick={() => { setCurrentTab('how-it-works'); window.scrollTo({top: 0, behavior: 'smooth'}); }} className="hover:underline cursor-pointer">كيف نعمل؟</button>
+                  <button type="button" onClick={() => { setCurrentTab('about'); window.scrollTo({top: 0, behavior: 'smooth'}); }} className="hover:underline cursor-pointer">من نحن</button>
+                  <button type="button" onClick={() => { setCurrentTab('faq'); window.scrollTo({top: 0, behavior: 'smooth'}); }} className="hover:underline cursor-pointer">الأسئلة الشائعة</button>
+                  <button type="button" onClick={() => { setCurrentTab('contact'); window.scrollTo({top: 0, behavior: 'smooth'}); }} className="hover:underline cursor-pointer font-sans">اتصل بنا</button>
+                </li>
               </ul>
             </div>
 

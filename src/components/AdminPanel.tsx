@@ -68,6 +68,8 @@ interface AdminPanelProps {
   setAdminWhatsApp: React.Dispatch<React.SetStateAction<string>>;
   adminEmail: string;
   setAdminEmail: React.Dispatch<React.SetStateAction<string>>;
+  googleAnalyticsId: string;
+  setGoogleAnalyticsId: React.Dispatch<React.SetStateAction<string>>;
   bankName: string;
   setBankName: React.Dispatch<React.SetStateAction<string>>;
   bankAccountName: string;
@@ -138,6 +140,8 @@ export default function AdminPanel({
   setAdminWhatsApp,
   adminEmail,
   setAdminEmail,
+  googleAnalyticsId,
+  setGoogleAnalyticsId,
   bankName,
   setBankName,
   bankAccountName,
@@ -3594,13 +3598,28 @@ export default function AdminPanel({
                   البريد الإلكتروني المخصص لتوجيه المعاملات عليه ومراجعته.
                 </span>
               </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1.5">معرف تتبع إحصائيات جوجل (Google Analytics ID)</label>
+                <input
+                  type="text"
+                  placeholder="مثال: G-1234567890"
+                  value={googleAnalyticsId}
+                  onChange={(e) => setGoogleAnalyticsId(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs font-mono font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-emerald-500 focus:border-emerald-500"
+                  dir="ltr"
+                />
+                <span className="text-[9px] text-slate-450 mt-1 block leading-normal">
+                  أدخل رمز تتبع Google Analytics الخاص بك (يبدأ بـ G-). سيتم تفعيل وتثبيت كود قياس وتحليل الزوار تلقائياً في المتصفح لمراقبة حركة المرور وتدفق الزبائن على المنصة.
+                </span>
+              </div>
             </div>
 
             <button
               type="submit"
               className="w-full rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold py-2.5 px-4 text-xs transition duration-200 shadow-sm flex items-center justify-center gap-1.5 cursor-pointer mt-2"
             >
-              <span>حفظ وتعميم رقم الواتساب والبريد المعتمد 💾</span>
+              <span>حفظ وتعميم رقم الواتساب، البريد المعتمد ومعرف جوجل للتحليل 💾</span>
             </button>
           </form>
 
