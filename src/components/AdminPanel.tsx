@@ -4079,7 +4079,7 @@ export default function AdminPanel({
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-4 text-xs font-medium text-slate-750">
+                    <div className="grid grid-cols-2 gap-4 text-xs font-medium text-slate-750 font-sans">
                       <div className="bg-slate-50/50 rounded-xl p-3 border">
                         <span className="text-[10px] text-slate-400 font-bold block">البريد الإلكتروني للعميل</span>
                         <span className="font-mono text-slate-800 font-bold block mt-1">{client.email}</span>
@@ -4089,6 +4089,31 @@ export default function AdminPanel({
                         <span className="font-mono text-slate-800 font-bold block mt-1">{client.phone || 'غير مسجل'}</span>
                       </div>
                     </div>
+
+                    {client.recoveryCode && (
+                      <div className="bg-amber-50/90 border border-amber-200 rounded-xl p-3.5 text-right flex flex-col gap-1.5 font-sans">
+                        <span className="text-[10px] font-black text-amber-850 flex items-center gap-1">
+                          <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+                          <span>🔑 رمز استعادة الحساب المؤقت النشط المطلوب لهذا العميل:</span>
+                        </span>
+                        <div className="flex justify-between items-center bg-white p-2.5 rounded-xl border border-amber-200 mt-1">
+                          <span className="font-mono text-sm font-black text-amber-950 tracking-widest">{client.recoveryCode}</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard.writeText(client.recoveryCode || '');
+                              alert('تم نسخ رمز التفعيل المؤقت للعميل!');
+                            }}
+                            className="text-[10px] font-black text-amber-700 bg-amber-100 hover:bg-amber-200 rounded-lg px-3 py-1 transition cursor-pointer"
+                          >
+                            نسخ الرمز
+                          </button>
+                        </div>
+                        <p className="text-[9px] text-amber-600 leading-normal mt-0.5">
+                          * تم طلب رمز الاستعادة في: {client.recoveryRequestedAt ? new Date(client.recoveryRequestedAt).toLocaleString('ar-SA') : 'تاريخ غير معروف'}
+                        </p>
+                      </div>
+                    )}
 
                     {/* Private Notes Section */}
                     <div className="space-y-2">

@@ -197,31 +197,28 @@ export default function OrderSuccessModal({
                           <li>مجموع الوزن المعتمد: {order.ratedWeight} كجم</li>
                           <li>بلد الوجهة لطلب الشحن: {toCountryName}</li>
                           <li>المرسل: {order.senderName || 'غير محدد'} ({order.senderPhone || ''})</li>
-                          <li>اسم المستلم للبضاعة: {order.recipientName}</li>
+                          <li>مستلم الطرد: {order.recipientName}</li>
+                          <li>القيمة المطلوب تحصيلها: {order.price} ر.س</li>
                         </ul>
-                        <p className="bg-emerald-50 text-emerald-800 font-bold p-1.5 rounded-lg border border-emerald-100 mt-2">
-                          الحالة الحالية: بانتظار تدقيق الإيصال الحوالة المرفق. سنقوم بإضافة بوليصة الشحن الصالحة والباركود للطلب عبر لوحتك خلال لحظات عمل فور التأكيد.
-                        </p>
-                        <p className="text-[9px] text-slate-400 mt-2">نشكر ثقتك بنا،<br/>بوابة شوب قيت للتجارة والخدمات اللوجستية.</p>
                       </div>
                     </>
                   ) : (
                     <>
                       <div>
-                        <strong>المستلم (المدير):</strong> <span className="font-mono text-blue-700">{adminEmail}</span>
+                        <strong>المستلم:</strong> <span className="font-mono text-[#163A6E]">{adminEmail}</span>
                       </div>
                       <div>
-                        <strong>عنوان الرسالة:</strong> 🔔 إشعار طلب شحن وإيصال بانتظار المراجعة (رقم: {order.id})
+                        <strong>عنوان الرسالة:</strong> 🚨 تنبيه: تم تسجيل طلب شحن وحوالة جديدة بانتظار التدقيق ({order.id})
                       </div>
                       <hr className="my-1.5 border-slate-200" />
-                      <div className="space-y-1 text-slate-805">
-                        <p className="font-bold text-red-700">تنبيه طلب وارد جديد!</p>
-                        <p>قام العميل ذو الحساب <strong>{order.userEmail}</strong> بإصدار طلب شحن وإرفاق الحوالة.</p>
+                      <div className="space-y-1 text-slate-800">
+                        <p className="font-bold">فريق الإدارة اللوجستية،</p>
+                        <p>تم استلام طلب شحن يدوية وحوالة جديدة برقم <strong>{order.id}</strong> ومزامنتها بنجاح.</p>
                         <p><strong>تفاصيل الفاتورة والمستلم:</strong></p>
-                        <ul className="list-disc pr-4 space-y-0.5 text-slate-600">
+                        <ul className="list-disc pr-4 space-y-0.5 text-slate-600 font-sans">
                           <li>رقم الطلب المرجعي: {order.id}</li>
                           <li>اسم المرسل: {order.senderName || 'غير محدد'} ({order.senderPhone || ''})</li>
-                          <li>عنوان الـمرسل: {order.senderAddress || 'غير محدد'}</li>
+                          <li>عنوان المرسل: {order.senderAddress || 'غير محدد'}</li>
                           <li>اسم مستلم الطرد: {order.recipientName}</li>
                           <li>عنوان التوصيل: {order.recipientAddress}</li>
                           <li>شركة النقل المختارة: {order.carrier.toUpperCase()}</li>
@@ -229,7 +226,7 @@ export default function OrderSuccessModal({
                           <li>قيمة الأغراض المقدرة: {order.itemsCost ? `${order.itemsCost} ر.س` : 'غير محدد'}</li>
                           <li>القيمة المطلوب تحصيلها: {order.price} ر.س</li>
                         </ul>
-                        <p className="bg-blue-50 text-blue-900 font-bold p-1 rounded-lg border border-blue-100">
+                        <p className="bg-slate-100 text-slate-800 font-bold p-1 rounded-lg border border-slate-200 mt-1.5">
                           يرجى مراجعة وتدقيق الإيداع البنكي المرفق في الإدارة العامة فوراً لتعديل الحالة إلى "مكتمل" وإقرار البوليصة وتوليد الباركود.
                         </p>
                       </div>
@@ -255,27 +252,14 @@ export default function OrderSuccessModal({
                   id="success-send-wa-btn"
                   type="button"
                   onClick={handleSendWhatsApp}
-                  className="w-full rounded-2xl bg-emerald-650 hover:bg-emerald-700 text-white font-bold p-3 text-xs flex items-center justify-between transition cursor-pointer font-sans shadow-sm"
+                  className="w-full rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold p-3 text-xs flex items-center justify-between transition cursor-pointer font-sans shadow-sm"
                 >
                   <div className="flex items-center gap-2">
                     <MessageSquare className="h-4 w-4" />
-                    <span>تأكيد ومتابعة فورية مع الإدارة عبر WhatsApp</span>
+                    <span>تأكيد ومتابعة فورية مع الإدارة وتسريع البوليصة عبر WhatsApp ⚡</span>
                   </div>
                   <ArrowLeft className="h-3.5 w-3.5 rotate-180" />
                 </button>
-
-                {/* Channel 2: Email manual backup */}
-                <a
-                  id="success-send-mail-btn"
-                  href={handleSendEmailStr}
-                  className="w-full rounded-2xl bg-indigo-650 hover:bg-indigo-700 text-white font-bold p-3 text-xs flex items-center justify-between transition cursor-pointer font-sans shadow-sm"
-                >
-                  <div className="flex items-center gap-2">
-                    <Mail className="h-4 w-4" />
-                    <span>إرسال مسودة إيميل مخصصة تفصيلية للإدارة</span>
-                  </div>
-                  <ArrowLeft className="h-3.5 w-3.5 rotate-180" />
-                </a>
               </div>
             </div>
           </div>

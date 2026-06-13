@@ -163,6 +163,8 @@ export interface SavedUserRecord {
   status?: string;
   notes?: string;
   isGoogleUser?: boolean;
+  recoveryCode?: string;
+  recoveryRequestedAt?: string;
 }
 
 

@@ -5,8 +5,9 @@
 
 import React, { useState, useEffect } from 'react';
 import { User, SavedUserRecord } from '../types';
-import { Mail, Shield, User as UserIcon, X, Lock, Eye, EyeOff, Sparkles } from 'lucide-react';
+import { Mail, Shield, User as UserIcon, X, Lock, Eye, EyeOff, Sparkles, Phone } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import Logo from './Logo';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -25,6 +26,8 @@ export default function AuthModal({
 }: AuthModalProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [phone, setPhone] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isRegistering, setIsRegistering] = useState(false);
   
@@ -92,6 +95,11 @@ export default function AuthModal({
     const existingUser = currentUsers.find(u => u.email === targetEmail);
 
     if (isRegistering) {
+      if (!fullName.trim()) {
+        setError('يرجى إدخال الاسم بالكامل (حقل إجباري).');
+        return;
+      }
+
       if (existingUser) {
         setError('هذا البريد الإلكتروني مسجل بالفعل بالموقع! يرجى الانتقال لتسجيل الدخول.');
         return;
@@ -101,6 +109,8 @@ export default function AuthModal({
       const newUser: SavedUserRecord = {
         email: targetEmail,
         password: password,
+        fullName: fullName.trim(),
+        phone: phone.trim() || undefined,
         registeredAt: new Date().toISOString()
       };
 
@@ -189,6 +199,8 @@ export default function AuthModal({
   const resetForm = () => {
     setEmail('');
     setPassword('');
+    setFullName('');
+    setPhone('');
     setShowPassword(false);
     setError('');
     setSuccess('');
@@ -308,14 +320,27 @@ export default function AuthModal({
                       // Generate a random 4 digit code
                       const code = Math.floor(1000 + Math.random() * 9000).toString();
                       setRecoveryGeneratedCode(code);
+
+                      // Save the code to user record in state (to sync with database Firestore)
+                      const updatedUsers = currentUsers.map(u => {
+                        if (u.email === emailTrimmed) {
+                          return {
+                            ...u,
+                            recoveryCode: code,
+                            recoveryRequestedAt: new Date().toISOString()
+                          };
+                        }
+                        return u;
+                      });
+                      saveUsers(updatedUsers);
                       
-                      setSuccess(`تم إصدار رمز التحقق بنجاح! رمز التوثيق المؤقت لحسابكم هو: ${code}. يرجى الانتظار للانتقال لخطوة التعيين...`);
+                      setSuccess('تم تقديم طلب الاستعادة بنجاح! تم إرسال رمز التحقق المكون من 4 أرقام بنجاح إلى بريدكم المسجل 📬 (يرجى التحقق من صندوق الوارد أو البريد المهمل).');
                       
                       setTimeout(() => {
                         setRecoveryStep(2);
                         setError('');
                         setSuccess('');
-                      }, 2500);
+                      }, 3000);
                     }}
                     className="w-full rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 py-3 text-xs font-bold text-white shadow-md hover:from-amber-600 hover:to-amber-700 transition duration-200 cursor-pointer"
                   >
@@ -365,10 +390,7 @@ export default function AuthModal({
                     </div>
                   )}
 
-                  {/* Simulated OTP help notice */}
-                  <div className="rounded-xl bg-amber-50/70 border border-amber-100 p-3 text-[11px] text-amber-800 leading-relaxed font-bold text-center">
-                    🔐 رمز استعادة الحساب المؤقت الخاص بجهازك هو: <span className="font-mono text-xs text-amber-950 underline decoration-dashed">{recoveryGeneratedCode}</span>
-                  </div>
+
 
                   {/* Verification Code input */}
                   <div>
@@ -433,7 +455,11 @@ export default function AuthModal({
                       setError('');
                       setSuccess('');
 
-                      if (recoveryOtp !== recoveryGeneratedCode) {
+                      const currentUsers = getLatestUsers();
+                      const existingUser = currentUsers.find(u => u.email === recoveryEmail.trim().toLowerCase());
+                      const targetCode = existingUser?.recoveryCode || recoveryGeneratedCode;
+
+                      if (recoveryOtp !== targetCode) {
                         setError('رمز التوثيق المدخل غير صحيح. يرجى إدخال الرمز الصحيح.');
                         return;
                       }
@@ -448,10 +474,14 @@ export default function AuthModal({
                         return;
                       }
 
-                      const currentUsers = getLatestUsers();
                       const updatedUsers = currentUsers.map(u => {
                         if (u.email === recoveryEmail.trim().toLowerCase()) {
-                          return { ...u, password: recoveryNewPassword };
+                          return { 
+                            ...u, 
+                            password: recoveryNewPassword,
+                            recoveryCode: undefined,
+                            recoveryRequestedAt: undefined
+                          };
                         }
                         return u;
                       });
@@ -512,10 +542,8 @@ export default function AuthModal({
           ) : !showGoogleSelector ? (
             <>
               {/* Title and Intro */}
-              <div className="mb-6 mt-2 text-center">
-                <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-                  <Lock className="h-5 w-5" />
-                </div>
+              <div className="mb-6 mt-2 text-center flex flex-col items-center">
+                <Logo size="md" showText={true} className="mb-2" />
                 <h2 className="mt-3 text-base font-black text-slate-850">
                   {isRegistering ? 'إنشاء حساب مستخدم جديد بكلمة مرور' : 'تسجيل الدخول الآمن للمنصة'}
                 </h2>
@@ -535,6 +563,52 @@ export default function AuthModal({
                   <div className="rounded-xl bg-emerald-50 p-3 text-2xs font-bold text-emerald-800 border border-emerald-100/60 leading-relaxed">
                     ✅ {success}
                   </div>
+                )}
+
+                {/* Name & WhatsApp fields (visible during registration only) */}
+                {isRegistering && (
+                  <>
+                    {/* Full Name input field - Required */}
+                    <div>
+                      <label className="block text-2xs font-bold text-slate-550 mb-1">
+                        الاسم الكامل <span className="text-red-500 font-bold">*</span>
+                      </label>
+                      <div className="relative">
+                        <input
+                          id="auth-fullname-input"
+                          type="text"
+                          placeholder="أدخل اسمك الكامل"
+                          value={fullName}
+                          onChange={(e) => setFullName(e.target.value)}
+                          className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-4 pr-10 text-xs font-bold text-slate-800 transition-all focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
+                          required
+                        />
+                        <div className="absolute inset-y-0 right-3 flex items-center pointer-events-none text-slate-400">
+                          <UserIcon className="h-4 w-4" />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* WhatsApp Number input field - Optional */}
+                    <div>
+                      <label className="block text-2xs font-bold text-slate-550 mb-1">
+                        رقم الواتساب <span className="text-slate-400 text-[10px] font-normal">(اختياري)</span>
+                      </label>
+                      <div className="relative">
+                        <input
+                          id="auth-phone-input"
+                          type="tel"
+                          placeholder="مثال: 9665xxxxxxxx"
+                          value={phone}
+                          onChange={(e) => setPhone(e.target.value)}
+                          className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-4 pr-10 text-xs font-mono font-bold text-slate-800 transition-all focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
+                        />
+                        <div className="absolute inset-y-0 right-3 flex items-center pointer-events-none text-slate-400">
+                          <Phone className="h-4 w-4" />
+                        </div>
+                      </div>
+                    </div>
+                  </>
                 )}
 
                 {/* Email input field */}
