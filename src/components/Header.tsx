@@ -14,6 +14,7 @@ interface HeaderProps {
   onOpenAuth: () => void;
   showAdminPanel: boolean;
   setShowAdminPanel: (show: boolean) => void;
+  isDbConnected: boolean;
 }
 
 export default function Header({
@@ -21,7 +22,8 @@ export default function Header({
   onLogout,
   onOpenAuth,
   showAdminPanel,
-  setShowAdminPanel
+  setShowAdminPanel,
+  isDbConnected
 }: HeaderProps) {
   return (
     <header className="sticky top-0 z-40 w-full border-b border-slate-100 bg-white/80 backdrop-blur-md">
@@ -33,6 +35,17 @@ export default function Header({
             <h1 className="text-xl font-black tracking-tight text-[#163A6E] font-sans flex items-center gap-1.5">
               <span>بوابة الشحن</span>
               <span className="text-xs font-bold text-slate-400 font-mono tracking-wide">ShipGate</span>
+              {isDbConnected ? (
+                <span className="inline-flex items-center gap-1 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-600 border border-emerald-100/60" title="قاعدة البيانات السحابية Firebase Firestore متصلة ومزامنة بالكامل في الوقت الفعلي">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                  متزامن فوري
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-600 border border-amber-100/60" title="لم يتم تأكيد الاستجابة الفورية من Firestore. يتم استخدام الذاكرة المحلية كبديل آمن.">
+                  <span className="h-1.5 w-1.5 rounded-full bg-amber-400"></span>
+                  حفظ محلي آمن
+                </span>
+              )}
             </h1>
             <p className="text-[10px] text-slate-400 font-bold" style={{ letterSpacing: '0.05em' }}>بوابة حساب ومقارنة أسعار الشحن فورا</p>
           </div>

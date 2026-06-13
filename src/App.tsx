@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useEffect, useRef } from 'react';
-import { initializeApp } from 'firebase/app';
+import { initializeApp, getApps, getApp } from 'firebase/app';
 import { getFirestore, doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 import Header from './components/Header';
@@ -118,11 +118,13 @@ export default function App() {
     return saved;
   });
 
+  const [isDbConnected, setIsDbConnected] = useState(false);
+
   // Initialize direct client-side Firestore for direct cross-device real-time sync (e.g. on GitHub Pages)
   const clientDbRef = useRef<any>(null);
   if (!clientDbRef.current) {
     try {
-      const app = initializeApp(firebaseConfig);
+      const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
       const configAny = firebaseConfig as any;
       clientDbRef.current = getFirestore(app, configAny.firestoreDatabaseId || "(default)");
       console.log("Client-side direct Firestore client connected successfully using database:", configAny.firestoreDatabaseId || "(default)");
@@ -192,21 +194,16 @@ export default function App() {
       // Realtime Client-Side Firestore Sync: Keep Firestore in sync directly from the client.
       // This is extremely powerful as it ensures immediate 1-to-1 sync on all browsers, devices, 
       // and static deployments (like GitHub Pages/Vercel) without any Node.js proxy needed!
+      // We directly use setDoc with { merge: true } which merges properties on the field level,
+      // avoiding duplicate Firestore reads, decreasing write latency, and bypassing read permission checks.
       if (clientDbRef.current) {
         const clientDb = clientDbRef.current;
-        getDoc(doc(clientDb, "config", "sharedStore"))
-          .then((snap) => {
-            const currentData = snap.exists() ? snap.data() : {};
-            const merged = { ...currentData, ...payload };
-            setDoc(doc(clientDb, "config", "sharedStore"), merged)
-              .then(() => console.log("Direct client-side Firestore sync updated successfully with keys:", Object.keys(payload)))
-              .catch(fsErr => console.error("Direct client-side Firestore write failed:", fsErr));
+        setDoc(doc(clientDb, "config", "sharedStore"), payload, { merge: true })
+          .then(() => {
+            console.log("Direct client-side Firestore sync updated successfully with keys:", Object.keys(payload));
           })
-          .catch((fsReadErr) => {
-            console.warn("Direct Firestore read-before-write failed, trying direct setDoc merge:", fsReadErr);
-            setDoc(doc(clientDb, "config", "sharedStore"), payload, { merge: true })
-              .then(() => console.log("Direct client-side Firestore blind merge completed!"))
-              .catch(fsErr2 => console.error("Direct client-side Firestore blind merge failed:", fsErr2));
+          .catch((fsErr) => {
+            console.error("Direct client-side Firestore merge write failed:", fsErr);
           });
       }
       
@@ -375,6 +372,7 @@ export default function App() {
       console.log("Setting up real-time onSnapshot listener on Google Cloud Firestore (config/sharedStore)...");
       const clientDb = clientDbRef.current;
       unsubscribe = onSnapshot(doc(clientDb, 'config', 'sharedStore'), (snap) => {
+        setIsDbConnected(true);
         if (snap.exists()) {
           const data = snap.data();
           applyServerData(data);
@@ -384,6 +382,7 @@ export default function App() {
         setServerDataLoaded(true);
       }, (error) => {
         console.error("Real-time onSnapshot failed:", error);
+        setIsDbConnected(false);
         // Fallback to Express retrieve
         fetch('/api/data')
           .then(res => res.json())
@@ -397,6 +396,7 @@ export default function App() {
           });
       });
     } else {
+      setIsDbConnected(false);
       // Offline fallback: Express fetch
       fetch('/api/data')
         .then((res) => {
@@ -1039,6 +1039,7 @@ export default function App() {
         onOpenAuth={() => setIsAuthOpen(true)}
         showAdminPanel={showAdminPanel}
         setShowAdminPanel={setShowAdminPanel}
+        isDbConnected={isDbConnected}
       />
 
       <main className="mx-auto max-w-7xl px-4 pt-8 sm:px-6 lg:px-8">
