@@ -53,6 +53,20 @@ import { motion, AnimatePresence } from 'motion/react';
 
 const DEFAULT_CARRIERS: Carrier[] = [
   {
+    id: 'oto',
+    name: 'شحن داخلي (بوابة أوتو OTO / TOT)',
+    subtitle: 'بوابة الشحن الموحدة لتفعيل وحساب تسعيرة شركات النقل المتعددة لحظياً (أوتو OTO / TOT)',
+    color: '#163A6E',
+    logoChar: 'O',
+    isActive: true,
+    defaultBasePrice: 25,
+    defaultPricePerKg: 5,
+    defaultEstimatedDays: '2-4 أيام عمل',
+    apiActive: false,
+    apiKey: '',
+    otoEnabledCarriers: ['aramex', 'dhl', 'smsa', 'spl', 'fedex'],
+  },
+  {
     id: 'aramex',
     name: 'أرامكس (Aramex)',
     subtitle: 'خيار الشحن الاقتصادي الأفضل والأكثر انتشاراً',
@@ -84,6 +98,28 @@ const DEFAULT_CARRIERS: Carrier[] = [
     defaultBasePrice: 480,
     defaultPricePerKg: 105,
     defaultEstimatedDays: '3-5 أيام',
+  },
+  {
+    id: 'smsa',
+    name: 'سمسا إكسبريس (SMSA Express)',
+    subtitle: 'شحن اقتصادي وسريع لجميع مناطق ومحافظات المملكة العربية السعودية لربط الحسابات المباشرة',
+    color: '#002855',
+    logoChar: 'S',
+    isActive: true,
+    defaultBasePrice: 28,
+    defaultPricePerKg: 5,
+    defaultEstimatedDays: '2-3 أيام',
+  },
+  {
+    id: 'spl',
+    name: 'سبل - البريد السعودي (SPL)',
+    subtitle: 'المشغل الوطني المعتمد بالمملكة لتقديم حلول الخدمات البريدية واللوجستية المتقدمة',
+    color: '#1A9F5C',
+    logoChar: 'P',
+    isActive: true,
+    defaultBasePrice: 25,
+    defaultPricePerKg: 4,
+    defaultEstimatedDays: '3-4 أيام',
   },
 ];
 
@@ -218,7 +254,24 @@ export default function App() {
         }
         if (data.shipgate_saved_carriers) {
           const parsed = typeof data.shipgate_saved_carriers === 'string' ? JSON.parse(data.shipgate_saved_carriers) : data.shipgate_saved_carriers;
-          setCarriers(parsed);
+          const updated = (parsed || []).map((c: any) => {
+            if (c.id === 'oto') {
+              return {
+                ...c,
+                name: 'شحن داخلي (بوابة أوتو OTO / TOT)',
+                subtitle: 'بوابة الشحن الموحدة لتفعيل وحساب تسعيرة شركات النقل المتعددة لحظياً (أوتو OTO / TOT)',
+                logoChar: 'O'
+              };
+            }
+            return c;
+          });
+          // Sort to put 'oto' first
+          updated.sort((a: any, b: any) => {
+            if (a.id === 'oto') return -1;
+            if (b.id === 'oto') return 1;
+            return 0;
+          });
+          setCarriers(updated);
         }
         if (data.shipgate_saved_shipments) {
           const parsed = typeof data.shipgate_saved_shipments === 'string' ? JSON.parse(data.shipgate_saved_shipments) : data.shipgate_saved_shipments;
@@ -828,12 +881,41 @@ export default function App() {
     const saved = localStorage.getItem('shipgate_saved_carriers');
     if (saved) {
       try {
-        return JSON.parse(saved);
+        const parsed = JSON.parse(saved) as Carrier[];
+        const merged = parsed.map(c => {
+          if (c.id === 'oto') {
+            return {
+              ...c,
+              name: 'شحن داخلي (بوابة أوتو OTO / TOT)',
+              subtitle: 'بوابة الشحن الموحدة لتفعيل وحساب تسعيرة شركات النقل المتعددة لحظياً (أوتو OTO / TOT)',
+              logoChar: 'O'
+            };
+          }
+          return c;
+        });
+        DEFAULT_CARRIERS.forEach(def => {
+          if (def.id === 'oto' && !merged.some(c => c.id === def.id)) {
+            merged.push(def);
+          }
+        });
+        // Sort to make sure 'oto' is at position 0
+        merged.sort((a, b) => {
+          if (a.id === 'oto') return -1;
+          if (b.id === 'oto') return 1;
+          return 0;
+        });
+        return merged;
       } catch (e) {
         console.error('Failed to parse saved carriers', e);
       }
     }
-    return DEFAULT_CARRIERS;
+    // Deep copy default carriers and make sure 'oto' is first
+    const defSorted = [...DEFAULT_CARRIERS].sort((a, b) => {
+      if (a.id === 'oto') return -1;
+      if (b.id === 'oto') return 1;
+      return 0;
+    });
+    return defSorted;
   });
 
   useEffect(() => {

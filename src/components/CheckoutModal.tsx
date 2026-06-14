@@ -795,7 +795,26 @@ export default function CheckoutModal({
     }, 1500);
   };
 
-  const matchedCarrier = carriers.find((c) => c.id === carrier);
+  const matchedCarrier = carriers.find((c) => c.id === carrier) || (() => {
+    if (carrier && (carrier.startsWith('oto-') || carrier.includes('oto') || carrier.startsWith('carrier_'))) {
+      const cleanName = carrier.replace('oto-', '').replace('carrier_', '').toUpperCase();
+      return {
+        id: carrier,
+        name: `${cleanName} (عبر OTO ⚡)`,
+        subtitle: 'أسعار ربط مباشر فورية',
+        color: '#163A6E',
+        logoChar: cleanName[0] || 'O',
+        apiActive: true,
+        oversizeThreshold: 300,
+        oversizeSurcharge: 0,
+        hazardSurcharges: {},
+        isActive: true,
+        defaultPricePerKg: 30,
+        stats: {}
+      } as any;
+    }
+    return undefined;
+  })();
 
   const getCarrierNameAr = () => {
     return matchedCarrier ? matchedCarrier.name : carrier;

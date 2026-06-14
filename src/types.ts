@@ -137,6 +137,7 @@ export interface Carrier {
   hazardSurcharges?: { [countryCode: string]: number }; // country code -> hazard surcharge amount
   oversizeThreshold?: number; // carton dimension threshold in cm (e.g., if any of L, W, H exceeds this)
   oversizeSurcharge?: number; // extra shipping fee in SAR for oversized cartons
+  otoEnabledCarriers?: string[]; // Sub-carriers enabled under OTO integration
 }
 
 export interface CountryZone {
