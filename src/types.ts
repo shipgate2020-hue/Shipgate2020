@@ -115,6 +115,14 @@ export interface DiscountCoupon {
   expiryDate?: string; // تاريخ الانتهاء بصيغة YYYY-MM-DD
 }
 
+export interface OtoSubCarrierConfig {
+  id: string; // e.g. 'aramex'
+  name: string; // e.g. 'أرامكس (Aramex)'
+  isEnabled: boolean; // whether it should be shown
+  markupType: 'percentage' | 'fixed';
+  markupValue: number;
+}
+
 export interface Carrier {
   id: string; // e.g. 'aramex'
   name: string; // e.g. 'أرامكس (Aramex)'
@@ -138,6 +146,7 @@ export interface Carrier {
   oversizeThreshold?: number; // carton dimension threshold in cm (e.g., if any of L, W, H exceeds this)
   oversizeSurcharge?: number; // extra shipping fee in SAR for oversized cartons
   otoEnabledCarriers?: string[]; // Sub-carriers enabled under OTO integration
+  otoSubCarriersConfig?: OtoSubCarrierConfig[]; // Detailed settings for individual OTO sub-carriers
 }
 
 export interface CountryZone {

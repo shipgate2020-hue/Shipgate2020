@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useRef } from 'react';
-import { ShippingRate, ShipmentEstimate, Country, ShippingOrder, Carrier, CountryZone, ZoneRate, DiscountCoupon, SavedUserRecord } from '../types';
+import { ShippingRate, ShipmentEstimate, Country, ShippingOrder, Carrier, CountryZone, ZoneRate, DiscountCoupon, SavedUserRecord, OtoSubCarrierConfig } from '../types';
 import {
   COUNTRIES,
   exportRatesToCsv,
@@ -240,6 +240,51 @@ export default function AdminPanel({
   const [selectedHazardCountry, setSelectedHazardCountry] = useState<string>('YE');
   const [hazardPriceInput, setHazardPriceInput] = useState<string>('');
   const [showOtoKey, setShowOtoKey] = useState<boolean>(true);
+
+  // New States for editing a carrier company
+  const [editingCarrierId, setEditingCarrierId] = useState<string | null>(null);
+  const [editCarrierName, setEditCarrierName] = useState('');
+  const [editCarrierSubtitle, setEditCarrierSubtitle] = useState('');
+  const [editCarrierLogoChar, setEditCarrierLogoChar] = useState('');
+  const [editCarrierColor, setEditCarrierColor] = useState('#2563eb');
+  const [editCarrierBasePrice, setEditCarrierBasePrice] = useState(40);
+  const [editCarrierPricePerKg, setEditCarrierPricePerKg] = useState(10);
+  const [editCarrierEstimatedDays, setEditCarrierEstimatedDays] = useState('3-5 أيام');
+
+  const handleStartEditCarrier = (carrier: Carrier) => {
+    setEditingCarrierId(carrier.id);
+    setEditCarrierName(carrier.name || '');
+    setEditCarrierSubtitle(carrier.subtitle || '');
+    setEditCarrierLogoChar(carrier.logoChar || '');
+    setEditCarrierColor(carrier.color || '#2563eb');
+    setEditCarrierBasePrice(carrier.defaultBasePrice || 0);
+    setEditCarrierPricePerKg(carrier.defaultPricePerKg || 0);
+    setEditCarrierEstimatedDays(carrier.defaultEstimatedDays || '');
+  };
+
+  const handleSaveCarrierDetails = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingCarrierId) return;
+
+    setCarriers((prev) =>
+      prev.map((c) =>
+        c.id === editingCarrierId
+          ? {
+              ...c,
+              name: editCarrierName.trim(),
+              subtitle: editCarrierSubtitle.trim(),
+              logoChar: editCarrierLogoChar.trim().substring(0, 1).toUpperCase(),
+              color: editCarrierColor,
+              defaultBasePrice: editCarrierBasePrice,
+              defaultPricePerKg: editCarrierPricePerKg,
+              defaultEstimatedDays: editCarrierEstimatedDays.trim(),
+            }
+          : c
+      )
+    );
+
+    setEditingCarrierId(null);
+  };
   
   // Tab 1 (Rates Management) State
   const [searchFrom, setSearchFrom] = useState('');
@@ -3080,38 +3125,178 @@ export default function AdminPanel({
                                 </div>
 
                                 <div className="space-y-1.5 pt-2 border-t border-slate-200/50">
-                                  <label className="block text-[9px] text-slate-500 font-extrabold mb-1">
-                                    شركات النقل والشركاء المشمولين تحت الشحن الداخلي:
+                                  <label className="block text-[11px] text-[#163A6E] font-black mb-1 font-sans">
+                                    ⚙️ التحكم في شركات النقل وبوابة الأسعار وتحديد العمولات الخاصة بكل شركة:
                                   </label>
-                                  <div className="grid grid-cols-2 gap-2 bg-white/40 p-2 rounded-lg border border-slate-200/40">
+                                  <div className="space-y-2 mt-2 bg-slate-100/60 p-3 rounded-xl border border-slate-200/60">
                                     {[
-                                      { id: 'aramex', name: 'أرامكس (Aramex)' },
-                                      { id: 'dhl', name: 'دي اتش ال (DHL Express)' },
-                                      { id: 'smsa', name: 'سمسا إكسبريس (SMSA)' },
-                                      { id: 'spl', name: 'سبل - البريد السعودي (SPL)' },
-                                      { id: 'fedex', name: 'فيدكس (FedEx)' }
+                                      { id: 'aramex', name: 'أرامكس (Aramex)', defaultMarkup: 10 },
+                                      { id: 'dhl', name: 'دي اتش ال (DHL Express)', defaultMarkup: 15 },
+                                      { id: 'smsa', name: 'سمسا إكسبريس (SMSA)', defaultMarkup: 10 },
+                                      { id: 'spl', name: 'سبل - البريد السعودي (SPL)', defaultMarkup: 8 },
+                                      { id: 'fedex', name: 'فيدكس (FedEx)', defaultMarkup: 12 }
                                     ].map((subC) => {
-                                      const enabledList = carrier.otoEnabledCarriers || ['aramex', 'dhl', 'smsa', 'spl', 'fedex'];
-                                      const isChecked = enabledList.includes(subC.id);
-                                      
+                                      const currentConfigList: OtoSubCarrierConfig[] = carrier.otoSubCarriersConfig || [
+                                        { id: 'aramex', name: 'أرامكس (Aramex)', isEnabled: true, markupType: 'fixed', markupValue: 10 },
+                                        { id: 'dhl', name: 'دي اتش ال (DHL Express)', isEnabled: true, markupType: 'fixed', markupValue: 15 },
+                                        { id: 'smsa', name: 'سمسا إكسبريس (SMSA)', isEnabled: true, markupType: 'fixed', markupValue: 10 },
+                                        { id: 'spl', name: 'سبل - البريد السعودي (SPL)', isEnabled: true, markupType: 'fixed', markupValue: 8 },
+                                        { id: 'fedex', name: 'فيدكس (FedEx)', isEnabled: true, markupType: 'fixed', markupValue: 12 },
+                                      ];
+
+                                      // Find current config or build fallback
+                                      let subConfig: OtoSubCarrierConfig = currentConfigList.find(sc => sc.id === subC.id) || {
+                                        id: subC.id,
+                                        name: subC.name,
+                                        isEnabled: (carrier.otoEnabledCarriers || ['aramex', 'dhl', 'smsa', 'spl', 'fedex']).includes(subC.id),
+                                        markupType: 'fixed' as const,
+                                        markupValue: subC.defaultMarkup
+                                      };
+
                                       return (
-                                        <label key={`oto-sub-${subC.id}`} className="flex flex-row items-center gap-1.5 cursor-pointer text-[10px] text-slate-700 select-none">
-                                          <input
-                                            type="checkbox"
-                                            checked={isChecked}
-                                            className="rounded border-slate-300 text-sky-600 focus:ring-sky-500 h-3 w-3"
-                                            onChange={(e) => {
-                                              let list = [...enabledList];
-                                              if (e.target.checked) {
-                                                if (!list.includes(subC.id)) list.push(subC.id);
-                                              } else {
-                                                list = list.filter(item => item !== subC.id);
-                                              }
-                                              updateCarrierDetails(carrier.id, { otoEnabledCarriers: list });
-                                            }}
-                                          />
-                                          <span className="font-sans font-bold text-[9.5px]">{subC.name}</span>
-                                        </label>
+                                        <div key={`oto-config-row-${subC.id}`} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-2.5 rounded-lg border border-slate-200 bg-white shadow-xs">
+                                          {/* Right: Checkbox and Name */}
+                                          <div className="flex items-center gap-2">
+                                            <input
+                                              type="checkbox"
+                                              checked={subConfig.isEnabled}
+                                              id={`check-oto-sub-${subC.id}`}
+                                              className="rounded border-slate-300 text-sky-600 focus:ring-sky-500 h-3.5 w-3.5 cursor-pointer"
+                                              onChange={(e) => {
+                                                const isChecked = e.target.checked;
+                                                
+                                                // Update item in config list
+                                                let itemExists = false;
+                                                const updatedConfigList = currentConfigList.map(item => {
+                                                  if (item.id === subC.id) {
+                                                    itemExists = true;
+                                                    return { ...item, isEnabled: isChecked };
+                                                  }
+                                                  return item;
+                                                });
+                                                
+                                                if (!itemExists) {
+                                                  updatedConfigList.push({
+                                                    id: subC.id,
+                                                    name: subC.name,
+                                                    isEnabled: isChecked,
+                                                    markupType: 'fixed' as const,
+                                                    markupValue: subC.defaultMarkup
+                                                  });
+                                                }
+
+                                                // Update legacy array list
+                                                const legacyEnabledList = isChecked 
+                                                  ? [...(carrier.otoEnabledCarriers || ['aramex', 'dhl', 'smsa', 'spl', 'fedex']), subC.id].filter((v, i, a) => a.indexOf(v) === i)
+                                                  : (carrier.otoEnabledCarriers || ['aramex', 'dhl', 'smsa', 'spl', 'fedex']).filter(item => item !== subC.id);
+
+                                                updateCarrierDetails(carrier.id, { 
+                                                  otoSubCarriersConfig: updatedConfigList,
+                                                  otoEnabledCarriers: legacyEnabledList
+                                                });
+                                              }}
+                                            />
+                                            <label htmlFor={`check-oto-sub-${subC.id}`} className="font-sans font-black text-slate-800 text-xs cursor-pointer select-none">
+                                              {subC.name}
+                                            </label>
+                                          </div>
+
+                                          {/* Left: Markup Controls */}
+                                          <div className="flex items-center gap-2 self-start sm:self-auto font-sans">
+                                            <span className="text-[10px] text-slate-400 font-extrabold">عمولة الإضافة:</span>
+                                            
+                                            {/* Markup Type Toggle */}
+                                            <div className="flex rounded-md border border-slate-200 p-0.5 bg-slate-50 text-[10px] font-bold">
+                                              <button
+                                                type="button"
+                                                onClick={() => {
+                                                  let itemExists = false;
+                                                  const updatedConfigList = currentConfigList.map(item => {
+                                                    if (item.id === subC.id) {
+                                                      itemExists = true;
+                                                      return { ...item, markupType: 'percentage' as const };
+                                                    }
+                                                    return item;
+                                                  });
+                                                  if (!itemExists) {
+                                                    updatedConfigList.push({
+                                                      id: subC.id,
+                                                      name: subC.name,
+                                                      isEnabled: true,
+                                                      markupType: 'percentage' as const,
+                                                      markupValue: subC.defaultMarkup
+                                                    });
+                                                  }
+                                                  updateCarrierDetails(carrier.id, { otoSubCarriersConfig: updatedConfigList });
+                                                }}
+                                                className={`px-1.5 py-0.5 rounded transition ${subConfig.markupType === 'percentage' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-500 hover:text-slate-800'}`}
+                                              >
+                                                % نسبة
+                                              </button>
+                                              <button
+                                                type="button"
+                                                onClick={() => {
+                                                  let itemExists = false;
+                                                  const updatedConfigList = currentConfigList.map(item => {
+                                                    if (item.id === subC.id) {
+                                                      itemExists = true;
+                                                      return { ...item, markupType: 'fixed' as const };
+                                                    }
+                                                    return item;
+                                                  });
+                                                  if (!itemExists) {
+                                                    updatedConfigList.push({
+                                                      id: subC.id,
+                                                      name: subC.name,
+                                                      isEnabled: true,
+                                                      markupType: 'fixed' as const,
+                                                      markupValue: subC.defaultMarkup
+                                                    });
+                                                  }
+                                                  updateCarrierDetails(carrier.id, { otoSubCarriersConfig: updatedConfigList });
+                                                }}
+                                                className={`px-1.5 py-0.5 rounded transition ${subConfig.markupType === 'fixed' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-500 hover:text-slate-800'}`}
+                                              >
+                                                ثابت ر.س
+                                              </button>
+                                            </div>
+
+                                            {/* Markup Value Input */}
+                                            <div className="relative flex items-center">
+                                              <input
+                                                type="number"
+                                                min={0}
+                                                className="w-16 rounded-md border border-slate-200 px-1 py-0.5 text-center text-xs font-bold text-slate-850 bg-white placeholder-slate-300 focus:outline-none"
+                                                value={subConfig.markupValue}
+                                                placeholder={subConfig.markupType === 'fixed' ? '10' : '15'}
+                                                onChange={(e) => {
+                                                  const val = Math.max(0, parseFloat(e.target.value) || 0);
+                                                  let itemExists = false;
+                                                  const updatedConfigList = currentConfigList.map(item => {
+                                                    if (item.id === subC.id) {
+                                                      itemExists = true;
+                                                      return { ...item, markupValue: val };
+                                                    }
+                                                    return item;
+                                                  });
+                                                  if (!itemExists) {
+                                                    updatedConfigList.push({
+                                                      id: subC.id,
+                                                      name: subC.name,
+                                                      isEnabled: true,
+                                                      markupType: 'fixed',
+                                                      markupValue: val
+                                                    });
+                                                  }
+                                                  updateCarrierDetails(carrier.id, { otoSubCarriersConfig: updatedConfigList });
+                                                }}
+                                              />
+                                              <span className="absolute left-1.5 text-[9px] font-bold text-slate-400 select-none pointer-events-none">
+                                                {subConfig.markupType === 'fixed' ? 'ر.س' : '%'}
+                                              </span>
+                                            </div>
+                                          </div>
+                                        </div>
                                       );
                                     })}
                                   </div>
@@ -3442,19 +3627,30 @@ export default function AdminPanel({
                     </div>
 
                     <div className="flex items-center justify-between pt-3 border-t border-slate-50/50 mt-1">
-                      <button
-                        type="button"
-                        onClick={() => toggleCarrierStatus(carrier.id)}
-                        className="text-[10px] font-bold text-indigo-600 hover:underline flex items-center gap-1 pr-1 font-sans"
-                      >
-                        {carrier.isActive ? 'إلغاء التفعيل المباشر' : 'تفعيل البوابة الآن'}
-                      </button>
+                      <div className="flex gap-3">
+                        <button
+                          type="button"
+                          onClick={() => toggleCarrierStatus(carrier.id)}
+                          className="text-[10px] font-bold text-indigo-600 hover:underline flex items-center gap-1 pr-1 font-sans cursor-pointer"
+                        >
+                          {carrier.isActive ? 'إلغاء التفعيل' : 'تفعيل البوابة'}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleStartEditCarrier(carrier)}
+                          className="text-[10px] font-bold text-blue-600 hover:underline flex items-center gap-1 font-sans cursor-pointer"
+                        >
+                          <Edit2 className="h-3 w-3" />
+                          <span>تعديل البيانات</span>
+                        </button>
+                      </div>
 
                       {carrier.id !== 'oto' && (
                         <button
                           type="button"
                           onClick={() => deleteCarrier(carrier.id)}
-                          className="text-[10px] font-bold text-red-500 hover:text-red-700 flex items-center gap-1 pl-1 font-sans"
+                          className="text-[10px] font-bold text-red-500 hover:text-red-700 flex items-center gap-1 pl-1 font-sans cursor-pointer"
                           title="حذف شركة الشحن نهائياً"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -6376,6 +6572,138 @@ export default function AdminPanel({
                   type="button"
                   onClick={() => setEditingOrder(null)}
                   className="rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 px-4 text-xs font-bold transition"
+                >
+                  إلغاء
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* 4. Edit Carrier Details Modal */}
+      {editingCarrierId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto">
+          <div className="relative max-w-lg w-full rounded-2xl bg-white p-6 shadow-2xl border border-slate-100 my-8" dir="rtl">
+            <button
+              id="close-edit-carrier-modal"
+              type="button"
+              onClick={() => setEditingCarrierId(null)}
+              className="absolute left-4 top-4 rounded-lg p-1 text-slate-400 hover:bg-slate-50 hover:text-slate-600 transition"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            <form onSubmit={handleSaveCarrierDetails} className="space-y-4 text-right">
+              <div>
+                <h3 className="text-sm font-black text-blue-900 uppercase tracking-widest leading-none">تعديل بيانات شركة الشحن</h3>
+                <p className="text-[10px] text-slate-401 mt-1">تحديث الاسم والشعار والتسعير والمدة التقريبية لشركة {editCarrierName}</p>
+              </div>
+
+              <div className="space-y-3.5 pt-2">
+                <div>
+                  <label className="block text-[10px] text-slate-500 mb-1 font-bold">اسم الشركة المعتمد بالعربية*</label>
+                  <input
+                    type="text"
+                    required
+                    value={editCarrierName}
+                    onChange={(e) => setEditCarrierName(e.target.value)}
+                    className="w-full rounded-lg border border-slate-200 p-2 text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-400"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] text-slate-500 mb-1 font-bold">الوصف التعريفي (البطاقة)</label>
+                  <input
+                    type="text"
+                    value={editCarrierSubtitle}
+                    onChange={(e) => setEditCarrierSubtitle(e.target.value)}
+                    className="w-full rounded-lg border border-slate-200 p-2 text-xs text-slate-650 focus:outline-none focus:ring-1 focus:ring-blue-400"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 font-sans">
+                  <div>
+                    <label className="block text-[10px] text-slate-500 mb-1 font-bold">حرف شعار الشركة (1 حرف)*</label>
+                    <input
+                      type="text"
+                      required
+                      maxLength={1}
+                      value={editCarrierLogoChar}
+                      onChange={(e) => setEditCarrierLogoChar(e.target.value)}
+                      className="w-full rounded-lg border border-slate-200 py-2 text-center text-xs font-extrabold uppercase text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-400"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] text-slate-500 mb-1 font-bold">لون الهوية البصرية</label>
+                    <div className="flex gap-1">
+                      <input
+                        type="color"
+                        value={editCarrierColor}
+                        onChange={(e) => setEditCarrierColor(e.target.value)}
+                        className="h-8 w-10 rounded border border-slate-200 cursor-pointer p-0.5"
+                      />
+                      <input
+                        type="text"
+                        value={editCarrierColor}
+                        onChange={(e) => setEditCarrierColor(e.target.value)}
+                        className="w-full rounded-lg border border-slate-200 p-1 font-mono text-[10px] text-center text-slate-600 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-3 font-sans">
+                  <div>
+                    <label className="block text-[10px] text-slate-500 mb-1 font-bold">السعر الأساسي (أول كجم)</label>
+                    <input
+                      type="number"
+                      required
+                      min={0}
+                      value={editCarrierBasePrice}
+                      onChange={(e) => setEditCarrierBasePrice(Math.max(0, parseFloat(e.target.value) || 0))}
+                      className="w-full rounded-lg border border-slate-200 p-2 text-xs font-mono font-bold text-slate-800 text-center focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] text-slate-500 mb-1 font-bold">كل كجم إضافي (ر.س)</label>
+                    <input
+                      type="number"
+                      required
+                      min={0}
+                      value={editCarrierPricePerKg}
+                      onChange={(e) => setEditCarrierPricePerKg(Math.max(0, parseFloat(e.target.value) || 0))}
+                      className="w-full rounded-lg border border-slate-200 p-2 text-xs font-mono font-bold text-slate-800 text-center focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] text-slate-500 mb-1 font-bold">المدة التقريبية</label>
+                    <input
+                      type="text"
+                      required
+                      value={editCarrierEstimatedDays}
+                      onChange={(e) => setEditCarrierEstimatedDays(e.target.value)}
+                      className="w-full rounded-lg border border-slate-200 p-2 text-xs font-bold text-slate-805 text-center focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex gap-2.5 pt-4">
+                <button
+                  id="save-edited-carrier-btn"
+                  type="submit"
+                  className="flex-1 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black py-2.5 text-xs transition flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <Save className="h-4 w-4" />
+                  <span>حفظ وتطبيق التغييرات 💾</span>
+                </button>
+                <button
+                  id="cancel-edit-carrier-btn"
+                  type="button"
+                  onClick={() => setEditingCarrierId(null)}
+                  className="rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 px-4 text-xs font-bold transition cursor-pointer"
                 >
                   إلغاء
                 </button>

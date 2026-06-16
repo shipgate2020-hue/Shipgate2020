@@ -180,7 +180,9 @@ export default function LocalShippingCalculator({
 
     try {
       const otoCarrier = carriers?.find((c) => c.id === 'oto');
-      let rawEnabledSubCarriers = otoCarrier?.otoEnabledCarriers;
+      let rawEnabledSubCarriers = otoCarrier?.otoSubCarriersConfig 
+        ? otoCarrier.otoSubCarriersConfig.filter(sc => sc.isEnabled).map(sc => sc.id)
+        : otoCarrier?.otoEnabledCarriers;
       if (!Array.isArray(rawEnabledSubCarriers) || rawEnabledSubCarriers.length === 0) {
         rawEnabledSubCarriers = ['aramex', 'dhl', 'smsa', 'spl', 'fedex'];
       }

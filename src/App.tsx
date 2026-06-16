@@ -66,6 +66,13 @@ const DEFAULT_CARRIERS: Carrier[] = [
     apiActive: false,
     apiKey: '',
     otoEnabledCarriers: ['aramex', 'dhl', 'smsa', 'spl', 'fedex'],
+    otoSubCarriersConfig: [
+      { id: 'aramex', name: 'أرامكس (Aramex)', isEnabled: true, markupType: 'fixed', markupValue: 10 },
+      { id: 'dhl', name: 'دي اتش ال (DHL Express)', isEnabled: true, markupType: 'fixed', markupValue: 15 },
+      { id: 'smsa', name: 'سمسا إكسبريس (SMSA)', isEnabled: true, markupType: 'fixed', markupValue: 10 },
+      { id: 'spl', name: 'سبل - البريد السعودي (SPL)', isEnabled: true, markupType: 'fixed', markupValue: 8 },
+      { id: 'fedex', name: 'فيدكس (FedEx)', isEnabled: true, markupType: 'fixed', markupValue: 12 },
+    ],
   },
   {
     id: 'aramex',
@@ -727,6 +734,78 @@ export default function App() {
     const englishOrigin = translateCityToEnglish(params.sender_city);
     const englishDestination = translateCityToEnglish(params.delivery_city);
 
+    const processSubCarrierRates = (rawRates: any[]) => {
+      const otoCarrierObject = carriers.find(c => c.id === 'oto');
+      const subConfigs = otoCarrierObject?.otoSubCarriersConfig || [
+        { id: 'aramex', name: 'أرامكس (Aramex)', isEnabled: true, markupType: 'fixed', markupValue: 10 },
+        { id: 'dhl', name: 'دي اتش ال (DHL Express)', isEnabled: true, markupType: 'fixed', markupValue: 15 },
+        { id: 'smsa', name: 'سمسا إكسبريس (SMSA)', isEnabled: true, markupType: 'fixed', markupValue: 10 },
+        { id: 'spl', name: 'سبل - البريد السعودي (SPL)', isEnabled: true, markupType: 'fixed', markupValue: 8 },
+        { id: 'fedex', name: 'فيدكس (FedEx)', isEnabled: true, markupType: 'fixed', markupValue: 12 },
+      ];
+
+      const processed: any[] = [];
+      for (const item of rawRates) {
+        const carrierCode = (item.carrierCode || 
+                             item.carrier_code || 
+                             (item.carrier && item.carrier.code) || 
+                             "carrier").toLowerCase().trim();
+
+        // Find config matching this OTO sub-carrier code (e.g. aramex, dhl, etc.)
+        let subConfig = subConfigs.find(sc => sc.id.toLowerCase() === carrierCode);
+
+        // If not found, look at legacy `otoEnabledCarriers` list (to preserve existing data if any)
+        const legacyEnabledList = otoCarrierObject?.otoEnabledCarriers || ['aramex', 'dhl', 'smsa', 'spl', 'fedex'];
+        const isEnabled = subConfig ? subConfig.isEnabled : legacyEnabledList.includes(carrierCode);
+
+        // Filter out if not enabled
+        if (!isEnabled) {
+          continue;
+        }
+
+        // Markup configurations
+        const mType = subConfig ? subConfig.markupType : (otoMarkupType || 'percentage');
+        const mValue = subConfig ? subConfig.markupValue : (otoMarkupValue !== undefined ? otoMarkupValue : 10);
+
+        const originalPrice = typeof item.delivery_fee !== "undefined" ? Number(item.delivery_fee) : 
+                              typeof item.price !== "undefined" ? Number(item.price) : 25;
+
+        // Apply markup
+        const markup = mType === 'percentage' ? (originalPrice * (mValue / 100)) : mValue;
+        const priceWithMarkup = Math.round((originalPrice + markup) * 100) / 100;
+
+        const carrierName = item.carrierName || 
+                            item.carrier_name || 
+                            (item.carrier && item.carrier.name) || 
+                            subConfig?.name || 
+                            carrierCode.toUpperCase();
+
+        const logoUrl = item.logo || 
+                        (item.carrier && item.carrier.logo) || 
+                        `https://www.tryoto.com/wp-content/uploads/2021/04/${carrierCode.toLowerCase()}.png`;
+
+        processed.push({
+          ...item,
+          id: `oto-${carrierCode}`,
+          carrier_code: carrierCode,
+          carrier_name: carrierName,
+          name: carrierName,
+          price: priceWithMarkup,
+          delivery_fee: priceWithMarkup,
+          currency: item.currency || "SAR",
+          expected_delivery: item.expected_delivery_date || item.expected_delivery || "2-4 أيام عمل",
+          days: item.expected_delivery_date || item.expected_delivery || "2-4 أيام عمل",
+          logo: logoUrl,
+          originalPrice: originalPrice,
+          markupAmount: markup,
+          profitType: mType,
+          profitValue: mValue
+        });
+      }
+
+      return processed;
+    };
+
     if (!otoApiKey || !otoApiKey.trim()) {
       console.log("OTO API key is empty inside App.tsx. Calling backend proxy for simulated rates.");
       try {
@@ -751,28 +830,7 @@ export default function App() {
         if (responseList.ok) {
           const proxyData = await responseList.json();
           if (proxyData.success && Array.isArray(proxyData.results)) {
-            const applyMarkup = (price: number) => {
-              if (otoMarkupType === 'percentage') {
-                return price + (price * (otoMarkupValue / 100));
-              } else {
-                return price + otoMarkupValue;
-              }
-            };
-            return proxyData.results.map((rateItem: any) => {
-              const originalPrice = Number(rateItem.price || rateItem.delivery_fee || 25);
-              const priceWithMarkup = Math.round(applyMarkup(originalPrice) * 100) / 100;
-              return {
-                ...rateItem,
-                id: `oto-${rateItem.carrier_code}`,
-                price: priceWithMarkup,
-                delivery_fee: priceWithMarkup,
-                days: rateItem.expected_delivery || "2-4 أيام عمل",
-                originalPrice: originalPrice,
-                markupAmount: priceWithMarkup - originalPrice,
-                profitType: otoMarkupType,
-                profitValue: otoMarkupValue
-              };
-            });
+            return processSubCarrierRates(proxyData.results);
           }
         }
       } catch (proxyErr) {
@@ -819,51 +877,7 @@ export default function App() {
         ratesList = data.rates;
       }
 
-      const applyMarkup = (price: number) => {
-        if (otoMarkupType === 'percentage') {
-          return price + (price * (otoMarkupValue / 100));
-        } else {
-          return price + otoMarkupValue;
-        }
-      };
-
-      return ratesList.map((rateItem: any) => {
-        const carrierName = rateItem.carrierName || 
-                           (rateItem.carrier && rateItem.carrier.name) || 
-                           rateItem.carrier_name || 
-                           "شركة شحن";
-                            
-        const carrierCode = rateItem.carrierCode || 
-                           (rateItem.carrier && rateItem.carrier.code) || 
-                           rateItem.carrier_code || 
-                           "carrier";
-
-        const originalPrice = typeof rateItem.delivery_fee !== "undefined" ? Number(rateItem.delivery_fee) : 
-                              typeof rateItem.price !== "undefined" ? Number(rateItem.price) : 25;
-
-        const priceWithMarkup = Math.round(applyMarkup(originalPrice) * 100) / 100;
-
-        const logoUrl = rateItem.logo || 
-                        (rateItem.carrier && rateItem.carrier.logo) || 
-                        `https://www.tryoto.com/wp-content/uploads/2021/04/${carrierCode.toLowerCase()}.png`;
-
-        return {
-          id: `oto-${carrierCode}`,
-          carrier_code: carrierCode,
-          carrier_name: carrierName,
-          name: carrierName,
-          price: priceWithMarkup,
-          delivery_fee: priceWithMarkup,
-          currency: rateItem.currency || "SAR",
-          expected_delivery: rateItem.expected_delivery_date || rateItem.expected_delivery || "2-4 أيام عمل",
-          days: rateItem.expected_delivery_date || rateItem.expected_delivery || "2-4 أيام عمل",
-          logo: logoUrl,
-          originalPrice: originalPrice,
-          markupAmount: priceWithMarkup - originalPrice,
-          profitType: otoMarkupType,
-          profitValue: otoMarkupValue
-        };
-      });
+      return processSubCarrierRates(ratesList);
 
     } catch (err: any) {
       console.warn("Direct TryOTO API query failed or CORS blocked. Utilizing local express proxy as fallback route:", err.message);
@@ -887,28 +901,7 @@ export default function App() {
         if (responseList.ok) {
           const proxyData = await responseList.json();
           if (proxyData.success && Array.isArray(proxyData.results)) {
-            const applyMarkup = (price: number) => {
-              if (otoMarkupType === 'percentage') {
-                return price + (price * (otoMarkupValue / 100));
-              } else {
-                return price + otoMarkupValue;
-              }
-            };
-            return proxyData.results.map((rateItem: any) => {
-              const originalPrice = Number(rateItem.price || rateItem.delivery_fee || 25);
-              const priceWithMarkup = Math.round(applyMarkup(originalPrice) * 100) / 100;
-              return {
-                ...rateItem,
-                id: `oto-${rateItem.carrier_code}`,
-                price: priceWithMarkup,
-                delivery_fee: priceWithMarkup,
-                days: rateItem.expected_delivery || "2-4 أيام عمل",
-                originalPrice: originalPrice,
-                markupAmount: priceWithMarkup - originalPrice,
-                profitType: otoMarkupType,
-                profitValue: otoMarkupValue
-              };
-            });
+            return processSubCarrierRates(proxyData.results);
           }
         }
       } catch (proxyErr) {
