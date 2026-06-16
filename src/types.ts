@@ -85,6 +85,7 @@ export interface ShippingOrder {
   recipientPhone: string;
   recipientAddress: string;
   recipientShortAddress?: string;
+  senderShortAddress?: string;
   senderName?: string;
   senderPhone?: string;
   senderAddress?: string;

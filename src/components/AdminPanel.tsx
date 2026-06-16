@@ -2611,6 +2611,12 @@ export default function AdminPanel({
                               <div className="font-black text-slate-800 text-[10px] leading-tight">{order.senderName}</div>
                               <div className="text-[9.5px] text-slate-600 font-mono leading-none">{order.senderPhone}</div>
                               <div className="text-[9.5px] text-slate-500 leading-normal max-w-xs line-clamp-2" title={order.senderAddress}>{order.senderAddress}</div>
+                              {order.senderShortAddress && (
+                                <div className="mt-1 font-bold text-[9px] text-sky-700 bg-sky-50 px-1.5 py-0.5 rounded border border-sky-200/40 max-w-max flex items-center gap-0.5">
+                                  <span>🇸🇦 العنوان المختصر:</span>
+                                  <span className="font-mono">{order.senderShortAddress}</span>
+                                </div>
+                              )}
                             </>
                           ) : (
                             <span className="text-[9.5px] text-slate-400 italic">بدون بيانات مرسل إضافية</span>
@@ -3134,7 +3140,8 @@ export default function AdminPanel({
                                       { id: 'dhl', name: 'دي اتش ال (DHL Express)', defaultMarkup: 15 },
                                       { id: 'smsa', name: 'سمسا إكسبريس (SMSA)', defaultMarkup: 10 },
                                       { id: 'spl', name: 'سبل - البريد السعودي (SPL)', defaultMarkup: 8 },
-                                      { id: 'fedex', name: 'فيدكس (FedEx)', defaultMarkup: 12 }
+                                      { id: 'fedex', name: 'فيدكس (FedEx)', defaultMarkup: 12 },
+                                      { id: 'fastlo', name: 'فاستلو (Fastlo)', defaultMarkup: 10 }
                                     ].map((subC) => {
                                       const currentConfigList: OtoSubCarrierConfig[] = carrier.otoSubCarriersConfig || [
                                         { id: 'aramex', name: 'أرامكس (Aramex)', isEnabled: true, markupType: 'fixed', markupValue: 10 },
@@ -3142,13 +3149,14 @@ export default function AdminPanel({
                                         { id: 'smsa', name: 'سمسا إكسبريس (SMSA)', isEnabled: true, markupType: 'fixed', markupValue: 10 },
                                         { id: 'spl', name: 'سبل - البريد السعودي (SPL)', isEnabled: true, markupType: 'fixed', markupValue: 8 },
                                         { id: 'fedex', name: 'فيدكس (FedEx)', isEnabled: true, markupType: 'fixed', markupValue: 12 },
+                                        { id: 'fastlo', name: 'فاستلو (Fastlo)', isEnabled: true, markupType: 'fixed', markupValue: 10 },
                                       ];
 
                                       // Find current config or build fallback
                                       let subConfig: OtoSubCarrierConfig = currentConfigList.find(sc => sc.id === subC.id) || {
                                         id: subC.id,
                                         name: subC.name,
-                                        isEnabled: (carrier.otoEnabledCarriers || ['aramex', 'dhl', 'smsa', 'spl', 'fedex']).includes(subC.id),
+                                        isEnabled: (carrier.otoEnabledCarriers || ['aramex', 'dhl', 'smsa', 'spl', 'fedex', 'fastlo']).includes(subC.id),
                                         markupType: 'fixed' as const,
                                         markupValue: subC.defaultMarkup
                                       };
@@ -3187,8 +3195,8 @@ export default function AdminPanel({
 
                                                 // Update legacy array list
                                                 const legacyEnabledList = isChecked 
-                                                  ? [...(carrier.otoEnabledCarriers || ['aramex', 'dhl', 'smsa', 'spl', 'fedex']), subC.id].filter((v, i, a) => a.indexOf(v) === i)
-                                                  : (carrier.otoEnabledCarriers || ['aramex', 'dhl', 'smsa', 'spl', 'fedex']).filter(item => item !== subC.id);
+                                                  ? [...(carrier.otoEnabledCarriers || ['aramex', 'dhl', 'smsa', 'spl', 'fedex', 'fastlo']), subC.id].filter((v, i, a) => a.indexOf(v) === i)
+                                                  : (carrier.otoEnabledCarriers || ['aramex', 'dhl', 'smsa', 'spl', 'fedex', 'fastlo']).filter(item => item !== subC.id);
 
                                                 updateCarrierDetails(carrier.id, { 
                                                   otoSubCarriersConfig: updatedConfigList,

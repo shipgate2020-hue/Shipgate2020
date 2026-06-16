@@ -36,6 +36,7 @@ interface CheckoutModalProps {
     recipientPhone: string;
     recipientAddress: string;
     recipientShortAddress?: string;
+    senderShortAddress?: string;
     senderName?: string;
     senderPhone?: string;
     senderAddress?: string;
@@ -209,6 +210,7 @@ export default function CheckoutModal({
   
   // New features starting here:
   const [recipientShortAddress, setRecipientShortAddress] = useState('');
+  const [senderShortAddress, setSenderShortAddress] = useState('');
   const [pickupDate, setPickupDate] = useState('');
   const [pickupTime, setPickupTime] = useState('صباحاً (9:00 ص - 12:00 م)');
   const [shouldSaveAddress, setShouldSaveAddress] = useState(true);
@@ -226,6 +228,10 @@ export default function CheckoutModal({
   const [isFetchingShortAddress, setIsFetchingShortAddress] = useState(false);
   const [shortAddressSuccess, setShortAddressSuccess] = useState('');
   const [shortAddressError, setShortAddressError] = useState('');
+
+  const [isFetchingSenderShortAddress, setIsFetchingSenderSenderShortAddress] = useState(false);
+  const [senderShortAddressSuccess, setSenderShortAddressSuccess] = useState('');
+  const [senderShortAddressError, setSenderShortAddressError] = useState('');
 
   const getLatestCoupons = (): DiscountCoupon[] => {
     if (globalCouponsList && globalCouponsList.length > 0) {
@@ -383,6 +389,9 @@ export default function CheckoutModal({
       setRecipientShortAddress('');
       setShortAddressSuccess('');
       setShortAddressError('');
+      setSenderShortAddress('');
+      setSenderShortAddressSuccess('');
+      setSenderShortAddressError('');
       if (isBankTransferEnabled === false && isCardPaymentEnabled !== false) {
         setPaymentMethod('card');
       } else {
@@ -414,12 +423,18 @@ export default function CheckoutModal({
           setSenderCity('');
           setSenderAddressDetail(defaultSender.address);
         }
+        if (defaultSender.shortAddress) {
+          setSenderShortAddress(defaultSender.shortAddress);
+        } else {
+          setSenderShortAddress('');
+        }
       } else {
         setSenderName('');
         setSenderPhone('');
         setSenderAddress('');
         setSenderCity('');
         setSenderAddressDetail('');
+        setSenderShortAddress('');
       }
 
       // Find default receiver
@@ -508,6 +523,37 @@ export default function CheckoutModal({
     }
   }, [recipientShortAddress]);
 
+  useEffect(() => {
+    const raw = senderShortAddress.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    
+    if (raw.length < 8) {
+      setSenderShortAddressSuccess('');
+      setSenderShortAddressError('');
+      return;
+    }
+
+    if (raw.length === 8) {
+      setIsFetchingSenderSenderShortAddress(true);
+      setSenderShortAddressError('');
+      setSenderShortAddressSuccess('');
+
+      const delayTimer = setTimeout(() => {
+        try {
+          const result = parseSaudiShortAddress(raw);
+          setSenderCity(result.city);
+          setSenderAddressDetail(result.addressDetail);
+          setSenderShortAddressSuccess(`✓ العنوان المكتشف للمرسل: ${result.city}، ${result.addressDetail}`);
+          setIsFetchingSenderSenderShortAddress(false);
+        } catch (err) {
+          setSenderShortAddressError('تعذر جلب تفاصيل العنوان الوطني المختصر للمرسل تلقائياً. يرجى إدخال البيانات يدوياً.');
+          setIsFetchingSenderSenderShortAddress(false);
+        }
+      }, 950); // Fast but natural loading delay
+
+      return () => clearTimeout(delayTimer);
+    }
+  }, [senderShortAddress]);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   if (!isOpen) return null;
@@ -556,6 +602,11 @@ export default function CheckoutModal({
     } else {
       setSenderCity('');
       setSenderAddressDetail(addr.address);
+    }
+    if (addr.shortAddress) {
+      setSenderShortAddress(addr.shortAddress);
+    } else {
+      setSenderShortAddress('');
     }
   };
 
@@ -680,13 +731,35 @@ export default function CheckoutModal({
     const fullSenderAddress = `${senderCity.trim()}، ${senderAddressDetail.trim()}`;
     const fullRecipientAddress = `${recipientCity.trim()}، ${recipientAddressDetail.trim()}`;
     
-    // Saudi short address validation if SA is destination
+    // Saudi short address validation if SA is destination/origin
     const isSaudiShipment = estimate.toCountry === 'SA' || estimate.fromCountry === 'SA';
-    if (isSaudiShipment && recipientShortAddress.trim()) {
-      const cleanedShort = recipientShortAddress.trim();
-      if (cleanedShort.length !== 8) {
-        setError('العنوان الوطني المختصر السعودي يتكون من 4 حروف تليها 4 أرقام بدقة (مثال: KAFD1030). يرجى التحقق.');
+    const isDomesticSA = estimate.fromCountry === 'SA' && estimate.toCountry === 'SA';
+
+    if (isDomesticSA) {
+      if (!senderShortAddress.trim()) {
+        setError('الرجاء إدخال العنوان الوطني المختصر للمرسل لتأكيد الشحن الداخلي (يتطلب 8 رموز).');
         return;
+      }
+      if (!recipientShortAddress.trim()) {
+        setError('الرجاء إدخال العنوان الوطني المختصر للمستقبل لتأكيد الشحن الداخلي (يتطلب 8 رموز).');
+        return;
+      }
+    }
+
+    if (isSaudiShipment) {
+      if (recipientShortAddress.trim()) {
+        const cleanedShort = recipientShortAddress.trim();
+        if (cleanedShort.length !== 8) {
+          setError('العنوان الوطني المختصر السعودي للمستقبل يتكون من 4 حروف تليها 4 أرقام بدقة (مثال: KAFD1030). يرجى التحقق.');
+          return;
+        }
+      }
+      if (senderShortAddress.trim()) {
+        const cleanedShort = senderShortAddress.trim();
+        if (cleanedShort.length !== 8) {
+          setError('العنوان الوطني المختصر السعودي للمرسل يتكون من 4 حروف تليها 4 أرقام بدقة (مثال: KAFD1030). يرجى التحقق.');
+          return;
+        }
       }
     }
 
@@ -767,6 +840,7 @@ export default function CheckoutModal({
           name: senderName.trim(),
           phone: senderPhone.trim(),
           address: fullSenderAddress,
+          shortAddress: senderShortAddress.trim() || undefined,
           label: senderName.split(' ')[0] || 'عنوان جديد',
         };
         updatedAddrs.push(newSenderAddr);
@@ -805,6 +879,7 @@ export default function CheckoutModal({
         senderName: senderName.trim(),
         senderPhone: senderPhone.trim(),
         senderAddress: fullSenderAddress,
+        senderShortAddress: senderShortAddress.trim() || undefined,
         pickupDate,
         pickupTime,
         receiptImage: finalReceiptImage,
@@ -851,6 +926,7 @@ export default function CheckoutModal({
       aramex: 'bg-red-600',
       fedex: 'bg-indigo-700',
       dhl: 'bg-amber-500',
+      fastlo: 'bg-orange-600',
     };
     return defaultColors[carrier] || 'bg-blue-600';
   };
@@ -1223,6 +1299,75 @@ export default function CheckoutModal({
                   </div>
                 </div>
               </div>
+
+              {/* National Address Indicator Conditional Frame for SENDER */}
+              {estimate.fromCountry === 'SA' && (
+                <div className="rounded-2xl border border-sky-100 bg-sky-50/20 p-4 space-y-3.5 text-right">
+                  <div className="flex items-start gap-2.5">
+                    <div className="flex h-5 w-5 items-center justify-center rounded-full bg-sky-100 text-sky-700 text-xs font-black shrink-0">
+                      🇸🇦
+                    </div>
+                    <div>
+                      <h5 className="text-[11px] font-bold text-sky-900 leading-none">مطلوب للعنوان السعودي: العنوان الوطني المختصر للمرسل</h5>
+                      <p className="text-[9.5px] text-slate-500 leading-normal mt-1">
+                        الرمز البريدي والعنوان المختصر (Short Address) المكون من 4 أحرف و 4 أرقام يسرّع خوارزميات ربط بوليصة الشحن مع أرامكس/دي اتش ال بشكل كامل.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-black text-sky-850 mb-1 font-sans flex items-center justify-between">
+                      <span>العنوان الوطني المختصر للمرسل (Short Address)</span>
+                      <span className="text-[9.5px] font-normal text-slate-400">مثال: YASM2931 أو MALA4510</span>
+                    </label>
+                    <div className="relative">
+                      <input
+                        type="text"
+                        maxLength={8}
+                        placeholder="أدخل رمز العنوان الوطني المختصر للمرسل المكون من 4 أحرف و4 أرقام"
+                        value={senderShortAddress}
+                        onChange={(e) => setSenderShortAddress(e.target.value.toUpperCase().replace(/[^A-Z0-9]/gi, ''))}
+                        className="w-full rounded-xl border border-slate-250 bg-white py-2.5 pl-4 pr-10 text-xs font-black text-slate-800 transition focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-100 font-mono tracking-widest text-right"
+                      />
+                      <div className="absolute inset-y-0 right-3 flex items-center pointer-events-none text-sky-600 font-bold text-[11px]">
+                        ADDR
+                      </div>
+                    </div>
+
+                    {/* Auto-lookup pending spinner */}
+                    {isFetchingSenderShortAddress && (
+                      <div className="flex items-center gap-2 text-blue-600 text-[10px] sm:text-[11px] font-black animate-pulse mt-2 bg-blue-50/50 p-2 rounded-xl border border-blue-100">
+                        <span className="inline-block w-3.5 h-3.5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></span>
+                        <span>جاري التحقق والربط الفوري واستدعاء العنوان من قواعد البيانات...</span>
+                      </div>
+                    )}
+
+                    {/* Success address details loaded */}
+                    {senderShortAddressSuccess && !isFetchingSenderShortAddress && (
+                      <motion.div
+                        initial={{ opacity: 0, y: -5 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className="text-emerald-800 bg-emerald-50/75 border border-emerald-100 p-2.5 rounded-xl text-[10px] sm:text-[11px] font-bold flex flex-col gap-1 mt-2"
+                      >
+                        <div className="flex items-center gap-1.5 text-emerald-700">
+                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                          <span className="font-extrabold">تم جلب العنوان الوطني للمرسل وتعبئة الحقول أوتوماتيكياً!</span>
+                        </div>
+                        <p className="text-[10px] text-slate-600 font-sans leading-relaxed mr-5">
+                          {senderShortAddressSuccess}
+                        </p>
+                      </motion.div>
+                    )}
+
+                    {/* Hint if typed characters are less than 8 */}
+                    {senderShortAddress.trim().replace(/[^A-Z0-9]/gi, '').length > 0 && senderShortAddress.trim().replace(/[^A-Z0-9]/gi, '').length < 8 && (
+                      <p className="text-[9.5px] text-amber-600 font-medium mt-1 font-sans mr-1">
+                        ✍ جاري الكتابة... سيتم جلب العنوان الوطني تلقائياً فور كتابة 8 رموز كاملة (أحرف وأرقام).
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="md:col-span-1">

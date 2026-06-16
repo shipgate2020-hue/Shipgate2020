@@ -184,7 +184,7 @@ export default function LocalShippingCalculator({
         ? otoCarrier.otoSubCarriersConfig.filter(sc => sc.isEnabled).map(sc => sc.id)
         : otoCarrier?.otoEnabledCarriers;
       if (!Array.isArray(rawEnabledSubCarriers) || rawEnabledSubCarriers.length === 0) {
-        rawEnabledSubCarriers = ['aramex', 'dhl', 'smsa', 'spl', 'fedex'];
+        rawEnabledSubCarriers = ['aramex', 'dhl', 'smsa', 'spl', 'fedex', 'fastlo'];
       }
       const enabledSubCarriers: string[] = rawEnabledSubCarriers.map(code => String(code).toLowerCase());
 
@@ -674,6 +674,10 @@ export default function LocalShippingCalculator({
                       logoChar = 'F';
                       bgLogo = 'bg-violet-900';
                       cName = 'فيدكس (FedEx)';
+                    } else if (cCode.includes('fastlo') || cCode.includes('فاستلو')) {
+                      logoChar = 'FL';
+                      bgLogo = 'bg-orange-600';
+                      cName = 'فاستلو (Fastlo)';
                     }
 
                     const displayPrice = rate.price || rate.delivery_fee;

@@ -330,6 +330,15 @@ export default {
           currency: "SAR",
           expected_delivery: "خلال 3-5 أيام عمل",
           logo: "https://www.tryoto.com/wp-content/uploads/2021/11/SPL-Logo.png"
+        },
+        {
+          carrier_code: "fastlo",
+          carrier_name: "فاستلو (Fastlo)",
+          price: 25.00,
+          delivery_fee: 25.00,
+          currency: "SAR",
+          expected_delivery: "خلال 1-3 أيام عمل",
+          logo: "https://fastlo.com/favicon.png"
         }
       ];
 

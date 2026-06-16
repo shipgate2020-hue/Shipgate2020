@@ -65,14 +65,26 @@ const DEFAULT_CARRIERS: Carrier[] = [
     defaultEstimatedDays: '2-4 أيام عمل',
     apiActive: false,
     apiKey: '',
-    otoEnabledCarriers: ['aramex', 'dhl', 'smsa', 'spl', 'fedex'],
+    otoEnabledCarriers: ['aramex', 'dhl', 'smsa', 'spl', 'fedex', 'fastlo'],
     otoSubCarriersConfig: [
       { id: 'aramex', name: 'أرامكس (Aramex)', isEnabled: true, markupType: 'fixed', markupValue: 10 },
       { id: 'dhl', name: 'دي اتش ال (DHL Express)', isEnabled: true, markupType: 'fixed', markupValue: 15 },
       { id: 'smsa', name: 'سمسا إكسبريس (SMSA)', isEnabled: true, markupType: 'fixed', markupValue: 10 },
       { id: 'spl', name: 'سبل - البريد السعودي (SPL)', isEnabled: true, markupType: 'fixed', markupValue: 8 },
       { id: 'fedex', name: 'فيدكس (FedEx)', isEnabled: true, markupType: 'fixed', markupValue: 12 },
+      { id: 'fastlo', name: 'فاستلو (Fastlo)', isEnabled: true, markupType: 'fixed', markupValue: 10 },
     ],
+  },
+  {
+    id: 'fastlo',
+    name: 'فاستلو (Fastlo)',
+    subtitle: 'الشحن الداخلي السريع والدفع عند الاستلام الأفضل في المملكة',
+    color: '#ea580c',
+    logoChar: 'FL',
+    isActive: true,
+    defaultBasePrice: 35,
+    defaultPricePerKg: 5,
+    defaultEstimatedDays: '1-3 أيام',
   },
   {
     id: 'aramex',
@@ -742,6 +754,7 @@ export default function App() {
         { id: 'smsa', name: 'سمسا إكسبريس (SMSA)', isEnabled: true, markupType: 'fixed', markupValue: 10 },
         { id: 'spl', name: 'سبل - البريد السعودي (SPL)', isEnabled: true, markupType: 'fixed', markupValue: 8 },
         { id: 'fedex', name: 'فيدكس (FedEx)', isEnabled: true, markupType: 'fixed', markupValue: 12 },
+        { id: 'fastlo', name: 'فاستلو (Fastlo)', isEnabled: true, markupType: 'fixed', markupValue: 10 },
       ];
 
       const processed: any[] = [];
@@ -755,7 +768,7 @@ export default function App() {
         let subConfig = subConfigs.find(sc => sc.id.toLowerCase() === carrierCode);
 
         // If not found, look at legacy `otoEnabledCarriers` list (to preserve existing data if any)
-        const legacyEnabledList = otoCarrierObject?.otoEnabledCarriers || ['aramex', 'dhl', 'smsa', 'spl', 'fedex'];
+        const legacyEnabledList = otoCarrierObject?.otoEnabledCarriers || ['aramex', 'dhl', 'smsa', 'spl', 'fedex', 'fastlo'];
         const isEnabled = subConfig ? subConfig.isEnabled : legacyEnabledList.includes(carrierCode);
 
         // Filter out if not enabled
@@ -1557,6 +1570,7 @@ export default function App() {
     recipientPhone: string;
     recipientAddress: string;
     recipientShortAddress?: string;
+    senderShortAddress?: string;
     senderName?: string;
     senderPhone?: string;
     senderAddress?: string;
@@ -1582,6 +1596,7 @@ export default function App() {
       recipientPhone: orderData.recipientPhone,
       recipientAddress: orderData.recipientAddress,
       recipientShortAddress: orderData.recipientShortAddress,
+      senderShortAddress: orderData.senderShortAddress,
       senderName: orderData.senderName,
       senderPhone: orderData.senderPhone,
       senderAddress: orderData.senderAddress,
@@ -2162,9 +2177,16 @@ export default function App() {
                             <span className="font-extrabold text-slate-700 truncate max-w-[130px]" title={order.recipientName}>{order.recipientName}</span>
                           </div>
 
+                          {order.senderShortAddress && (
+                            <div className="flex items-center justify-between">
+                              <span className="text-slate-400 text-[11px]">مختصر المرسل (🇸🇦):</span>
+                              <span className="font-mono font-bold text-indigo-800 bg-indigo-50 px-1 rounded border border-indigo-100">{order.senderShortAddress}</span>
+                            </div>
+                          )}
+
                           {order.recipientShortAddress && (
                             <div className="flex items-center justify-between">
-                              <span className="text-slate-400 text-[11px]">العنوان المختصر (🇸🇦):</span>
+                              <span className="text-slate-400 text-[11px]">مختصر المستلم (🇸🇦):</span>
                               <span className="font-mono font-bold text-sky-800 bg-sky-50 px-1 rounded border border-sky-100">{order.recipientShortAddress}</span>
                             </div>
                           )}

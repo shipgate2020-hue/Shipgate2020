@@ -205,6 +205,10 @@ export const DEFAULT_ZONE_RATES: ZoneRate[] = [
   { id: 'zr_34', fromZone: '1', toZone: '1', carrier: 'dhl', weightLimit: 1.0, price: 95, estimatedDays: '1 يوم' },
   { id: 'zr_35', fromZone: '1', toZone: '1', carrier: 'dhl', weightLimit: 5.0, price: 165, estimatedDays: '1 يوم' },
   { id: 'zr_36', fromZone: '1', toZone: '1', carrier: 'dhl', weightLimit: 10.0, price: 245, estimatedDays: '1 يوم' },
+  // Fastlo Zone 1 -> Zone 1
+  { id: 'zr_37', fromZone: '1', toZone: '1', carrier: 'fastlo', weightLimit: 1.0, price: 35, estimatedDays: '1-3 أيام' },
+  { id: 'zr_38', fromZone: '1', toZone: '1', carrier: 'fastlo', weightLimit: 5.0, price: 55, estimatedDays: '1-3 أيام' },
+  { id: 'zr_39', fromZone: '1', toZone: '1', carrier: 'fastlo', weightLimit: 10.0, price: 75, estimatedDays: '1-3 أيام' },
 ];
 
 /**
