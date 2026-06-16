@@ -450,8 +450,31 @@ export default function CheckoutModal({
         setRecipientAddressDetail('');
         setRecipientShortAddress('');
       }
+
+      // Preserve domestic or specific lookup cities configured on calculations stage
+      if (estimate) {
+        const estAny = estimate as any;
+        if (estAny.senderCity) {
+          setSenderCity(estAny.senderCity);
+          if (estAny.senderAddressDetail) {
+            setSenderAddressDetail(estAny.senderAddressDetail);
+            setSenderAddress(`${estAny.senderCity}، ${estAny.senderAddressDetail}`);
+          } else {
+            setSenderAddress(estAny.senderCity);
+          }
+        }
+        if (estAny.recipientCity) {
+          setRecipientCity(estAny.recipientCity);
+          if (estAny.recipientAddressDetail) {
+            setRecipientAddressDetail(estAny.recipientAddressDetail);
+            setRecipientAddress(`${estAny.recipientCity}، ${estAny.recipientAddressDetail}`);
+          } else {
+            setRecipientAddress(estAny.recipientCity);
+          }
+        }
+      }
     }
-  }, [isOpen, isBankTransferEnabled, isCardPaymentEnabled, user?.email]);
+  }, [isOpen, isBankTransferEnabled, isCardPaymentEnabled, user?.email, estimate]);
 
   // Effect to automatically lookup Saudi Short Addresses when exactly 8 uppercase characters are typed/entered
   useEffect(() => {

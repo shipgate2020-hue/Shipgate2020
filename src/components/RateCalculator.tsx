@@ -36,6 +36,20 @@ interface RateCalculatorProps {
   zoneRates: ZoneRate[];
   profitMargin?: number;
   packages?: any[];
+  fetchOTORates?: (params: {
+    sender_city: string;
+    delivery_city: string;
+    weight: number;
+    length: number;
+    width: number;
+    height: number;
+    sender_country?: string;
+    delivery_country?: string;
+  }) => Promise<any[]>;
+  otoApiKey?: string;
+  otoEnabled?: boolean;
+  otoMarkupType?: 'percentage' | 'fixed';
+  otoMarkupValue?: number;
 }
 
 export default function RateCalculator({
@@ -56,100 +70,15 @@ export default function RateCalculator({
   zoneRates,
   profitMargin = 0,
   packages = [],
+  fetchOTORates,
+  otoApiKey,
+  otoEnabled = false,
+  otoMarkupType = 'percentage',
+  otoMarkupValue = 0,
 }: RateCalculatorProps) {
   const [loading, setLoading] = useState<string | null>(null);
   const [savedSuccess, setSavedSuccess] = useState<string | null>(null);
   const [hideWholesaleCost, setHideWholesaleCost] = useState(true);
-
-  // OTO API Live Connection States
-  const [activeTab, setActiveTab] = useState<'local' | 'oto'>('local');
-  const [otoSenderCity, setOtoSenderCity] = useState('الرياض');
-  const [otoRecipientCity, setOtoRecipientCity] = useState('جدة');
-  const [otoPaymentMethod, setOtoPaymentMethod] = useState<'paid' | 'cod'>('paid');
-  const [otoCodAmount, setOtoCodAmount] = useState('100');
-  const [otoRates, setOtoRates] = useState<any[] | null>(null);
-  const [otoLoading, setOtoLoading] = useState(false);
-  const [otoError, setOtoError] = useState<string | null>(null);
-  const [isOtoMock, setIsOtoMock] = useState(false);
-
-  const fetchOtoRates = async () => {
-    setOtoLoading(true);
-    setOtoError(null);
-    try {
-      const otoCarrier = carriers?.find((c) => c.id === 'oto');
-      const enabledSubCarriers = otoCarrier?.otoEnabledCarriers || ['aramex', 'dhl', 'smsa', 'spl', 'fedex'];
-
-      const res = await fetch('/api/oto/rates', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          sender_city: otoSenderCity,
-          sender_country: fromCountry,
-          delivery_city: otoRecipientCity,
-          delivery_country: toCountry,
-          weight: ratedWeight,
-          payment_method: otoPaymentMethod,
-          amount: Number(otoCodAmount) || 100,
-          apiKey: otoCarrier?.apiKey || '', // Pass customized API key from admin settings
-        }),
-      });
-
-      const data = await res.json();
-      if (res.ok && data.success) {
-        const allResults = data.results || [];
-        // Filter rates list to only show allowed carriers chosen by the admin
-        const filtered = allResults.filter((r: any) => {
-          const code = (r.carrier_code || r.carrier_name || '').toLowerCase();
-          return enabledSubCarriers.some(enabledCode => code.includes(enabledCode));
-        });
-
-        // Compute custom or global margins on dynamic rates
-        const withMargins = filtered.map((r: any) => {
-          const baseCost = Number(r.price || r.delivery_fee) || 0;
-          let marginAmount = 0;
-          const pType = otoCarrier?.profitType || 'percentage';
-          const pVal = otoCarrier?.profitValue !== undefined ? otoCarrier.profitValue : profitMargin;
-
-          if (pType === 'fixed') {
-            marginAmount = pVal;
-          } else {
-            marginAmount = baseCost * (pVal / 100);
-          }
-
-          const finalPrice = Math.round((baseCost + marginAmount) * 100) / 100;
-
-          return {
-            ...r,
-            originalPrice: baseCost,
-            markupAmount: marginAmount,
-            profitType: pType,
-            profitValue: pVal,
-            price: finalPrice,
-            delivery_fee: finalPrice
-          };
-        });
-
-        setOtoRates(withMargins);
-        setIsOtoMock(!!data.is_mock);
-      } else {
-        setOtoError(data.error || 'فشلت معالجة أسعار الشحن من خادم OTO');
-      }
-    } catch (err: any) {
-      console.error('Error fetching OTO rates:', err);
-      setOtoError('فشل الاتصال بالخادم الداخلي للتحقق من أسعار OTO');
-    } finally {
-      setOtoLoading(false);
-    }
-  };
-
-  // Auto-fetch when switching tab if no rates loaded yet
-  React.useEffect(() => {
-    if (activeTab === 'oto' && !otoRates && !otoLoading) {
-      fetchOtoRates();
-    }
-  }, [activeTab]);
 
   // Filter or match rate for a specific carrier
   const calculateCarrierPrice = (carrierObj: Carrier, targetRatedWeight = ratedWeight) => {
@@ -468,6 +397,9 @@ export default function RateCalculator({
     };
   }).filter((c) => !c.stats.noZonePrice);
 
+  // Unified rendering array for regional zone carriers and live OTO rates with markup
+  const displayCarriersArr: any[] = [...carriersArr];
+
   const handleBookEstimate = () => {
     if (!user) {
       alert('الرجاء تسجيل الدخول أولاً لتتمكن من حفظ عروض الأسعار وحجز الشحنات.');
@@ -485,8 +417,8 @@ export default function RateCalculator({
         height,
         volumetricWeight,
         ratedWeight,
-        results: carriersArr.map((c) => ({
-          carrier: c.id,
+        results: displayCarriersArr.map((c) => ({
+          carrier: c.name,
           price: c.stats.finalPrice,
           days: c.stats.days,
         })),
@@ -539,35 +471,7 @@ export default function RateCalculator({
         </div>
       </div>
 
-      {/* OTO vs Local Integration Tabs */}
-      <div className="flex border-b border-slate-200">
-        <button
-          type="button"
-          onClick={() => setActiveTab('local')}
-          className={`flex-1 py-3 text-center text-xs font-black transition-all ${
-            activeTab === 'local'
-              ? 'border-b-2 border-[#163A6E] text-[#163A6E]'
-              : 'text-slate-450 hover:text-slate-700'
-          }`}
-        >
-          أسعار الشحن الدولي (زونات)
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('oto')}
-          className={`flex-1 py-3 text-center text-xs font-black transition-all flex items-center justify-center gap-1.5 ${
-            activeTab === 'oto'
-              ? 'border-b-2 border-[#163A6E] text-[#163A6E]'
-              : 'text-slate-450 hover:text-slate-700'
-          }`}
-        >
-          <span>أسعار الشحن الداخلي (ربط حي ⚡)</span>
-          <span className="bg-amber-100 text-amber-800 text-[9px] px-1.5 py-0.5 rounded-full font-serif font-bold">بوابة حية</span>
-        </button>
-      </div>
-
-      {activeTab === 'local' ? (
-        <>
+      <>
           {/* Admin Toggle to switch between Admin mode with costs and clean Client mode */}
       {user?.isAdmin && (
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-2xl bg-indigo-50/70 border border-indigo-100/60 p-4 text-xs text-indigo-950 shadow-sm">
@@ -608,8 +512,8 @@ export default function RateCalculator({
 
       {/* Pricing Cards List loop */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {carriersArr.length > 0 ? (
-          carriersArr.map((carrier, index) => {
+        {displayCarriersArr.length > 0 ? (
+          displayCarriersArr.map((carrier, index) => {
             const s = carrier.stats;
 
             return (
@@ -621,7 +525,12 @@ export default function RateCalculator({
                 className="relative flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-100 bg-white p-5 shadow-sm hover:shadow-md transition-all duration-300"
               >
               {/* Card Tag decoration indicator */}
-              {s.matchedByZone ? (
+              {carrier.isOtoRate ? (
+                <div className="absolute top-0 left-0 bg-rose-700 text-white text-[9px] font-black px-2.5 py-0.5 rounded-br-lg flex items-center gap-1">
+                  <Sparkles className="h-3 w-3 animate-pulse" />
+                  <span>بوابة أوتو الحية OTO</span>
+                </div>
+              ) : s.matchedByZone ? (
                 <div className="absolute top-0 left-0 bg-indigo-600 text-white text-[9px] font-black px-2.5 py-0.5 rounded-br-lg flex items-center gap-1">
                   <Compass className="h-3 w-3" />
                   <span>تسعير زونات {s.fromZone} ⇄ {s.toZone}</span>
@@ -637,10 +546,14 @@ export default function RateCalculator({
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
                     <div
-                      className={`flex h-12 w-12 items-center justify-center rounded-xl text-white font-extrabold text-lg shadow-inner ${carrier.color && !carrier.color.startsWith('#') ? carrier.color : 'bg-blue-600'}`}
+                      className={`flex h-12 w-12 items-center justify-center rounded-xl text-white font-extrabold text-lg shadow-inner ${carrier.color && !carrier.color.startsWith('#') ? carrier.color : 'bg-[#163A6E]'}`}
                       style={carrier.color && carrier.color.startsWith('#') ? { backgroundColor: carrier.color } : {}}
                     >
-                      {carrier.logoChar}
+                      {carrier.isOtoRate && carrier.originalOtoDetail?.logo ? (
+                        <img src={carrier.originalOtoDetail.logo} alt={carrier.name} className="h-8 w-8 object-contain" referrerPolicy="no-referrer" />
+                      ) : (
+                        carrier.logoChar
+                      )}
                     </div>
                     <div>
                       <h3 className="text-sm font-bold text-slate-800">{carrier.name}</h3>
@@ -660,7 +573,26 @@ export default function RateCalculator({
 
                 {/* Cost Slabs Breakdown */}
                 <div className="border-t border-b border-slate-100 py-3.5 my-1 space-y-2">
-                  {user?.isAdmin && !hideWholesaleCost ? (
+                  {carrier.isOtoRate ? (
+                    <>
+                      <div className="flex items-center justify-between text-xs bg-rose-50/40 p-1.5 rounded border border-rose-100/20">
+                        <span className="text-rose-800 font-bold text-[10px]">بوابة أوتو المباشرة (مسؤول)</span>
+                        <span className="font-mono font-bold text-rose-900 bg-white border px-1.5 py-0.5 rounded text-[9px]">مزامنة حية</span>
+                      </div>
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-slate-400">التكلفة الأصلية للشركة</span>
+                        <span className="font-semibold text-slate-705 font-mono">
+                          {Number(carrier.originalOtoDetail?.originalPrice || carrier.originalOtoDetail?.price || 0).toFixed(2)} ر.س
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-xs text-emerald-800 font-bold">
+                        <span>هامش ربح إضافي للبوابة</span>
+                        <span className="font-mono">
+                          +{Number(carrier.originalOtoDetail?.markupAmount || 0).toFixed(2)} ر.س
+                        </span>
+                      </div>
+                    </>
+                  ) : user?.isAdmin && !hideWholesaleCost ? (
                     s.matchedByZone ? (
                       <>
                         <div className="flex items-center justify-between text-xs bg-indigo-50/40 p-1.5 rounded border border-indigo-100/20">
@@ -740,7 +672,7 @@ export default function RateCalculator({
                       </div>
                       <div className="flex items-center justify-between text-xs">
                         <span className="text-slate-400">ميزة تسعير الوجهة</span>
-                        <span className="text-slate-600 font-sans">زون مباشر ⇄ شامل الدعم والضريبة</span>
+                        <span className="text-slate-600 font-sans">مسار مباشر ⇄ شامل الدعم والضريبة</span>
                       </div>
                       {carrier.hazardSurcharge > 0 && (
                         <div className="flex items-center justify-between text-xs bg-amber-50 text-amber-800 p-1.5 rounded border border-amber-200/50 font-sans font-bold">
@@ -758,7 +690,7 @@ export default function RateCalculator({
                   )}
 
                   {/* Carton-by-carton list & 10% discount breakdown */}
-                  {user?.isAdmin && !hideWholesaleCost && carrier.individualPackagePrices && carrier.individualPackagePrices.length > 1 && (
+                  {!carrier.isOtoRate && user?.isAdmin && !hideWholesaleCost && carrier.individualPackagePrices && carrier.individualPackagePrices.length > 1 && (
                     <div className="mt-3 pt-3 border-t border-slate-100 space-y-1.5 text-[11px] font-sans bg-slate-50/50 p-2 rounded-xl">
                       <div className="text-slate-705 font-extrabold flex items-center justify-between gap-1 mb-1.5 bg-white border border-slate-150 px-2 py-1 rounded-lg">
                         <span>📦 تفاصيل حساب الكراتين على حدة:</span>
@@ -809,8 +741,8 @@ export default function RateCalculator({
                   <button
                     id={`order-${carrier.id}-btn`}
                     type="button"
-                    onClick={() => onCheckoutInitiated && onCheckoutInitiated(carrier.id, s.finalPrice)}
-                    className="w-full rounded-xl bg-[#163A6E] hover:bg-blue-700 text-white font-extrabold py-2.5 text-[10.5px] transition-all flex items-center justify-center gap-1.5 shadow-sm"
+                    onClick={() => onCheckoutInitiated && onCheckoutInitiated(carrier.isOtoRate ? `oto-${carrier.originalOtoDetail?.carrier_code}` : carrier.id, s.finalPrice)}
+                    className="w-full rounded-xl bg-[#163A6E] hover:bg-blue-700 text-white font-extrabold py-2.5 text-[10.5px] transition-all flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
                   >
                     <Receipt className="h-3.5 w-3.5 text-blue-200 shrink-0" />
                     <span>طلب شحن فوري وبوليصة</span>
@@ -832,175 +764,6 @@ export default function RateCalculator({
         )}
       </div>
         </>
-      ) : (
-        <div className="space-y-6">
-          {/* OTO parameters configurator */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-5 bg-slate-50/80 border border-slate-200/50 rounded-2xl">
-            <div className="space-y-1.5 text-right font-sans">
-              <label className="text-[11px] font-black text-slate-500">مدينة المرسل</label>
-              <input
-                type="text"
-                value={otoSenderCity}
-                onChange={(e) => setOtoSenderCity(e.target.value)}
-                className="w-full text-xs font-bold rounded-lg border border-slate-200 bg-white p-2 text-[#163A6E] focus:outline-none focus:border-blue-500"
-                placeholder="مثال: Riyadh"
-              />
-            </div>
-
-            <div className="space-y-1.5 text-right font-sans">
-              <label className="text-[11px] font-black text-slate-500">مدينة المستلم</label>
-              <input
-                type="text"
-                value={otoRecipientCity}
-                onChange={(e) => setOtoRecipientCity(e.target.value)}
-                className="w-full text-xs font-bold rounded-lg border border-slate-200 bg-white p-2 text-[#163A6E] focus:outline-none focus:border-blue-500"
-                placeholder="مثال: Jeddah"
-              />
-            </div>
-
-            <div className="md:col-span-2 flex justify-end pt-2 border-t border-slate-200/40">
-              <button
-                type="button"
-                onClick={fetchOtoRates}
-                disabled={otoLoading}
-                className="rounded-xl bg-[#163A6E] hover:bg-blue-700 text-white font-bold text-xs py-2 px-5 transition-all shadow-sm flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                {otoLoading ? (
-                  <>
-                    <div className="h-3 w-3 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                    <span>جاري تحديث الأسعار...</span>
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="h-3.5 w-3.5 text-blue-200 shrink-0" />
-                    <span>تحديث وحساب أسعار الشحن الداخلي ✨</span>
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-
-          {/* OTO Rates Results state banner */}
-          {isOtoMock && (
-            <div className="rounded-xl bg-amber-50 border border-amber-200/50 px-4 py-3.5 text-xs font-bold text-amber-800 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 text-right">
-              <span>⚠️ وضع المعاينة التجريبي مفعّل: تم توليد هذه الأسعار تلقائياً لأن مفتاح API الخاص بالشحن الداخلي لم يتم ملؤه في إعدادات المسؤول بعد.</span>
-              <span className="text-[9.5px] bg-[#163A6E] text-white px-2 py-0.5 rounded-full shrink-0 font-sans select-none">سيعمل تلقائياً فور ضبط الرمز</span>
-            </div>
-          )}
-
-          {otoError && (
-            <div className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-xs font-bold text-red-700 text-right">
-              {otoError}
-            </div>
-          )}
-
-          {/* OTO Pricing Cards Grid */}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-            {otoLoading ? (
-              <div className="col-span-full py-12 text-center text-slate-400 space-y-3 font-bold">
-                <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#163A6E] border-t-transparent mx-auto" />
-                <p className="text-xs">جاري الاتصال بـ tryoto.com للاستعلام عن البوليصات الحية...</p>
-              </div>
-            ) : otoRates && otoRates.length > 0 ? (
-              otoRates.map((c, index) => (
-                <motion.div
-                  key={c.carrier_code || index}
-                  initial={{ opacity: 0, y: 15 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: index * 0.05 }}
-                  className="relative flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-100 bg-white p-5 shadow-sm hover:shadow-md transition-all duration-300"
-                >
-                  <div className="absolute top-0 left-0 bg-emerald-600 text-white text-[9px] font-black px-2.5 py-0.5 rounded-br-lg flex items-center gap-1">
-                    <Sparkles className="h-2.5 w-2.5" />
-                    <span>ربط شحن داخلي وحي</span>
-                  </div>
-
-                  <div className="space-y-4">
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-slate-50 border border-slate-150 p-1 font-extrabold text-[#163A6E] overflow-hidden">
-                        {c.logo ? (
-                          <img referrerPolicy="no-referrer" src={c.logo} alt={c.carrier_name} className="h-full w-full object-contain" />
-                        ) : (
-                          c.carrier_name.substring(0, 2)
-                        )}
-                      </div>
-                      <div>
-                        <h3 className="text-sm font-bold text-slate-800">{c.carrier_name}</h3>
-                        <p className="text-[10px] text-slate-400 leading-tight mt-0.5 font-sans">رمز الخدمة: {c.carrier_code?.toUpperCase()}</p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-1.5 rounded-lg bg-slate-50 p-2 text-xs text-slate-600 border border-slate-100/50">
-                      <div className="flex items-center gap-1.5 font-sans">
-                        <Clock className="h-4 w-4 text-slate-400" />
-                        <span>الوصول المتوقع:</span>
-                      </div>
-                      <span className="font-bold text-slate-800">{c.expected_delivery}</span>
-                    </div>
-
-                    <div className="border-t border-b border-slate-100 py-3 mt-1 text-right space-y-1.5 text-xs text-slate-500">
-                      <div className="flex justify-between">
-                        <span>الوزن المقارال محسب</span>
-                        <span className="font-bold text-slate-800">{ratedWeight} كجم</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span>قناة الشحن</span>
-                        <span className="font-bold text-slate-800">بوابة شحن داخلي</span>
-                      </div>
-                      {user?.isAdmin && !hideWholesaleCost && (
-                        <div className="mt-2.5 pt-2 border-t border-dashed border-slate-100 space-y-1 text-[11px] bg-indigo-50/40 p-2 rounded-xl text-indigo-950 font-sans">
-                          <div className="flex justify-between">
-                            <span className="text-indigo-805 font-bold">بوابة أوتو الحية (مسؤول)</span>
-                            <span className="font-mono text-[9px] bg-white px-1.5 rounded border border-indigo-100/30">مفعل</span>
-                          </div>
-                          <div className="flex justify-between">
-                            <span>التكلفة الأصلية (من OTO)</span>
-                            <span className="font-mono">{(c.originalPrice ?? c.price).toFixed(2)} ر.س</span>
-                          </div>
-                          <div className="flex justify-between text-emerald-800">
-                            <span>هامش ربح مضاف ({c.profitType === 'fixed' ? 'ثابت' : `${c.profitValue}%`})</span>
-                            <span className="font-mono">+{((c.markupAmount !== undefined) ? c.markupAmount : 0).toFixed(2)} ر.س</span>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="mt-5 pt-3 border-t border-slate-50 space-y-2.5">
-                    <div className="flex items-end justify-between mb-1">
-                      <span className="text-xs font-medium text-slate-500">تكلفة الشحن المستحقة:</span>
-                      <div className="text-left font-sans">
-                        <span className="text-3xl font-extrabold text-[#163A6E] tracking-tight font-mono">{c.price}</span>
-                        <span className="text-xs text-slate-500 font-bold mr-1">{c.currency || 'SAR'}</span>
-                      </div>
-                    </div>
-
-                    {user ? (
-                      <button
-                        type="button"
-                        onClick={() => onCheckoutInitiated && onCheckoutInitiated(`oto-${c.carrier_code}`, c.price)}
-                        className="w-full rounded-xl bg-[#163A6E] hover:bg-blue-700 text-white font-extrabold py-2.5 text-[10.5px] transition-all flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
-                      >
-                        <Receipt className="h-3.5 w-3.5 text-blue-200 shrink-0" />
-                        <span>طلب بوليصة شحن داخلي</span>
-                      </button>
-                    ) : (
-                      <div className="rounded-lg bg-orange-50/50 border border-orange-100 p-2 text-center pointer-events-none">
-                        <p className="text-[10px] text-orange-700 font-black leading-tight select-none">سجل دخولك لحجز وإصدار البوليصة فورياً للحوالة</p>
-                      </div>
-                    )}
-                  </div>
-                </motion.div>
-              ))
-            ) : (
-              <div className="col-span-full border border-dashed border-slate-200 bg-slate-50 rounded-2xl py-12 px-6 text-center text-slate-400 font-bold space-y-2">
-                <Compass className="h-8 w-8 mx-auto text-slate-400" />
-                <p className="text-xs">لم يتم جلب أي أسعار بعد. يرجى تعديل خيارات المدن والضغط على "تحديث وحساب أسعار الشحن الداخلي ✨" بالأعلى للتحقق.</p>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
 
       {/* Bottom CTA to secure estimate */}
       <div className="rounded-xl bg-slate-900 text-white p-5 mt-6 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-xl shadow-slate-900/10">

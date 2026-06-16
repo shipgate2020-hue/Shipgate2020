@@ -32,6 +32,8 @@ import {
   XCircle,
   Clock,
   Eye,
+  EyeOff,
+  Power,
   FileText,
   Save,
   X,
@@ -126,6 +128,24 @@ interface AdminPanelProps {
   setHeroImage: React.Dispatch<React.SetStateAction<string>>;
   couponsList: DiscountCoupon[];
   setCouponsList: React.Dispatch<React.SetStateAction<DiscountCoupon[]>>;
+  fetchOTORates?: (params: {
+    sender_city: string;
+    delivery_city: string;
+    weight: number;
+    length: number;
+    width: number;
+    height: number;
+    sender_country?: string;
+    delivery_country?: string;
+  }) => Promise<any[]>;
+  otoApiKey: string;
+  setOtoApiKey: (k: string) => void;
+  otoEnabled: boolean;
+  setOtoEnabled: (b: boolean) => void;
+  otoMarkupType: 'percentage' | 'fixed';
+  setOtoMarkupType: (t: 'percentage' | 'fixed') => void;
+  otoMarkupValue: number;
+  setOtoMarkupValue: (n: number) => void;
 }
 
 export default function AdminPanel({
@@ -202,8 +222,17 @@ export default function AdminPanel({
   setUserAccounts,
   couponsList,
   setCouponsList,
+  fetchOTORates,
+  otoApiKey,
+  setOtoApiKey,
+  otoEnabled,
+  setOtoEnabled,
+  otoMarkupType,
+  setOtoMarkupType,
+  otoMarkupValue,
+  setOtoMarkupValue,
 }: AdminPanelProps) {
-  const [activeTab, setActiveTab ] = useState<'rates' | 'zones' | 'orders' | 'shipments' | 'carriers' | 'users' | 'payments' | 'coupons' | 'margins' | 'oto'>('oto');
+  const [activeTab, setActiveTab ] = useState<'rates' | 'zones' | 'orders' | 'shipments' | 'carriers' | 'users' | 'payments' | 'coupons' | 'margins' | 'oto-settings'>('rates');
   const [apiCardExpandedId, setApiCardExpandedId] = useState<string | null>('oto');
   const [profitCardExpandedId, setProfitCardExpandedId] = useState<string | null>(null);
   const [hazardCardExpandedId, setHazardCardExpandedId] = useState<string | null>(null);
@@ -1350,22 +1379,6 @@ export default function AdminPanel({
         {/* Tab Selection */}
         <div className="flex flex-wrap gap-1.5 rounded-xl bg-slate-50 p-1.5 border border-slate-100/60 w-full lg:w-auto">
           <button
-            id="tab-oto-btn"
-            type="button"
-            onClick={() => {
-              setActiveTab('oto');
-              setUploadStatus(null);
-            }}
-            className={`rounded-lg px-4 py-1.5 text-xs font-black leading-normal transition-all duration-200 border flex items-center gap-1.5 ${
-              activeTab === 'oto'
-                ? 'bg-[#163A6E] text-white border-[#163A6E] shadow-sm'
-                : 'text-indigo-900 bg-indigo-50/70 hover:bg-indigo-100 border-indigo-200/50'
-            }`}
-          >
-            <span>🔑 ربط وإعدادات بوابة الشحن الداخلي (أوتو OTO / TOT)</span>
-          </button>
-
-          <button
             id="tab-carriers-btn"
             type="button"
             onClick={() => {
@@ -1494,6 +1507,22 @@ export default function AdminPanel({
             }`}
           >
             🎟️ كوبونات وأكواد الخصم ({couponsList.length})
+          </button>
+
+          <button
+            id="tab-oto-settings-btn"
+            type="button"
+            onClick={() => {
+              setActiveTab('oto-settings');
+              setUploadStatus(null);
+            }}
+            className={`rounded-lg px-4 py-1.5 text-xs font-black leading-normal transition-all duration-200 border flex items-center gap-1.5 ${
+              activeTab === 'oto-settings'
+                ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
+                : 'text-rose-900 bg-rose-50 hover:bg-rose-100 border-rose-200'
+            }`}
+          >
+            ⚙️ إعدادات تكامُل OTO {otoEnabled ? '⚡ (مفعّل)' : '❌ (معطّل)'}
           </button>
         </div>
       </div>
@@ -2634,7 +2663,7 @@ export default function AdminPanel({
                               className="h-full w-full object-cover group-hover:scale-105 transition"
                             />
                             <div className="absolute inset-0 bg-slate-900/10 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
-                              <Eye className="h-4.5 w-4.5 text-white drop-shadow-sm font-semibold" />
+                              <Eye className="h-4.5 w-4.5 text-white drop-shadow-sm" />
                             </div>
                           </div>
                         ) : (
@@ -2646,7 +2675,7 @@ export default function AdminPanel({
                       <td className="p-4 whitespace-nowrap font-mono text-right">
                         <div className="font-black text-slate-800 text-xs text-[#163A6E]">{order.price} ر.س</div>
                         <div className="text-[9px] text-slate-400 font-sans mt-1 leading-normal max-w-[120px] truncate" title={order.bankAccount}>
-                          {order.bankAccount.split(' - ')[0]}
+                          {order.bankAccount ? order.bankAccount.split(' - ')[0] : ''}
                         </div>
                       </td>
 
@@ -2680,7 +2709,7 @@ export default function AdminPanel({
                           </div>
                         ) : order.status === 'cancelled' ? (
                           <span className="inline-flex items-center gap-1 rounded bg-red-50 px-2 py-0.5 text-[10px] font-black text-red-700 border border-red-100">
-                            <XCircle className="h-3 w-3 text-red-600" />
+                            <XCircle className="h-3 w-3 text-red-655" />
                             <span>طلب شحن ملغي</span>
                           </span>
                         ) : (
@@ -2724,508 +2753,54 @@ export default function AdminPanel({
                             <button
                               type="button"
                               onClick={() => cancelOrderPayment(order)}
-                              className="rounded border border-red-100 hover:bg-red-50 text-red-500 py-1 px-2 text-[10px] font-bold transition flex items-center justify-center"
+                              className="rounded border border-red-100 hover:bg-red-50 text-red-500 py-1 px-2 text-[10px] font-bold transition flex items-center justify-center gap-1"
                               title="رفض الحوالة وإلغاء الطلب"
                             >
-                              إلغاء
+                              <XCircle className="h-3 w-3" />
+                              <span>رفض وإلغاء</span>
                             </button>
                           )}
-
-                          {/* Delete Order completely */}
-                          <button
-                            type="button"
-                            onClick={() => deleteOrder(order.id)}
-                            className="rounded hover:bg-slate-100 text-slate-400 p-1 flex items-center justify-center"
-                            title="حذف السجل نهائياً"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
                         </div>
                       </td>
                     </tr>
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={7} className="p-12 text-center text-slate-400 font-bold">
-                      لا توجد طلبات مصرفية حالية مسجلة تطابق محركات البحث الحالية.
+                    <td colSpan={7} className="p-8 text-center text-slate-400 font-bold">
+                      لا توجد طلبات محفوظة مسجلة في سجل النظام حتى الآن.
                     </td>
                   </tr>
                 )}
               </tbody>
             </table>
-          </div>
-        </div>
-      ) : activeTab === 'shipments' ? (
-        /* SAVED REQUESTS LOG PANEL SUB-TAB (Estimates log) */
-        <div className="space-y-4">
-          <div className="flex items-center gap-2 text-slate-500 p-4 rounded-xl border border-blue-50 bg-blue-50/20 text-xs text-slate-600 leading-normal mb-2">
-            <Info className="h-5 w-5 text-blue-500 shrink-0" />
-            <span>
-              قائمة التوثيق بجميع الشحنات التي قام العملاء باستعلامها وحفظها كخيارات شحن ملهمة.
-            </span>
-          </div>
-
-          <div className="overflow-x-auto rounded-xl border border-slate-100 shadow-sm">
-            <table className="w-full text-right text-xs border-collapse">
-              <thead>
-                <tr className="bg-slate-50 text-slate-500 border-b border-slate-100 select-none">
-                  <th className="p-4 font-semibold">بريد المستخدم</th>
-                  <th className="p-4 font-semibold">المنشأ ⇄ الوجهة</th>
-                  <th className="p-4 font-semibold">أبعاد الطرد والوزن الدقيق</th>
-                  <th className="p-4 font-semibold">الوزن المعتمد للتسعير</th>
-                  <th className="p-4 font-semibold">الأسعار المصاحبة (الشركاء المتاحين)</th>
-                  <th className="p-4 font-semibold text-left">تاريخ الطلب والتوثيق</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {savedShipments.length > 0 ? (
-                  savedShipments.map((ship) => (
-                    <tr key={ship.id} className="hover:bg-slate-50/50 transition">
-                      <td className="p-4 whitespace-nowrap font-mono font-bold text-slate-705 text-blue-700">
-                        {ship.userEmail || 'ضيف مجهول'}
-                      </td>
-                      <td className="p-4 whitespace-nowrap">
-                        <div className="flex items-center gap-1">
-                          <span>{getCountryName(ship.fromCountry)}</span>
-                          <span className="text-slate-400">⇄</span>
-                          <span>{getCountryName(ship.toCountry)}</span>
-                        </div>
-                      </td>
-                      <td className="p-4 font-mono text-slate-550 whitespace-nowrap">
-                        <div className="font-semibold text-slate-800">{ship.weight} كجم</div>
-                        <div className="text-[10px] text-slate-400 mt-0.5">
-                          {ship.length} × {ship.width} × {ship.height} {ship.unit === 'inch' ? 'إنش' : 'سم'}
-                        </div>
-                      </td>
-                      <td className="p-4 font-mono whitespace-nowrap text-emerald-700 font-bold">
-                        <div>{ship.ratedWeight} كجم</div>
-                        <div className="text-[9px] text-slate-400 font-sans mt-0.5">
-                          حجمي: {ship.volumetricWeight} كجم
-                        </div>
-                      </td>
-                      <td className="p-4 whitespace-nowrap font-mono">
-                        <div className="flex flex-col gap-1 text-[10px]">
-                          {ship.results.map((res) => (
-                            <div key={`${ship.id}-${res.carrier}`} className="flex justify-between gap-3 text-[11px] leading-none">
-                              <span className="font-bold text-slate-400 uppercase">{res.carrier}:</span>
-                              <span className="font-bold text-slate-800">{res.price} ر.س</span>
-                            </div>
-                          ))}
-                        </div>
-                      </td>
-                      <td className="p-4 whitespace-nowrap font-mono text-slate-400 text-left">
-                        {new Date(ship.createdAt).toLocaleString('ar-EG', {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                          year: 'numeric',
-                          month: 'numeric',
-                          day: 'numeric',
-                        })}
-                      </td>
-                    </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan={6} className="p-8 text-center text-slate-400 font-medium">
-                      لا توجد شحنات محفوظة مسجلة في سجل النظام حتى الآن.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      ) : activeTab === 'oto' ? (
-        /* OTO / TOT FIRST-CLASS DEDICATED MANAGEMENT TAB */
-        <div className="space-y-6" dir="rtl">
-          {/* Main Hero Header */}
-          <div className="rounded-2xl border border-blue-150 bg-gradient-to-br from-[#163A6E] to-[#0d2342] text-white p-6 shadow-md relative overflow-hidden">
-            <div className="absolute top-0 left-0 w-32 h-32 bg-sky-500/10 rounded-full blur-2xl transform -translate-x-12 -translate-y-12"></div>
-            <div className="absolute bottom-0 right-0 w-48 h-48 bg-blue-500/10 rounded-full blur-3xl"></div>
-            
-            <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 relative z-10">
-              <div className="flex items-center gap-4">
-                <div className="h-14 w-14 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center text-white text-3xl font-black shadow-inner">
-                  🔑
-                </div>
-                <div>
-                  <h3 className="text-lg font-black text-white flex items-center gap-2">
-                    <span>بوابة أوتو الموحدة للشحن الداخلي (OTO / TOT Gateway)</span>
-                    <span className="text-[10px] bg-amber-500 text-slate-900 font-extrabold px-2 py-0.5 rounded-full uppercase tracking-wider">LIVE API</span>
-                  </h3>
-                  <p className="text-xs text-blue-100/90 leading-relaxed max-w-2xl mt-1">
-                    الشريك الوطني الأول والحل البرمجي الأذكى للربط اللحظي مع أكثر من 150 شركة شحن محلية ودولية (سمسا، أرامكس، سبل، دي اتش ال) من خلال حساب واحد ومفتاح تكامل موحد.
-                  </p>
-                </div>
-              </div>
-
-              {/* Live Connection Status Banner */}
-              {(() => {
-                const c = carriers.find((x) => x.id === 'oto');
-                const isLive = c?.apiActive && c?.apiKey;
-                return isLive ? (
-                  <div className="bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 shadow-sm font-sans animate-pulse">
-                    <span className="h-2 w-2 rounded-full bg-emerald-400"></span>
-                    <span>الربط المباشر نشط ومتصل بالخادم</span>
-                  </div>
-                ) : (
-                  <div className="bg-white/5 border border-white/10 text-slate-300 px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2">
-                    <span className="h-2 w-2 rounded-full bg-amber-400"></span>
-                    <span>بوابة أوتو مهيئة بالأسعار اليدوية والاحتياطية</span>
-                  </div>
-                );
-              })()}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-            {/* Right columns: Integration Form & Settings */}
-            <div className="lg:col-span-2 space-y-6">
-              {/* OTO API config card */}
-              {(() => {
-                const carrier = carriers.find(c => c.id === 'oto') || {
-                  id: 'oto',
-                  name: 'شحن داخلي (بوابة أوتو OTO / TOT)',
-                  isActive: true,
-                  apiActive: false,
-                  apiKey: '',
-                  otoEnabledCarriers: ['aramex', 'dhl', 'smsa', 'spl', 'fedex'],
-                  defaultBasePrice: 25,
-                  defaultPricePerKg: 5,
-                  defaultEstimatedDays: '2-4 أيام عمل',
-                  profitType: 'percentage',
-                  profitValue: 15
-                };
-
-                const enabledList = carrier.otoEnabledCarriers || ['aramex', 'dhl', 'smsa', 'spl', 'fedex'];
-
-                return (
-                  <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-sm space-y-5">
-                    <div className="flex items-center gap-2.5 pb-4 border-b border-slate-100">
-                      <div className="h-8 w-8 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center font-bold">
-                        ⚙️
-                      </div>
-                      <div>
-                        <h4 className="text-xs font-black text-slate-800">إعدادات الاتصال والتوكن الخاص بـ OTO</h4>
-                        <p className="text-[10px] text-slate-400">تكوين وتفعيل الربط الحي الفوري لجلب الأسعار تلقائياً</p>
-                      </div>
-                    </div>
-
-                    {/* Step-by-step documentation alert */}
-                    <div className="bg-amber-50/70 border border-amber-200/50 p-4 rounded-xl text-xs space-y-2 text-amber-900 leading-relaxed font-sans">
-                      <div className="font-extrabold flex items-center gap-1.5 text-amber-950">
-                        <span>💡 دليل الربط والخطوات المطلوبة:</span>
-                      </div>
-                      <ol className="list-decimal pl-4 space-y-1 text-[11px] font-medium font-sans">
-                        <li>سجل دخولك في حسابك بمنصة أوتو <a href="https://tryoto.com" target="_blank" rel="noopener noreferrer" className="underline text-blue-700 font-extrabold">tryoto.com</a></li>
-                        <li>توجه إلى الإعدادات ثم المطورين واستخرج مفتاح الوصول الفوري (API Refresh Token)</li>
-                        <li>الصق الرمز الفتحي في المربع أدناه ثم قم بتفعيل زر البوابة باللون الأخضر</li>
-                        <li>حدد شركات النقل الفرعية المفعلة لديك بالأسفل لبدء الطلبات الفورية بنجاح</li>
-                      </ol>
-                    </div>
-
-                    {/* API Settings Section */}
-                    <div className="space-y-4">
-                      {/* Active Status toggle */}
-                      <div className="flex items-center justify-between p-4 bg-slate-50 rounded-xl border border-slate-100">
-                        <div>
-                          <span className="text-xs font-black text-slate-800 block">تفعيل بوابة الربط اللحظي بالـ API (Active/Live rates)</span>
-                          <span className="text-[10px] text-slate-400 font-sans mt-0.5 block">عند إلغاء التفعيل المباشر، سيعتمد النظام كلياً على الأسعار اليدوية الافتراضية المحددة بالأسفل</span>
-                        </div>
-                        <label className="relative inline-flex items-center cursor-pointer select-none">
-                          <input
-                            type="checkbox"
-                            checked={!!carrier.apiActive}
-                            onChange={(e) => updateCarrierDetails('oto', { apiActive: e.target.checked })}
-                            className="sr-only peer"
-                          />
-                          <div className="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-350 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-emerald-600"></div>
-                        </label>
-                      </div>
-
-                      {/* API Input */}
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between flex-wrap gap-2">
-                          <label className="block text-xs font-black text-[#163A6E] font-sans">
-                            🔑 مفتاح الربط والوصول الفوري (API Key / Refresh Token)*
-                          </label>
-                          
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => setShowOtoKey(!showOtoKey)}
-                              className="text-[10px] text-indigo-700 bg-indigo-50 hover:bg-indigo-100 font-extrabold px-2.5 py-1 rounded-lg transition flex items-center gap-1 cursor-pointer border border-indigo-100"
-                            >
-                              <span>{showOtoKey ? '🙈 إخفاء الرمز' : '👁️ إظهار الرمز المكتوب'}</span>
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                try {
-                                  const text = await navigator.clipboard.readText();
-                                  if (text && text.trim() !== '') {
-                                    updateCarrierDetails('oto', { apiKey: text.trim() });
-                                    alert('تم لصق المفتاح والرمز بنجاح من الحافظة! 🎉');
-                                  } else {
-                                    alert('حافظة جهازك فارغة، تأكد من نسخ رمز API أولاً ثم انقر هنا للتحميل المباشر.');
-                                  }
-                                } catch (e) {
-                                  alert('بسبب قيود خصوصية المتصفح داخل الإطار، يرجى النقر واللصق يدوياً عبر الضغط على (Ctrl + V) أو النقر بالزر الأيمن واختيار "لصق" داخل مربع النص.');
-                                }
-                              }}
-                              className="text-[10px] text-emerald-700 bg-emerald-50 hover:bg-emerald-100 font-extrabold px-2.5 py-1 rounded-lg transition flex items-center gap-1 cursor-pointer border border-emerald-100"
-                            >
-                              <span>📋 لصق ذكي من الحافظة</span>
-                            </button>
-
-                            {carrier.apiKey && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  updateCarrierDetails('oto', { apiKey: '' });
-                                }}
-                                className="text-[10px] text-rose-700 bg-rose-50 hover:bg-rose-100 font-extrabold px-2 py-1 rounded-lg transition cursor-pointer border border-rose-100"
-                              >
-                                🗑️ مسح
-                              </button>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="relative rounded-xl shadow-inner border border-slate-200 bg-white">
-                          <input
-                            type={showOtoKey ? "text" : "password"}
-                            placeholder="انقر هنا والصق التوكن الممتد (Refresh Token) لمنصة أوتو..."
-                            value={carrier.apiKey || ''}
-                            onChange={(e) => updateCarrierDetails('oto', { apiKey: e.target.value })}
-                            className="w-full bg-transparent px-4 py-3.5 text-xs font-mono font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500 rounded-xl placeholder-slate-400"
-                            id="oto-api-key-input"
-                            autoComplete="off"
-                          />
-                        </div>
-
-                        <p className="text-[9.5px] text-slate-500 leading-normal font-sans">
-                          💡 <strong>نصيحة للتغلب على مشاكل اللصق في بعض المتصفحات:</strong> يمكنك النقر فوق المربع أعلاه وبدء الكتابة أو اللصق. الرمز يبدأ عادةً بـ <code className="bg-slate-100 font-mono text-[9px] px-1 rounded text-indigo-700">eyJ...</code> ومطوّل جداً. في حال واجهت مشكلة في اللصق يرجى تفعيل "إظهار الرمز المكتوب" أولاً ثم الصقه يدوياً باستخدام اختصار لوحة المفاتيح <kbd className="bg-slate-100 px-1 rounded font-mono font-black text-slate-700">Ctrl + V</kbd> (على ويندوز) أو <kbd className="bg-slate-100 px-1 rounded font-mono font-black text-slate-700">Cmd + V</kbd> (على الماك).
-                        </p>
-                      </div>
-
-                      {/* Sub-carriers layout */}
-                      <div className="space-y-2 pt-4 border-t border-slate-100">
-                        <label className="block text-xs font-black text-slate-700">
-                          📦 شركات الشحن المحلية والفرعية المشمولة بمزامنة أوتو:
-                        </label>
-                        <p className="text-[10px] text-slate-400 leading-normal mb-2 font-sans">
-                          اختر الشركات التي ترغب في طلب عروض أسعارها وحسابها عبر بوابة OTO في حاسبة الأسعار. يمكنك تعطيل واستثناء أي شركة لا ترغب بها بفك الإشارة عنها.
-                        </p>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 bg-slate-50/50 p-4 rounded-xl border border-slate-150">
-                          {[
-                            { id: 'smsa', name: 'سمسا إكسبريس (SMSA)' },
-                            { id: 'aramex', name: 'أرامكس (Aramex)' },
-                            { id: 'spl', name: 'سبل - البريد السعودي (SPL)' },
-                            { id: 'dhl', name: 'دي اتش ال (DHL Express)' },
-                            { id: 'fedex', name: 'فيدكس (FedEx)' }
-                          ].map((subC) => {
-                            const isChecked = enabledList.includes(subC.id);
-                            return (
-                              <label key={`oto-main-sub-${subC.id}`} className="flex flex-row items-center gap-2.5 cursor-pointer bg-white p-3 rounded-lg border border-slate-200 hover:border-indigo-200 hover:bg-indigo-50/20 select-none transition">
-                                <input
-                                  type="checkbox"
-                                  checked={isChecked}
-                                  className="rounded border-slate-300 text-sky-600 focus:ring-sky-500 h-4 w-4 cursor-pointer"
-                                  onChange={(e) => {
-                                    let list = [...enabledList];
-                                    if (e.target.checked) {
-                                      if (!list.includes(subC.id)) list.push(subC.id);
-                                    } else {
-                                      list = list.filter(item => item !== subC.id);
-                                    }
-                                    updateCarrierDetails('oto', { otoEnabledCarriers: list });
-                                  }}
-                                />
-                                <div className="leading-none">
-                                  <span className="font-sans font-black text-xs block text-slate-800">{subC.name}</span>
-                                  <span className="text-[9px] text-slate-400 font-mono uppercase mt-0.5 block">{subC.id}</span>
-                                </div>
-                              </label>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-4 border-t border-slate-100">
-                      <p className="text-[10px] text-slate-450 leading-relaxed font-sans max-w-lg">
-                        💡 <strong>ملاحظة هامة:</strong> أي بوابة أو مفتاح تكتبه هنا يتم مزامنته تلقائياً وتعميمه على السيرفر فوراً. يُرجى مراجعة تفعيل "نشط ومعتمد" من لوحة شراكات النقل لضمان ظهوره كلياً في حاسبة الأسعار.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          alert('تم حفظ وتثبيت إعدادات ربط بوابة OTO بنجاح وتعميمها على خوادم المنصة.');
-                        }}
-                        className="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold px-6 py-2.5 text-xs transition active:scale-95 shadow-sm cursor-pointer inline-flex items-center gap-1.5"
-                      >
-                        <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
-                        <span>تفويض وتأكيد الربط الفوري 💾</span>
-                      </button>
-                    </div>
-                  </div>
-                );
-              })()}
-            </div>
-
-            {/* Left Column: Fallbacks & Profits specific to OTO */}
-            <div className="space-y-6">
-              {/* OTO Fallback pricing */}
-              {(() => {
-                const carrier = carriers.find(c => c.id === 'oto') || {
-                  id: 'oto',
-                  name: 'شحن داخلي (بوابة أوتو OTO / TOT)',
-                  isActive: true,
-                  apiActive: false,
-                  apiKey: '',
-                  otoEnabledCarriers: ['aramex', 'dhl', 'smsa', 'spl', 'fedex'],
-                  defaultBasePrice: 25,
-                  defaultPricePerKg: 5,
-                  defaultEstimatedDays: '2-4 أيام عمل',
-                  profitType: 'percentage',
-                  profitValue: 15
-                };
-
-                return (
-                  <div className="rounded-2xl border border-slate-150/65 bg-white p-5 shadow-sm space-y-4">
-                    <div className="flex items-center gap-2 pb-3 border-b border-slate-100">
-                      <div className="text-xl">💰</div>
-                      <div>
-                        <h4 className="text-xs font-black text-slate-800">التسعير الاحتياطي / اليدوي لـ OTO</h4>
-                        <p className="text-[10px] text-slate-400">تستخدم في حال تعطل الربط المباشر كحل بديل</p>
-                      </div>
-                    </div>
-
-                    <div className="space-y-3">
-                      <div>
-                        <label className="block text-[10px] text-slate-500 mb-1 font-bold font-sans">السعر الأساسي لأول 1 كجم (ر.س)</label>
-                        <div className="relative rounded-lg bg-slate-50 border p-2 flex items-center">
-                          <input
-                            type="number"
-                            min={0}
-                            value={carrier.defaultBasePrice ?? 25}
-                            onChange={(e) => updateCarrierDetails('oto', { defaultBasePrice: parseInt(e.target.value) || 0 })}
-                            className="w-full text-center font-mono font-black text-slate-800 bg-transparent focus:outline-none text-xs"
-                          />
-                          <span className="text-[10px] font-bold text-slate-400 shrink-0">ر.س</span>
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="block text-[10px] text-slate-500 mb-1 font-bold font-sans">سعر الكيلو الزائد (ر.س / كجم)</label>
-                        <div className="relative rounded-lg bg-slate-50 border p-2 flex items-center">
-                          <input
-                            type="number"
-                            min={0}
-                            value={carrier.defaultPricePerKg ?? 5}
-                            onChange={(e) => updateCarrierDetails('oto', { defaultPricePerKg: parseInt(e.target.value) || 0 })}
-                            className="w-full text-center font-mono font-black text-slate-800 bg-transparent focus:outline-none text-xs"
-                          />
-                          <span className="text-[10px] font-bold text-slate-400 shrink-0">ر.س/كجم</span>
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="block text-[10px] text-slate-500 mb-1 font-bold font-sans">المدة المتوقعة للتوصيل (عربي)</label>
-                        <input
-                          type="text"
-                          value={carrier.defaultEstimatedDays ?? '2-4 أيام عمل'}
-                          onChange={(e) => updateCarrierDetails('oto', { defaultEstimatedDays: e.target.value })}
-                          className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-800 focus:bg-white focus:outline-none"
-                          placeholder="مثال: 2-4 أيام عمل"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                );
-              })()}
-
-              {/* OTO Specific Profit Margin */}
-              {(() => {
-                const carrier = carriers.find(c => c.id === 'oto') || {
-                  id: 'oto',
-                  name: 'شحن داخلي (بوابة أوتو OTO / TOT)',
-                  isActive: true,
-                  apiActive: false,
-                  apiKey: '',
-                  otoEnabledCarriers: ['aramex', 'dhl', 'smsa', 'spl', 'fedex'],
-                  defaultBasePrice: 25,
-                  defaultPricePerKg: 5,
-                  defaultEstimatedDays: '2-4 أيام عمل',
-                  profitType: 'percentage',
-                  profitValue: 15
-                };
-
-                const pType = carrier.profitType || 'percentage';
-                const pVal = carrier.profitValue !== undefined ? carrier.profitValue : '';
-
-                return (
-                  <div className="rounded-2xl border border-sky-100 bg-sky-50/10 p-5 shadow-sm space-y-4">
-                    <div className="flex items-center gap-2 pb-3 border-b border-sky-100">
-                      <div className="text-xl">📈</div>
-                      <div>
-                        <h4 className="text-xs font-black text-slate-800">هامش ربح إضافي خاص ببوابة أوتو</h4>
-                        <p className="text-[10px] text-slate-400">هامش الربح المفروض على أي عرض سعر مستورد عبر OTO</p>
-                      </div>
-                    </div>
-
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] text-slate-500 font-bold">طريقة حساب الربح</span>
-                        <div className="flex rounded-lg bg-white border p-0.5 shrink-0 font-sans">
-                          <button
-                            type="button"
-                            onClick={() => updateCarrierDetails('oto', { profitType: 'percentage' })}
-                            className={`px-2 py-0.5 text-[8px] font-bold rounded-md transition ${pType !== 'fixed' ? 'bg-sky-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
-                          >
-                            نسبة (%)
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => updateCarrierDetails('oto', { profitType: 'fixed' })}
-                            className={`px-2 py-0.5 text-[8px] font-bold rounded-md transition ${pType === 'fixed' ? 'bg-sky-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-800'}`}
-                          >
-                            ثابت (ر.س)
-                          </button>
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="block text-[10px] text-slate-500 mb-1 font-bold font-sans">قيمة الهامش الإضافي</label>
-                        <div className="flex items-center gap-1 bg-white border rounded-lg p-2">
-                          <input
-                            type="number"
-                            min={0}
-                            value={pVal}
-                            onChange={(e) => {
-                              const val = e.target.value === '' ? undefined : Math.max(0, parseFloat(e.target.value) || 0);
-                              updateCarrierDetails('oto', { profitValue: val });
-                            }}
-                            className="w-full text-center font-mono font-bold text-slate-850 focus:outline-none text-xs"
-                            placeholder={`العام: ${profitMargin}`}
-                          />
-                          <span className="text-[10px] text-slate-400 shrink-0 font-bold">
-                            {pType === 'fixed' ? 'ر.س' : '%'}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })()}
-            </div>
           </div>
         </div>
       ) : activeTab === 'carriers' ? (
-        /* CARRIERS & DYNAMIC PARTNERS MANAGEMENT SUB-TAB */
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3" dir="rtl">
+        <div className="space-y-6" dir="rtl">
+          {/* Quick redirection notice to the dedicated OTO settings page */}
+          <div className="rounded-2xl border border-sky-100 bg-gradient-to-r from-sky-50 to-indigo-50/25 p-5 flex flex-col md:flex-row items-center justify-between gap-4">
+            <div className="flex items-start gap-3 text-right">
+              <div className="h-10 w-10 rounded-xl bg-sky-500/15 flex items-center justify-center text-sky-600 shrink-0">
+                <Info className="h-5 w-5" />
+              </div>
+              <div className="space-y-1">
+                <h4 className="text-xs font-black text-slate-800">تكامل ربط وتسعير بوابات OTO الذكية</h4>
+                <p className="text-[11px] text-slate-500 leading-relaxed font-sans">
+                  قمنا بنقل جميع إعدادات واجهة الـ API ومفاتيح ربط الـ API وهوامش الأرباح التفاعلية ومحاكي الأسعار الخاص بـ OTO إلى صفحة مستقلة خاصة بها للتأمين والتحقق الفوري.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab('oto-settings')}
+              className="py-2 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black transition shrink-0 shadow-sm flex items-center gap-1.5 cursor-pointer"
+            >
+              <span>الانتقال لغرفة إعدادات OTO الجديدة ⚙️</span>
+            </button>
+          </div>
+
+      {/* CARRIERS & DYNAMIC PARTNERS MANAGEMENT SUB-TAB */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           {/* List of registered carriers */}
           <div className="lg:col-span-2 space-y-4">
             <div className="flex items-center gap-2 text-slate-500 p-4 rounded-xl border border-blue-50 bg-blue-50/20 text-xs text-slate-650 leading-relaxed mb-1">
@@ -4167,6 +3742,7 @@ export default function AdminPanel({
             </button>
           </form>
         </div>
+      </div>
       ) : activeTab === 'margins' ? (
         /* MARGINS & PROFITS SETTINGS SUB-TAB */
         <div className="space-y-6" dir="rtl">
@@ -6014,6 +5590,294 @@ export default function AdminPanel({
                   })}
                 </div>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'oto-settings' && (
+        <div className="space-y-6 animate-fadeIn text-right" dir="rtl">
+          {/* Header section with OTO Brand Logo & Description */}
+          <div className="rounded-2xl border border-rose-100 bg-gradient-to-br from-rose-50/40 via-white to-white p-6 shadow-sm space-y-4">
+            <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+              <div className="flex items-start gap-4">
+                <div className="h-12 w-12 rounded-2xl bg-rose-600 text-white flex items-center justify-center font-black text-lg shadow-md shadow-rose-500/25 shrink-0 select-none">
+                  OTO
+                </div>
+                <div>
+                  <h3 className="text-sm font-black text-slate-800">إعدادات ربط وتكامل بوابة OTO الموحدة للخدمات اللوجستية</h3>
+                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                    منصة OTO هي أكبر بوابة شحن في الشرق الأوسط تتيح لك شحن طرودك مع أكثر من 200 شركة شحن محلية وعالمية (مثل سبل، سمسا، أرامكس، دي إتش إل) باستخدام حساب موحد ومخزن لوجستي ذكي وبوليصات شحن تنافسية.
+                  </p>
+                </div>
+              </div>
+              
+              <div className="flex items-center gap-2 rounded-xl bg-slate-50 p-1 border border-slate-100 shrink-0 self-end md:self-auto">
+                <span className="text-[10px] font-bold text-slate-500 px-2">حالة التكامل:</span>
+                <button
+                  type="button"
+                  onClick={() => setOtoEnabled(!otoEnabled)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-black transition-all flex items-center gap-1.5 cursor-pointer ${
+                    otoEnabled
+                      ? 'bg-emerald-600 text-white shadow-sm'
+                      : 'bg-rose-100 text-rose-800 hover:bg-rose-150'
+                  }`}
+                >
+                  <Power className="h-3.5 w-3.5" />
+                  <span>{otoEnabled ? 'تكامل مفعّل ونشط ⚡' : 'التكامل معطّل حالياً ❌'}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Note alert if disabled */}
+            {!otoEnabled && (
+              <div className="rounded-xl bg-yellow-50 border border-yellow-200/60 p-4 text-xs font-bold text-slate-700 flex items-start gap-2.5">
+                <ShieldAlert className="h-5 w-5 text-yellow-600 shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <span>بوابة OTO معطلة الآن على مستوى المنصة!</span>
+                  <p className="text-[11px] text-slate-500 leading-normal font-sans">
+                    لن يظهر خيار التسعير اللوجستي الديناميكي عبر شراكة OTO لعملائك في صفحة حاسبة الشحن الخارجية. قم بتنشيط الخيار أعلاه لفتح العروض فوراً.
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {/* Main Configuration Card */}
+            <div className="lg:col-span-2 space-y-6">
+              {/* API Token Input block */}
+              <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm space-y-4">
+                <div className="flex items-center justify-between border-b border-indigo-50/10 pb-3">
+                  <h4 className="text-xs font-black text-slate-800 flex items-center gap-2">
+                    <Key className="h-4.5 w-4.5 text-[#163A6E]" />
+                    <span>رموز الدخول ومفاتيح الإنتاج (Production Credentials)</span>
+                  </h4>
+                  <span className="text-[9px] bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded font-black border border-indigo-100/30">اتصال مشفر</span>
+                </div>
+
+                <div className="space-y-4">
+                  <div className="space-y-1.5">
+                    <div className="flex justify-between items-center text-[10px] font-bold">
+                      <label className="text-slate-750">مفتاح واجهة برمجة التطبيقات الخاص بـ OTO (API Token キー):</label>
+                      <a 
+                        href="https://tryoto.com" 
+                        target="_blank" 
+                        rel="noreferrer" 
+                        className="text-blue-600 hover:underline flex items-center gap-0.5"
+                      >
+                        <span>الحصول على المفتاح من لوحة OTO</span>
+                        <Globe className="h-3 w-3" />
+                      </a>
+                    </div>
+                    
+                    <div className="flex items-center border border-slate-205 rounded-xl p-2.5 bg-slate-50 focus-within:bg-white focus-within:border-blue-500 focus-within:ring-1 focus-within:ring-blue-500 transition duration-200">
+                      <input
+                        type={showOtoKey ? "text" : "password"}
+                        value={otoApiKey}
+                        onChange={(e) => setOtoApiKey(e.target.value)}
+                        className="w-full font-mono text-xs font-bold bg-transparent focus:outline-none text-right px-1"
+                        placeholder="أدخل مفتاح الاستدعاء والمصادقة الخاص بالإنتاج (JWT Token)..."
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowOtoKey(!showOtoKey)}
+                        className="text-slate-400 hover:text-slate-600 px-2 transition shrink-0 cursor-pointer"
+                      >
+                        {showOtoKey ? (
+                          <EyeOff className="h-4 w-4" />
+                        ) : (
+                          <Eye className="h-4 w-4" />
+                        )}
+                      </button>
+                    </div>
+                    <p className="text-[10px] text-slate-400 leading-relaxed font-sans">
+                      يتم تخزين الرمز بأمان كلي في مخازن البيانات الخاصة بنا واستدعائه داخلياً فقط في خوادمنا لتفادي تسريبه للمتصفحات.
+                    </p>
+                  </div>
+
+                  {/* Immediate Test Connection block */}
+                  <div className="pt-2">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!otoApiKey || !otoApiKey.trim()) {
+                          alert('الرجاء إدخال مفتاح الـ API أولاً لغرض الفحص والتحقق.');
+                          return;
+                        }
+                        try {
+                          const testBtn = document.getElementById('test-oto-btn');
+                          if (testBtn) testBtn.innerText = 'جاري التحقق وفحص استعلام التسعير من سرفر OTO الآن... ⏳';
+                          
+                          const response = await fetch('/api/oto/rates', {
+                            method: 'POST',
+                            headers: {
+                              'Content-Type': 'application/json',
+                            },
+                            body: JSON.stringify({
+                              apiKey: otoApiKey.trim(),
+                              sender_city: 'Riyadh',
+                              delivery_city: 'Jeddah',
+                              weight: 1.5,
+                              length: 12,
+                              width: 12,
+                              height: 12,
+                            }),
+                          });
+                          
+                          if (testBtn) testBtn.innerText = 'فحص واختبار الاتصال الفوري بالنظام 📡';
+                          
+                          if (response.ok) {
+                            const data = await response.json();
+                            if (data && Array.isArray(data)) {
+                              alert(`✓ تم فحص الاتصال بنجاح بالإنتاج لشركة OTO!\nتم جلب عدد (${data.length}) عروض أسعار تجريبية سارية ومفعلة للعملاء من مخازن OTO.`);
+                            } else {
+                              alert(`✓ تم الاتصال بمخدم الاستجابة بنجاح.\nرسالة: لا تتوفر تسعيرات شحن نشطة في حسابك بالنظام حالياً، لكن المفتاح المرفق والربط سليم وتعمل بنجاح.`);
+                            }
+                          } else {
+                            const errText = await response.text();
+                            alert(`❌ فشل التحقق من المفتاح المرفق.\nالسبب: رمز API المرفق غير صالح أو منتهي الصلاحية لدى OTO.\nتأكد من نسخه بالكامل من لوحة التحكم.`);
+                          }
+                        } catch (err: any) {
+                          const testBtn = document.getElementById('test-oto-btn');
+                          if (testBtn) testBtn.innerText = 'فحص واختبار الاتصال الفوري بالنظام 📡';
+                          alert(`⚠️ حدث خطأ فني أثناء الإرسال الخارجي:\n${err.message || err}`);
+                        }
+                      }}
+                      id="test-oto-btn"
+                      className="w-full py-2.5 bg-slate-900 text-[#fda4af] hover:bg-slate-800 rounded-xl text-xs font-black border border-slate-700 transition cursor-pointer flex items-center justify-center gap-1.5"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
+                      <span>فحص واختبار الاتصال الفوري بالنظام 📡</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Markup / Profit Settings block */}
+              <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm space-y-4">
+                <div className="flex items-center gap-3 border-b border-slate-50 pb-3">
+                  <div className="h-9 w-9 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-600 shrink-0">
+                    <TrendingUp className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-black text-slate-800">تعديل هامش ومقدار الربح الإضافي لعمليات OTO</h4>
+                    <p className="text-[10px] text-slate-400">تراكم قيمة مضافة على عروض شركات OTO الحقيقية لتغطية رسوم بوابتك</p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5 text-right">
+                    <label className="text-[11px] font-bold text-slate-500">طبيعة هامش الربح:</label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setOtoMarkupType('percentage')}
+                        className={`py-2 px-3 rounded-xl border text-xs font-bold text-center transition cursor-pointer ${
+                          otoMarkupType === 'percentage'
+                            ? 'bg-emerald-50 border-emerald-300 text-emerald-800 shadow-sm font-black'
+                            : 'bg-white border-slate-200 text-slate-650 hover:bg-slate-50'
+                        }`}
+                      >
+                        نسبة مئوية (%)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setOtoMarkupType('fixed')}
+                        className={`py-2 px-3 rounded-xl border text-xs font-bold text-center transition cursor-pointer ${
+                          otoMarkupType === 'fixed'
+                            ? 'bg-emerald-50 border-emerald-300 text-emerald-800 shadow-sm font-black'
+                            : 'bg-white border-slate-200 text-slate-650 hover:bg-slate-50'
+                        }`}
+                      >
+                        قيمة ثابتة (ر.س)
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5 text-right">
+                    <label className="text-[11px] font-bold text-slate-500">قيمة الهامش المضاف لفائدة شوب قيت:</label>
+                    <div className="flex items-center border border-slate-202 rounded-xl p-2 bg-slate-50/50">
+                      <input
+                        type="number"
+                        min={0}
+                        value={otoMarkupValue}
+                        onChange={(e) => setOtoMarkupValue(Math.max(0, parseFloat(e.target.value) || 0))}
+                        className="w-full font-mono text-xs font-bold bg-transparent focus:outline-none text-right px-1"
+                        placeholder="0.00"
+                      />
+                      <span className="text-xs font-extrabold text-slate-400 shrink-0 font-sans mr-2 text-left">
+                        {otoMarkupType === 'percentage' ? '%' : 'ر.س'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Live Interactive Pricing Simulation Box */}
+            <div className="space-y-6">
+              {(() => {
+                const exampleBasePrice = 45;
+                const calculatedExample = exampleBasePrice + (otoMarkupType === 'percentage' ? (exampleBasePrice * (otoMarkupValue / 100)) : otoMarkupValue);
+                return (
+                  <div className="bg-[#121824] rounded-2xl p-6 text-white shadow-lg space-y-4 relative overflow-hidden text-right">
+                    <div className="absolute top-0 right-0 w-24 h-24 bg-[#fda4af]/5 rounded-full blur-xl"></div>
+                    <div className="flex items-center justify-between border-b border-slate-800/60 pb-3">
+                      <h4 className="text-xs font-black text-slate-400 flex items-center gap-1.5">
+                        <Sparkles className="h-4 w-4 text-[#fda4af]" />
+                        <span>مثال حي تفاعلي للتسعير 💸</span>
+                      </h4>
+                      <span className="text-[9px] bg-rose-800/80 text-rose-100 font-extrabold px-1.5 py-0.5 rounded-md">محاكاة فورية</span>
+                    </div>
+
+                    <div className="space-y-3 pt-2">
+                      <div className="flex justify-between items-center text-xs text-slate-400 font-sans">
+                        <span>سعر شركة الشحن الفعلي لدى OTO:</span>
+                        <span className="font-mono text-slate-200 font-bold">{exampleBasePrice.toFixed(2)} ريال</span>
+                      </div>
+
+                      <div className="flex justify-between items-center text-xs text-emerald-450 font-bold font-sans">
+                        <span>مقدار الفائدة المضافة ({otoMarkupType === 'percentage' ? `${otoMarkupValue}%` : 'مبلغ مقطوع'}):</span>
+                        <span className="font-mono">
+                          +{ (otoMarkupType === 'percentage' ? (exampleBasePrice * (otoMarkupValue / 100)) : otoMarkupValue).toFixed(2) } ريال
+                        </span>
+                      </div>
+
+                      <div className="pt-3 border-t border-slate-850 flex justify-between items-end">
+                        <span className="text-xs text-slate-300 font-black">سعر العرض للزبون في شوب قيت:</span>
+                        <div className="text-left font-sans">
+                          <span className="text-2xl font-extrabold text-[#fda4af] tracking-tight font-mono">{calculatedExample.toFixed(2)}</span>
+                          <span className="text-[10px] text-slate-400 font-bold mr-1">ريال</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="p-3.5 bg-slate-900/60 rounded-xl border border-slate-800/60 text-[10px] text-slate-400 leading-relaxed font-medium">
+                      تقوم حاسبة الأسعار بالوظائف الآتية:
+                      <ol className="list-decimal list-inside mt-1.5 space-y-1 font-sans">
+                        <li>الاتصال الفوري بخادم OTO والتحقق من التكلفة.</li>
+                        <li>زيادة الهامش الذي أدخلته (نسبياً أو ثابتاً).</li>
+                        <li>عرض الأسعار للعملاء مفصلة لشركات النقل المدعومة (أرامكس، سمسا، سبل، دي إتش إل).</li>
+                      </ol>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Helpful Tips Card */}
+              <div className="bg-white rounded-2xl border border-slate-100 p-5 space-y-3 shadow-sm text-right">
+                <h5 className="text-xs font-black text-slate-800 flex items-center gap-1.5">
+                  <Info className="h-4.5 w-4.5 text-blue-600" />
+                  <span>خطوات إعداد الرباط والتكامل:</span>
+                </h5>
+                <ul className="text-[10px] text-slate-500 space-y-2 leading-relaxed list-disc list-inside">
+                  <li>قم بفتح حساب تجاري على منصة <a href="https://tryoto.com" target="_blank" rel="noreferrer" className="text-blue-500 underline font-black">tryoto.com</a>.</li>
+                  <li>اذهب إلى إعدادات الحساب ← التكامل وانسخ <strong>Secret Key API Token</strong> الخاص بحسابك.</li>
+                  <li>ألصق الرمز في حقل رمز الدخول أعلاه وفعّل خيار التكامل.</li>
+                  <li>حدد فائدة بوابة شحناتك من خيار الهامش الإضافي، ثم اضغط على اختبار الاتصال للتأكد من ربط الحساب.</li>
+                </ul>
+              </div>
             </div>
           </div>
         </div>

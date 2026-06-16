@@ -16,6 +16,7 @@ import CheckoutModal from './components/CheckoutModal';
 import OrderSuccessModal from './components/OrderSuccessModal';
 import RouteMap from './components/RouteMap';
 import SyncDiagnosticsModal from './components/SyncDiagnosticsModal';
+import LocalShippingCalculator from './components/LocalShippingCalculator';
 import { ShippingRate, User, ShipmentEstimate, ShippingOrder, Carrier, CountryZone, ZoneRate, SavedUserRecord, SavedAddress, DiscountCoupon } from './types';
 import { DEFAULT_SHIPPING_RATES, COUNTRIES, DEFAULT_COUNTRY_ZONES, DEFAULT_ZONE_RATES } from './data';
 import {
@@ -222,6 +223,19 @@ export default function App() {
         if (data.shipgate_card_payment_enabled !== undefined) {
           setIsCardPaymentEnabled(data.shipgate_card_payment_enabled === 'true' || data.shipgate_card_payment_enabled === true);
         }
+
+        if (data.shipgate_oto_api_key !== undefined) {
+          setOtoApiKey(data.shipgate_oto_api_key);
+        }
+        if (data.shipgate_oto_enabled !== undefined) {
+          setOtoEnabled(data.shipgate_oto_enabled === 'true' || data.shipgate_oto_enabled === true);
+        }
+        if (data.shipgate_oto_markup_type !== undefined) {
+          setOtoMarkupType(data.shipgate_oto_markup_type as any);
+        }
+        if (data.shipgate_oto_markup_value !== undefined) {
+          setOtoMarkupValue(Number(data.shipgate_oto_markup_value));
+        }
         
         if (data.shipgate_promo_banner_active !== undefined) {
           setPromoBannerActive(data.shipgate_promo_banner_active === 'true' || data.shipgate_promo_banner_active === true);
@@ -254,7 +268,15 @@ export default function App() {
         }
         if (data.shipgate_saved_carriers) {
           const parsed = typeof data.shipgate_saved_carriers === 'string' ? JSON.parse(data.shipgate_saved_carriers) : data.shipgate_saved_carriers;
-          const updated = (parsed || []).map((c: any) => {
+          const updated = [...(parsed || [])];
+          
+          // Merge OTO if missing in database
+          const defaultOto = DEFAULT_CARRIERS.find(c => c.id === 'oto');
+          if (defaultOto && !updated.some((c: any) => c.id === 'oto')) {
+            updated.push(defaultOto);
+          }
+
+          const mapped = updated.map((c: any) => {
             if (c.id === 'oto') {
               return {
                 ...c,
@@ -265,13 +287,14 @@ export default function App() {
             }
             return c;
           });
+          
           // Sort to put 'oto' first
-          updated.sort((a: any, b: any) => {
+          mapped.sort((a: any, b: any) => {
             if (a.id === 'oto') return -1;
             if (b.id === 'oto') return 1;
             return 0;
           });
-          setCarriers(updated);
+          setCarriers(mapped);
         }
         if (data.shipgate_saved_shipments) {
           const parsed = typeof data.shipgate_saved_shipments === 'string' ? JSON.parse(data.shipgate_saved_shipments) : data.shipgate_saved_shipments;
@@ -369,6 +392,10 @@ export default function App() {
           shipgate_profit_margin: profitMargin,
           shipgate_bank_transfer_enabled: isBankTransferEnabled,
           shipgate_card_payment_enabled: isCardPaymentEnabled,
+          shipgate_oto_api_key: otoApiKey,
+          shipgate_oto_enabled: otoEnabled,
+          shipgate_oto_markup_type: otoMarkupType,
+          shipgate_oto_markup_value: otoMarkupValue,
           shipgate_custom_rates: rates,
           shipgate_saved_carriers: carriers,
           shipgate_saved_shipments: savedShipments,
@@ -603,6 +630,294 @@ export default function App() {
     if (serverDataLoaded) saveKeyToServer('shipgate_bank_iban', bankIban);
   }, [bankIban, serverDataLoaded]);
 
+  // 新規 OTO integration state variables
+  const [otoApiKey, setOtoApiKey] = useState<string>(() => {
+    return localStorage.getItem('shipgate_oto_api_key') || '';
+  });
+
+  const [otoEnabled, setOtoEnabled] = useState<boolean>(() => {
+    const saved = localStorage.getItem('shipgate_oto_enabled');
+    return saved !== null ? saved === 'true' : false;
+  });
+
+  const [otoMarkupType, setOtoMarkupType] = useState<'percentage' | 'fixed'>(() => {
+    return (localStorage.getItem('shipgate_oto_markup_type') as 'percentage' | 'fixed') || 'percentage';
+  });
+
+  const [otoMarkupValue, setOtoMarkupValue] = useState<number>(() => {
+    const saved = localStorage.getItem('shipgate_oto_markup_value');
+    return saved !== null ? Number(saved) : 0;
+  });
+
+  useEffect(() => {
+    localStorage.setItem('shipgate_oto_api_key', otoApiKey);
+    if (serverDataLoaded) saveKeyToServer('shipgate_oto_api_key', otoApiKey);
+  }, [otoApiKey, serverDataLoaded]);
+
+  useEffect(() => {
+    localStorage.setItem('shipgate_oto_enabled', String(otoEnabled));
+    if (serverDataLoaded) saveKeyToServer('shipgate_oto_enabled', otoEnabled);
+  }, [otoEnabled, serverDataLoaded]);
+
+  useEffect(() => {
+    localStorage.setItem('shipgate_oto_markup_type', otoMarkupType);
+    if (serverDataLoaded) saveKeyToServer('shipgate_oto_markup_type', otoMarkupType);
+  }, [otoMarkupType, serverDataLoaded]);
+
+  useEffect(() => {
+    localStorage.setItem('shipgate_oto_markup_value', String(otoMarkupValue));
+    if (serverDataLoaded) saveKeyToServer('shipgate_oto_markup_value', otoMarkupValue);
+  }, [otoMarkupValue, serverDataLoaded]);
+
+  // City helper translation
+  const translateCityToEnglish = (city: string): string => {
+    if (!city) return '';
+    const cleanCity = city.trim().toLowerCase();
+    
+    const translations: { [key: string]: string } = {
+      'الرياض': 'Riyadh',
+      'جدة': 'Jeddah',
+      'الدمام': 'Dammam',
+      'مكة': 'Makkah',
+      'مكة المكرمة': 'Makkah',
+      'المدينة': 'Madinah',
+      'المدينة المنورة': 'Madinah',
+      'الخبر': 'Khobar',
+      'الجبيل': 'Jubail',
+      'الاحساء': 'Ahsa',
+      'الأحساء': 'Ahsa',
+      'الهفوف': 'Hofuf',
+      'تبوك': 'Tabuk',
+      'ابها': 'Abha',
+      'أبها': 'Abha',
+      'خميس مشيط': 'Khamis Mushait',
+      'جيزان': 'Al Jizah',
+      'نجران': 'Najran',
+      'الباحة': 'Al Bahah',
+      'حائل': 'Hail',
+      'عرعر': 'Arar',
+      'سكاكا': 'Sakaka',
+      'الطائف': 'Taif',
+      'ينبع': 'Yanbu',
+      'القصيم': 'Al Qassim',
+      'بريدة': 'Buraydah',
+      'عنيزة': 'Unaizah',
+      'الرس': 'Al Rass',
+      'الخفي': 'Khafji',
+      'الخفجي': 'Khafji',
+      'riyadh': 'Riyadh',
+      'jeddah': 'Jeddah',
+      'dammam': 'Dammam',
+    };
+
+    return translations[cleanCity] || translations[city.trim()] || city.trim();
+  };
+
+  // Dedicated fetchOTORates function
+  const fetchOTORates = async (params: {
+    sender_city: string;
+    delivery_city: string;
+    weight: number;
+    length: number;
+    width: number;
+    height: number;
+    sender_country?: string;
+    delivery_country?: string;
+  }): Promise<any[]> => {
+    const englishOrigin = translateCityToEnglish(params.sender_city);
+    const englishDestination = translateCityToEnglish(params.delivery_city);
+
+    if (!otoApiKey || !otoApiKey.trim()) {
+      console.log("OTO API key is empty inside App.tsx. Calling backend proxy for simulated rates.");
+      try {
+        const responseList = await fetch('/api/oto/rates', {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            sender_city: englishOrigin,
+            delivery_city: englishDestination,
+            weight: Number(params.weight || 1),
+            length: Number(params.length || 10),
+            width: Number(params.width || 10),
+            height: Number(params.height || 10),
+            sender_country: params.sender_country || "SA",
+            delivery_country: params.delivery_country || "SA",
+            apiKey: ""
+          })
+        });
+
+        if (responseList.ok) {
+          const proxyData = await responseList.json();
+          if (proxyData.success && Array.isArray(proxyData.results)) {
+            const applyMarkup = (price: number) => {
+              if (otoMarkupType === 'percentage') {
+                return price + (price * (otoMarkupValue / 100));
+              } else {
+                return price + otoMarkupValue;
+              }
+            };
+            return proxyData.results.map((rateItem: any) => {
+              const originalPrice = Number(rateItem.price || rateItem.delivery_fee || 25);
+              const priceWithMarkup = Math.round(applyMarkup(originalPrice) * 100) / 100;
+              return {
+                ...rateItem,
+                id: `oto-${rateItem.carrier_code}`,
+                price: priceWithMarkup,
+                delivery_fee: priceWithMarkup,
+                days: rateItem.expected_delivery || "2-4 أيام عمل",
+                originalPrice: originalPrice,
+                markupAmount: priceWithMarkup - originalPrice,
+                profitType: otoMarkupType,
+                profitValue: otoMarkupValue
+              };
+            });
+          }
+        }
+      } catch (proxyErr) {
+        console.error("Express proxy OTO fallback query also failed:", proxyErr);
+      }
+      return [];
+    }
+
+    const payload = {
+      sender_city: englishOrigin,
+      sender_country: params.sender_country || "SA",
+      delivery_city: englishDestination,
+      delivery_country: params.delivery_country || "SA",
+      weight: Number(params.weight || 1),
+      payment_method: "paid",
+      amount: 100,
+      dimensions: {
+        length: Number(params.length || 10),
+        width: Number(params.width || 10),
+        height: Number(params.height || 10)
+      }
+    };
+
+    try {
+      console.log(`[App.tsx/fetchOTORates] Sending direct API request to TryOTO.com`);
+      const response = await fetch('https://api.tryoto.com/rest/v2/checkOTODeliveryFee', {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${otoApiKey.trim()}`
+        },
+        body: JSON.stringify(payload)
+      });
+
+      if (!response.ok) {
+        throw new Error(`Direct OTO API error with status ${response.status}`);
+      }
+
+      const data = await response.json();
+      let ratesList: any[] = [];
+      if (data && data.results && Array.isArray(data.results)) {
+        ratesList = data.results;
+      } else if (data && data.rates && Array.isArray(data.rates)) {
+        ratesList = data.rates;
+      }
+
+      const applyMarkup = (price: number) => {
+        if (otoMarkupType === 'percentage') {
+          return price + (price * (otoMarkupValue / 100));
+        } else {
+          return price + otoMarkupValue;
+        }
+      };
+
+      return ratesList.map((rateItem: any) => {
+        const carrierName = rateItem.carrierName || 
+                           (rateItem.carrier && rateItem.carrier.name) || 
+                           rateItem.carrier_name || 
+                           "شركة شحن";
+                            
+        const carrierCode = rateItem.carrierCode || 
+                           (rateItem.carrier && rateItem.carrier.code) || 
+                           rateItem.carrier_code || 
+                           "carrier";
+
+        const originalPrice = typeof rateItem.delivery_fee !== "undefined" ? Number(rateItem.delivery_fee) : 
+                              typeof rateItem.price !== "undefined" ? Number(rateItem.price) : 25;
+
+        const priceWithMarkup = Math.round(applyMarkup(originalPrice) * 100) / 100;
+
+        const logoUrl = rateItem.logo || 
+                        (rateItem.carrier && rateItem.carrier.logo) || 
+                        `https://www.tryoto.com/wp-content/uploads/2021/04/${carrierCode.toLowerCase()}.png`;
+
+        return {
+          id: `oto-${carrierCode}`,
+          carrier_code: carrierCode,
+          carrier_name: carrierName,
+          name: carrierName,
+          price: priceWithMarkup,
+          delivery_fee: priceWithMarkup,
+          currency: rateItem.currency || "SAR",
+          expected_delivery: rateItem.expected_delivery_date || rateItem.expected_delivery || "2-4 أيام عمل",
+          days: rateItem.expected_delivery_date || rateItem.expected_delivery || "2-4 أيام عمل",
+          logo: logoUrl,
+          originalPrice: originalPrice,
+          markupAmount: priceWithMarkup - originalPrice,
+          profitType: otoMarkupType,
+          profitValue: otoMarkupValue
+        };
+      });
+
+    } catch (err: any) {
+      console.warn("Direct TryOTO API query failed or CORS blocked. Utilizing local express proxy as fallback route:", err.message);
+      try {
+        const responseList = await fetch('/api/oto/rates', {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            sender_city: englishOrigin,
+            delivery_city: englishDestination,
+            weight: Number(params.weight || 1),
+            length: Number(params.length || 10),
+            width: Number(params.width || 10),
+            height: Number(params.height || 10),
+            apiKey: otoApiKey.trim()
+          })
+        });
+
+        if (responseList.ok) {
+          const proxyData = await responseList.json();
+          if (proxyData.success && Array.isArray(proxyData.results)) {
+            const applyMarkup = (price: number) => {
+              if (otoMarkupType === 'percentage') {
+                return price + (price * (otoMarkupValue / 100));
+              } else {
+                return price + otoMarkupValue;
+              }
+            };
+            return proxyData.results.map((rateItem: any) => {
+              const originalPrice = Number(rateItem.price || rateItem.delivery_fee || 25);
+              const priceWithMarkup = Math.round(applyMarkup(originalPrice) * 100) / 100;
+              return {
+                ...rateItem,
+                id: `oto-${rateItem.carrier_code}`,
+                price: priceWithMarkup,
+                delivery_fee: priceWithMarkup,
+                days: rateItem.expected_delivery || "2-4 أيام عمل",
+                originalPrice: originalPrice,
+                markupAmount: priceWithMarkup - originalPrice,
+                profitType: otoMarkupType,
+                profitValue: otoMarkupValue
+              };
+            });
+          }
+        }
+      } catch (proxyErr) {
+        console.error("Express proxy OTO fallback query also failed:", proxyErr);
+      }
+      return [];
+    }
+  };
+
   // 7. Store Promo Banner & Interactive Brochure configuration states
   const [promoBannerActive, setPromoBannerActive] = useState<boolean>(() => {
     const saved = localStorage.getItem('shipgate_promo_banner_active');
@@ -812,7 +1127,7 @@ export default function App() {
     return localStorage.getItem('shipgate_google_analytics_id') || '';
   });
 
-  const [currentTab, setCurrentTab] = useState<'calculator' | 'how-it-works' | 'about' | 'faq' | 'contact' | 'my-portal'>('calculator');
+  const [currentTab, setCurrentTab] = useState<'calculator' | 'local-shipping' | 'how-it-works' | 'about' | 'faq' | 'contact' | 'my-portal'>('calculator');
   const [activeAdSlide, setActiveAdSlide] = useState<number>(0);
 
   useEffect(() => {
@@ -1427,6 +1742,15 @@ export default function App() {
                 setHeroImage={setHeroImage}
                 couponsList={couponsList}
                 setCouponsList={setCouponsList}
+                fetchOTORates={fetchOTORates}
+                otoApiKey={otoApiKey}
+                setOtoApiKey={setOtoApiKey}
+                otoEnabled={otoEnabled}
+                setOtoEnabled={setOtoEnabled}
+                otoMarkupType={otoMarkupType}
+                setOtoMarkupType={setOtoMarkupType}
+                otoMarkupValue={otoMarkupValue}
+                setOtoMarkupValue={setOtoMarkupValue}
               />
             </motion.div>
           ) : (
@@ -1715,7 +2039,21 @@ export default function App() {
                   }`}
                 >
                   <Package className="h-4 w-4" />
-                  <span>حاسبة الشحن ومقارنة الأسعار</span>
+                  <span>حاسبة الشحن الدولي ومقارنة الأسعار</span>
+                </button>
+
+                <button
+                  type="button"
+                  id="tab-local-shipping-nav-btn"
+                  onClick={() => setCurrentTab('local-shipping')}
+                  className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all duration-300 select-none cursor-pointer ${
+                    currentTab === 'local-shipping'
+                      ? 'bg-emerald-600 text-white shadow-md shadow-emerald-500/10 border border-emerald-500'
+                      : 'text-slate-650 bg-emerald-50/55 border border-emerald-100 hover:bg-emerald-50 hover:text-emerald-900'
+                  }`}
+                >
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+                  <span>🇸🇦 الشحن الداخلي لمدن المملكة</span>
                 </button>
 
                 <button
@@ -2425,8 +2763,37 @@ export default function App() {
                 zoneRates={zoneRates}
                 profitMargin={profitMargin}
                 packages={estimate.packages}
+                fetchOTORates={fetchOTORates}
+                otoApiKey={otoApiKey}
+                otoEnabled={otoEnabled}
+                otoMarkupType={otoMarkupType}
+                otoMarkupValue={otoMarkupValue}
               />
             </div>
+          )}
+
+          {/* Local Shipping Calculator / الشحن الداخلي لمدن المملكة */}
+          {currentTab === 'local-shipping' && (
+            <motion.div
+              key="tab-local-shipping-view"
+              initial={{ opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -15 }}
+              transition={{ duration: 0.3 }}
+              className="w-full"
+            >
+              <LocalShippingCalculator
+                carriers={carriers}
+                profitMargin={profitMargin}
+                otoApiKey={otoApiKey}
+                otoEnabled={otoEnabled}
+                otoMarkupType={otoMarkupType}
+                otoMarkupValue={otoMarkupValue}
+                fetchOTORates={fetchOTORates}
+                onCheckoutInitiated={handleCheckoutInitiated}
+                setEstimate={setEstimate}
+              />
+            </motion.div>
           )}
 
           {/* How It Works Pages / كيف تعمل الخدمة */}
@@ -3503,7 +3870,8 @@ export default function App() {
                 <li className="whitespace-pre-wrap">{footerCol2Bullet2}</li>
                 <li className="whitespace-pre-wrap">{footerCol2Bullet3}</li>
                 <li className="pt-2 border-t border-slate-100 flex flex-wrap gap-x-3 gap-y-1 font-black text-blue-600">
-                  <button type="button" onClick={() => { setCurrentTab('calculator'); window.scrollTo({top: 0, behavior: 'smooth'}); }} className="hover:underline cursor-pointer">حاسبة الشحن</button>
+                  <button type="button" onClick={() => { setCurrentTab('calculator'); window.scrollTo({top: 0, behavior: 'smooth'}); }} className="hover:underline cursor-pointer">الشحن الدولي</button>
+                  <button type="button" onClick={() => { setCurrentTab('local-shipping'); window.scrollTo({top: 0, behavior: 'smooth'}); }} className="hover:underline text-emerald-600 font-bold cursor-pointer">الشحن الداخلي 🇸🇦</button>
                   <button type="button" onClick={() => { setCurrentTab('how-it-works'); window.scrollTo({top: 0, behavior: 'smooth'}); }} className="hover:underline cursor-pointer">كيف نعمل؟</button>
                   <button type="button" onClick={() => { setCurrentTab('about'); window.scrollTo({top: 0, behavior: 'smooth'}); }} className="hover:underline cursor-pointer">من نحن</button>
                   <button type="button" onClick={() => { setCurrentTab('faq'); window.scrollTo({top: 0, behavior: 'smooth'}); }} className="hover:underline cursor-pointer">الأسئلة الشائعة</button>

@@ -26,68 +26,6 @@ try {
   console.error("Failed to initialize Web Firestore client, operating in local-only mode:", error);
 }
 
-// Helper to read storage safely
-async function readStore(): Promise<Record<string, any>> {
-  let localData: Record<string, any> = {};
-  try {
-    if (fs.existsSync(STORE_PATH)) {
-      const data = await fs.promises.readFile(STORE_PATH, "utf-8");
-      localData = JSON.parse(data || "{}");
-    }
-  } catch (error) {
-    console.error("Error reading local store:", error);
-  }
-
-  if (!db) {
-    return localData;
-  }
-
-  try {
-    const docRef = doc(db, "config", "sharedStore");
-    const docSnap = await getDoc(docRef);
-    
-    if (docSnap.exists()) {
-      const dbData = docSnap.data() || {};
-      if (Object.keys(dbData).length > 0) {
-        // Sync local cache file asynchronously
-        fs.promises.writeFile(STORE_PATH, JSON.stringify(dbData, null, 2), "utf-8").catch(() => {});
-        return dbData;
-      }
-    }
-    
-    // Seed database on first boot if Firestore is empty but local dataset is healthy
-    if (Object.keys(localData).length > 0) {
-      console.log("Syncing database with initial local dataset...");
-      await setDoc(docRef, localData);
-    }
-    return localData;
-  } catch (error) {
-    console.error("Firestore read failed, using local filesystem fallback:", error);
-    return localData;
-  }
-}
-
-// Helper to write storage safely
-async function writeStore(data: Record<string, any>): Promise<void> {
-  try {
-    await fs.promises.writeFile(STORE_PATH, JSON.stringify(data, null, 2), "utf-8");
-  } catch (error) {
-    console.error("Error writing store locally:", error);
-  }
-
-  if (!db) {
-    return;
-  }
-
-  try {
-    const docRef = doc(db, "config", "sharedStore");
-    await setDoc(docRef, data);
-    console.log("Successfully synchronized updates with Google Cloud Firestore database!");
-  } catch (error) {
-    console.error("Firestore write failed, operating on local model only:", error);
-  }
-}
-
 // Sequential queue helper to avoid overlapping read/writes (race conditions) to filesystem
 let storeQueue = Promise.resolve();
 
@@ -95,6 +33,105 @@ async function runQueued<T>(task: () => Promise<T> | T): Promise<T> {
   const resultPromise = storeQueue.then(task);
   storeQueue = resultPromise.then(() => {}, () => {}); // Catch both success and failure to continue the queue
   return resultPromise;
+}
+
+// In-memory cache for the data store to optimize performance and prevent filesystem race conditions
+let memoryStore: Record<string, any> | null = null;
+let initStorePromise: Promise<Record<string, any>> | null = null;
+
+// Initialize memoryStore safely
+async function ensureStoreInitialized(): Promise<Record<string, any>> {
+  if (memoryStore) {
+    return memoryStore;
+  }
+  if (initStorePromise) {
+    return initStorePromise;
+  }
+
+  initStorePromise = (async () => {
+    let localData: Record<string, any> = {};
+    try {
+      if (fs.existsSync(STORE_PATH)) {
+        const data = await fs.promises.readFile(STORE_PATH, "utf-8");
+        if (data && data.trim()) {
+          try {
+            localData = JSON.parse(data);
+          } catch (e: any) {
+            console.error("SyntaxError parsing local store file, resetting with fallback:", e.message);
+            localData = {};
+          }
+        }
+      }
+    } catch (error) {
+      console.error("Error reading local store filesystem:", error);
+    }
+
+    if (!db) {
+      memoryStore = localData;
+      return localData;
+    }
+
+    try {
+      const docRef = doc(db, "config", "sharedStore");
+      const docSnap = await getDoc(docRef);
+      
+      if (docSnap.exists()) {
+        const dbData = docSnap.data() || {};
+        if (Object.keys(dbData).length > 0) {
+          memoryStore = dbData;
+          // Sync local cache file asynchronously in the queue
+          runQueued(() => fs.promises.writeFile(STORE_PATH, JSON.stringify(dbData, null, 2), "utf-8")).catch(() => {});
+          return dbData;
+        }
+      }
+      
+      // Seed database on first boot if Firestore is empty but local dataset is healthy
+      if (Object.keys(localData).length > 0) {
+        console.log("Syncing database with initial local dataset...");
+        await setDoc(docRef, localData);
+      }
+      memoryStore = localData;
+      return localData;
+    } catch (error) {
+      console.error("Firestore initialization read failed, using local filesystem fallback:", error);
+      memoryStore = localData;
+      return localData;
+    }
+  })();
+
+  return initStorePromise;
+}
+
+// Helper to read storage safely
+async function readStore(): Promise<Record<string, any>> {
+  return ensureStoreInitialized();
+}
+
+// Helper to write storage safely
+async function writeStore(data: Record<string, any>): Promise<void> {
+  memoryStore = data;
+
+  // Queue filesystem writers sequentially to avoid overlapping file truncation and partial reads
+  runQueued(async () => {
+    try {
+      await fs.promises.writeFile(STORE_PATH, JSON.stringify(data, null, 2), "utf-8");
+    } catch (error) {
+      console.error("Error writing store locally:", error);
+    }
+  }).catch(() => {});
+
+  if (!db) {
+    return;
+  }
+
+  // Synchronize with Firestore asynchronously
+  try {
+    const docRef = doc(db, "config", "sharedStore");
+    await setDoc(docRef, data);
+    console.log("Successfully synchronized updates with Google Cloud Firestore database!");
+  } catch (error) {
+    console.error("Firestore write failed, operating on local model only:", error);
+  }
 }
 
 // API Routes
@@ -119,6 +156,104 @@ app.post("/api/data", async (req, res) => {
   }
 });
 
+// Arabic-to-English City Translation Helper for major KSA cities
+function translateCityToEnglish(city: string): string {
+  if (!city) return "";
+  const cleanCity = city.trim().toLowerCase();
+  
+  const translations: { [key: string]: string } = {
+    // Saudi Major Cities
+    "الرياض": "Riyadh",
+    "riyadh": "Riyadh",
+    "جدة": "Jeddah",
+    "جدة ": "Jeddah",
+    "جدة.": "Jeddah",
+    "jeddah": "Jeddah",
+    "الدمام": "Dammam",
+    "dammam": "Dammam",
+    "الخبر": "Khobar",
+    "khobar": "Khobar",
+    "الجبيل": "Jubail",
+    "jubail": "Jubail",
+    "مكة": "Makkah",
+    "مكه": "Makkah",
+    "مكة المكرمة": "Makkah",
+    "makkah": "Makkah",
+    "mecca": "Makkah",
+    "المدينة": "Madinah",
+    "المدينه": "Madinah",
+    "المدينة المنورة": "Madinah",
+    "madinah": "Madinah",
+    "medina": "Madinah",
+    "الهفوف": "Hofuf",
+    "hofuf": "Hofuf",
+    "الطائف": "Taif",
+    "الطايف": "Taif",
+    "taif": "Taif",
+    "تبوك": "Tabuk",
+    "tabuk": "Tabuk",
+    "خميس مشيط": "Khamis Mushait",
+    "خميس": "Khamis Mushait",
+    "khamis mushait": "Khamis Mushait",
+    "حائل": "Hail",
+    "حايل": "Hail",
+    "hail": "Hail",
+    "نجران": "Najran",
+    "najran": "Najran",
+    "أبها": "Abha",
+    "ابها": "Abha",
+    "abha": "Abha",
+    "جيزان": "Jizan",
+    "جيزان ": "Jizan",
+    "jizan": "Jizan",
+    "جازان": "Jizan",
+    "بريدة": "Buraidah",
+    "بريده": "Buraidah",
+    "buraidah": "Buraidah",
+    "عنيزة": "Unaizah",
+    "عنيزه": "Unaizah",
+    "unaizah": "Unaizah",
+    "القطيف": "Qatif",
+    "qatif": "Qatif",
+    "ينبع": "Yanbu",
+    "yanbu": "Yanbu",
+    "الخرج": "Kharj",
+    "kharj": "Kharj",
+    "عرعر": "Arar",
+    "arar": "Arar",
+    "سكاكا": "Sakaka",
+    "sakaka": "Sakaka",
+    "الباحة": "Al Bahah",
+    "الباحه": "Al Bahah",
+    "al bahah": "Al Bahah",
+    "القريات": "Gurayat",
+    "gurayat": "Gurayat",
+    "بيشة": "Bisha",
+    "بيشه": "Bisha",
+    "bisha": "Bisha",
+    "الزلفي": "Zulfi",
+    "zulfi": "Zulfi",
+    "الاحساء": "Al Ahsa",
+    "الأحساء": "Al Ahsa",
+    "al ahsa": "Al Ahsa",
+    "المنطقة": "Eastern Province",
+    "الشرقية": "Eastern Province"
+  };
+
+  if (translations[cleanCity]) {
+    return translations[cleanCity];
+  }
+
+  // Look for partial match
+  for (const [arabic, english] of Object.entries(translations)) {
+    if (cleanCity.includes(arabic) || arabic.includes(cleanCity)) {
+      return english;
+    }
+  }
+
+  return city.charAt(0).toUpperCase() + city.slice(1);
+}
+
 // OTO Shipping API Rates Proxy Route
 app.post("/api/oto/rates", async (req, res) => {
   try {
@@ -128,6 +263,10 @@ app.post("/api/oto/rates", async (req, res) => {
       delivery_city,
       delivery_country = "SA",
       weight = 1,
+      length = 10,
+      width = 10,
+      height = 10,
+      packages = [],
       payment_method = "paid",
       amount = 100
     } = req.body;
@@ -185,44 +324,109 @@ app.post("/api/oto/rates", async (req, res) => {
       });
     }
 
+    // Automatically translate city names to English (required by TryOTO)
+    const englishSenderCity = translateCityToEnglish(sender_city || "Riyadh");
+    const englishDeliveryCity = translateCityToEnglish(delivery_city || "Jeddah");
+
     // Call tryoto.com real API
-    // We send both flat and nested schemas to support any OTO API version v1/v2!
+    // We send both flat and nested schemas, including custom package dimensions and carton details to support any OTO API version v1/v2!
     const payload = {
-      sender_city,
+      sender_city: englishSenderCity,
       sender_country,
-      delivery_city,
+      delivery_city: englishDeliveryCity,
       delivery_country,
-      weight: Number(weight),
+      weight: Number(weight || 1),
       payment_method,
-      amount: Number(amount),
+      amount: Number(amount || 100),
       sender: {
-        city: sender_city,
+        city: englishSenderCity,
         country: sender_country
       },
       recipient: {
-        city: delivery_city,
+        city: englishDeliveryCity,
         country: delivery_country
-      }
+      },
+      dimensions: {
+        length: Number(length || 10),
+        width: Number(width || 10),
+        height: Number(height || 10)
+      },
+      packages: Array.isArray(packages) && packages.length > 0 ? packages.map(pkg => ({
+        weight: Number(pkg.weight || weight || 1),
+        length: Number(pkg.length || length || 10),
+        width: Number(pkg.width || width || 10),
+        height: Number(pkg.height || height || 10)
+      })) : [
+        {
+          weight: Number(weight || 1),
+          length: Number(length || 10),
+          width: Number(width || 10),
+          height: Number(height || 10)
+        }
+      ]
     };
 
-    console.log("Calling tryoto API with payload:", JSON.stringify(payload));
+    let response: any = null;
+    let data: any = null;
+    let success = false;
+    let lastError = "لم يتم الحصول على استجابة ناجحة من بوابات OTO المختلفة";
 
-    const response = await fetch("https://api.tryoto.com/rest/v1/shipping/rates", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${otoApiKey.trim()}`
-      },
-      body: JSON.stringify(payload)
-    });
+    // Standard list of potential tryoto live rate API endpoints
+    const endpoints = [
+      "https://apis.tryoto.com/v2/checkOTODeliveryFee",
+      "https://apis.tryoto.com/rest/v2/checkOTODeliveryFee",
+      "https://api.tryoto.com/rest/v2/checkOTODeliveryFee",
+      "https://apis.tryoto.com/v1/shipping/rates",
+      "https://api.tryoto.com/rest/v1/shipping/rates",
+      "https://api.tryoto.com/v1/shipping/rates"
+    ];
 
-    const data = await response.json() as any;
-    console.log("OTO API response status:", response.status, "data:", JSON.stringify(data));
+    for (const url of endpoints) {
+      try {
+        console.log(`[OTO Proxy] Attempting URL: ${url}`);
+        const resObj = await fetch(url, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${otoApiKey.trim()}`
+          },
+          body: JSON.stringify(payload)
+        });
 
-    if (!response.ok) {
-      return res.status(response.status).json({
+        const resText = await resObj.text();
+        let resData: any = null;
+        const contentType = resObj.headers.get("content-type") || "";
+        
+        if (contentType.includes("application/json")) {
+          try {
+            resData = JSON.parse(resText);
+          } catch (jsonErr: any) {
+            console.error(`[OTO Proxy] Failed to parse JSON response from ${url}:`, jsonErr.message);
+          }
+        } else {
+          console.warn(`[OTO Proxy] Non-JSON format received from ${url}, status: ${resObj.status}`);
+        }
+
+        console.log(`[OTO Proxy] URL ${url} response status:`, resObj.status);
+
+        if (resObj.ok && resData && (resData.success !== false) && (resData.rates || resData.results)) {
+          response = resObj;
+          data = resData;
+          success = true;
+          break; // Found functioning endpoint!
+        } else {
+          lastError = resData?.message || resData?.error || `بوابة OTO في ${url} سجلت الكود ${resObj.status}`;
+        }
+      } catch (err: any) {
+        console.error(`[OTO Proxy] Error invoking endpoint ${url}:`, err.message);
+        lastError = err.message;
+      }
+    }
+
+    if (!success || !response) {
+      return res.status(response ? response.status : 400).json({
         success: false,
-        error: data.message || `OTO API responded with code ${response.status}`,
+        error: lastError || "تعذر العثور على بوابة تفويض صالحة لـ OTO. يرجى مراجعة صلاحية الرمز.",
         raw: data
       });
     }
