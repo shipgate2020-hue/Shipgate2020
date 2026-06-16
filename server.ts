@@ -254,190 +254,172 @@ function translateCityToEnglish(city: string): string {
   return city.charAt(0).toUpperCase() + city.slice(1);
 }
 
+// Memory cache for OTO token to avoid refreshing on every request
+let cachedOtoAccessToken: string | null = null;
+let cachedOtoTokenExpireTime: number = 0; // ms epoch timestamp
+
+// Helper to retrieve OTO Access Token via two-step auth
+async function getOtoAccessToken(): Promise<string> {
+  const now = Date.now();
+  if (cachedOtoAccessToken && now < cachedOtoTokenExpireTime) {
+    console.log("[OTO Auth] Using cached OTO access token.");
+    return cachedOtoAccessToken;
+  }
+
+  // Read refresh token from OTO_REFRESH_TOKEN or OTO_API_KEY as a fallback
+  const refreshToken = (process.env.OTO_REFRESH_TOKEN || process.env.OTO_API_KEY || "").trim();
+
+  if (!refreshToken || refreshToken === "YOUR_OTO_REFRESH_TOKEN" || refreshToken === "YOUR_OTO_API_KEY") {
+    throw new Error("OTO_REFRESH_TOKEN or OTO_API_KEY is not configured in environment/secrets.");
+  }
+
+  console.log("[OTO Auth] POSTing refresh token to OTO...");
+  const response = await fetch("https://api.tryoto.com/rest/v2/refreshToken", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ refresh_token: refreshToken })
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`OTO refreshToken API responded with status ${response.status}: ${errorText}`);
+  }
+
+  const data = await response.json();
+  if (!data || !data.access_token) {
+    throw new Error("OTO refreshToken response did not include a valid access_token.");
+  }
+
+  cachedOtoAccessToken = data.access_token;
+  // Cache for 55 minutes
+  cachedOtoTokenExpireTime = Date.now() + 55 * 60 * 1000;
+  console.log("[OTO Auth] Successfully fetched and cached new access token.");
+  return cachedOtoAccessToken;
+}
+
 // OTO Shipping API Rates Proxy Route
 app.post("/api/oto/rates", async (req, res) => {
+  const mockRates = [
+    {
+      carrier_code: "aramex",
+      carrier_name: "أرامكس (Aramex)",
+      price: 24.50,
+      delivery_fee: 24.50,
+      currency: "SAR",
+      expected_delivery: "خلال 2-4 أيام عمل",
+      logo: "https://www.tryoto.com/wp-content/uploads/2021/04/Aramex.png"
+    },
+    {
+      carrier_code: "dhl",
+      carrier_name: "دي اتش ال (DHL Express)",
+      price: 49.00,
+      delivery_fee: 49.00,
+      currency: "SAR",
+      expected_delivery: "خلال 1-2 أيام عمل (شحن سريع)",
+      logo: "https://www.tryoto.com/wp-content/uploads/2021/04/dhl-logo.png"
+    },
+    {
+      carrier_code: "smsa",
+      carrier_name: "سمسا إكسبريس (SMSA)",
+      price: 28.00,
+      delivery_fee: 28.00,
+      currency: "SAR",
+      expected_delivery: "خلال 2-3 أيام عمل",
+      logo: "https://www.tryoto.com/wp-content/uploads/2021/04/smsa.png"
+    },
+    {
+      carrier_code: "spl",
+      carrier_name: "سبل - البريد السعودي (SPL)",
+      price: 19.00,
+      delivery_fee: 19.00,
+      currency: "SAR",
+      expected_delivery: "خلال 3-5 أيام عمل",
+      logo: "https://www.tryoto.com/wp-content/uploads/2021/11/SPL-Logo.png"
+    }
+  ];
+
   try {
     const {
       sender_city,
-      sender_country = "SA",
       delivery_city,
-      delivery_country = "SA",
       weight = 1,
       length = 10,
       width = 10,
-      height = 10,
-      packages = [],
-      payment_method = "paid",
-      amount = 100
+      height = 10
     } = req.body;
 
-    const otoApiKey = (req.body.apiKey && req.body.apiKey.trim() !== "") ? req.body.apiKey : process.env.OTO_API_KEY;
+    // Automatically translate city names to English
+    const englishSenderCity = translateCityToEnglish(sender_city || "Riyadh");
+    const englishDeliveryCity = translateCityToEnglish(delivery_city || "Jeddah");
 
-    if (!otoApiKey || otoApiKey.trim() === "" || otoApiKey === "YOUR_OTO_API_KEY") {
-      // If OTO API KEY is empty or not configured, return realistic calculated fallback carrier rates.
-      console.log("OTO_API_KEY is not configured in secrets. Returning highly realistic calculated fallback carrier rates.");
-      
-      const mockRates = [
-        {
-          carrier_code: "aramex",
-          carrier_name: "أرامكس (Aramex)",
-          price: 24.50,
-          delivery_fee: 24.50,
-          currency: "SAR",
-          expected_delivery: "خلال 2-4 أيام عمل",
-          logo: "https://www.tryoto.com/wp-content/uploads/2021/04/Aramex.png"
-        },
-        {
-          carrier_code: "dhl",
-          carrier_name: "دي اتش ال (DHL Express)",
-          price: 49.00,
-          delivery_fee: 49.00,
-          currency: "SAR",
-          expected_delivery: "خلال 1-2 أيام عمل (شحن سريع)",
-          logo: "https://www.tryoto.com/wp-content/uploads/2021/04/dhl-logo.png"
-        },
-        {
-          carrier_code: "smsa",
-          carrier_name: "سمسا إكسبريس (SMSA)",
-          price: 28.00,
-          delivery_fee: 28.00,
-          currency: "SAR",
-          expected_delivery: "خلال 2-3 أيام عمل",
-          logo: "https://www.tryoto.com/wp-content/uploads/2021/04/smsa.png"
-        },
-        {
-          carrier_code: "spl",
-          carrier_name: "سبل - البريد السعودي (SPL)",
-          price: 19.00,
-          delivery_fee: 19.00,
-          currency: "SAR",
-          expected_delivery: "خلال 3-5 أيام عمل",
-          logo: "https://www.tryoto.com/wp-content/uploads/2021/11/SPL-Logo.png"
-        }
-      ];
-
+    // 1. Authenticate & Obtain Bearer Token
+    let accessToken: string;
+    try {
+      accessToken = await getOtoAccessToken();
+    } catch (authError: any) {
+      console.warn("[OTO Proxy] Authentication failed. Returning mock rates gracefully:", authError.message);
       return res.json({
         success: true,
         is_mock: true,
         results: mockRates,
-        message: "تم توليد أسعار شحن تجريبية لأنك لم تُدخل مفتاح API الخاص بـ OTO في إعدادات التطبيق الإدارية بعد."
+        message: "تم توليد أسعار شحن تجريبية جراء عدم تهيئة أو فشل مفتاح OTO"
       });
     }
 
-    // Automatically translate city names to English (required by TryOTO)
-    const englishSenderCity = translateCityToEnglish(sender_city || "Riyadh");
-    const englishDeliveryCity = translateCityToEnglish(delivery_city || "Jeddah");
-
-    // Call tryoto.com real API
-    // We send both flat and nested schemas, including custom package dimensions and carton details to support any OTO API version v1/v2!
-    const payload = {
-      sender_city: englishSenderCity,
-      sender_country,
-      delivery_city: englishDeliveryCity,
-      delivery_country,
-      weight: Number(weight || 1),
-      payment_method,
-      amount: Number(amount || 100),
-      sender: {
-        city: englishSenderCity,
-        country: sender_country
-      },
-      recipient: {
-        city: englishDeliveryCity,
-        country: delivery_country
-      },
-      dimensions: {
-        length: Number(length || 10),
-        width: Number(width || 10),
-        height: Number(height || 10)
-      },
-      packages: Array.isArray(packages) && packages.length > 0 ? packages.map(pkg => ({
-        weight: Number(pkg.weight || weight || 1),
-        length: Number(pkg.length || length || 10),
-        width: Number(pkg.width || width || 10),
-        height: Number(pkg.height || height || 10)
-      })) : [
+    // 2. Prepare OTO v2 rate calculation payload body shape EXACTLY as specified in instructions
+    const ratePayload = {
+      originCity: englishSenderCity,
+      destinationCity: englishDeliveryCity,
+      boxes: [
         {
-          weight: Number(weight || 1),
-          length: Number(length || 10),
           width: Number(width || 10),
-          height: Number(height || 10)
+          length: Number(length || 10),
+          height: Number(height || 10),
+          weight: Number(weight || 1),
+          boxName: "Box1"
         }
       ]
     };
 
-    let response: any = null;
-    let data: any = null;
-    let success = false;
-    let lastError = "لم يتم الحصول على استجابة ناجحة من بوابات OTO المختلفة";
+    console.log("[OTO Proxy] Sending checkOTODeliveryFee request to OTO API...");
+    const response = await fetch("https://api.tryoto.com/rest/v2/checkOTODeliveryFee", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${accessToken}`
+      },
+      body: JSON.stringify(ratePayload)
+    });
 
-    // Standard list of potential tryoto live rate API endpoints
-    const endpoints = [
-      "https://apis.tryoto.com/v2/checkOTODeliveryFee",
-      "https://apis.tryoto.com/rest/v2/checkOTODeliveryFee",
-      "https://api.tryoto.com/rest/v2/checkOTODeliveryFee",
-      "https://apis.tryoto.com/v1/shipping/rates",
-      "https://api.tryoto.com/rest/v1/shipping/rates",
-      "https://api.tryoto.com/v1/shipping/rates"
-    ];
-
-    for (const url of endpoints) {
-      try {
-        console.log(`[OTO Proxy] Attempting URL: ${url}`);
-        const resObj = await fetch(url, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${otoApiKey.trim()}`
-          },
-          body: JSON.stringify(payload)
-        });
-
-        const resText = await resObj.text();
-        let resData: any = null;
-        const contentType = resObj.headers.get("content-type") || "";
-        
-        if (contentType.includes("application/json")) {
-          try {
-            resData = JSON.parse(resText);
-          } catch (jsonErr: any) {
-            console.error(`[OTO Proxy] Failed to parse JSON response from ${url}:`, jsonErr.message);
-          }
-        } else {
-          console.warn(`[OTO Proxy] Non-JSON format received from ${url}, status: ${resObj.status}`);
-        }
-
-        console.log(`[OTO Proxy] URL ${url} response status:`, resObj.status);
-
-        if (resObj.ok && resData && (resData.success !== false) && (resData.rates || resData.results)) {
-          response = resObj;
-          data = resData;
-          success = true;
-          break; // Found functioning endpoint!
-        } else {
-          lastError = resData?.message || resData?.error || `بوابة OTO في ${url} سجلت الكود ${resObj.status}`;
-        }
-      } catch (err: any) {
-        console.error(`[OTO Proxy] Error invoking endpoint ${url}:`, err.message);
-        lastError = err.message;
-      }
-    }
-
-    if (!success || !response) {
-      return res.status(response ? response.status : 400).json({
-        success: false,
-        error: lastError || "تعذر العثور على بوابة تفويض صالحة لـ OTO. يرجى مراجعة صلاحية الرمز.",
-        raw: data
+    if (!response.ok) {
+      const errorResponseText = await response.text();
+      console.warn(`[OTO Proxy] Direct API responded with status ${response.status}. Returning mock rates:`, errorResponseText);
+      return res.json({
+        success: true,
+        is_mock: true,
+        results: mockRates,
+        message: "استجابة غير ناجحة من بوابة OTO، تم الرجوع للنموذج التجريبي موازنة للشحن."
       });
     }
 
-    // Standardize OTO response so the frontend receives a reliable results array
+    const data = await response.json();
     let ratesList: any[] = [];
-
     if (data && data.results && Array.isArray(data.results)) {
       ratesList = data.results;
     } else if (data && data.rates && Array.isArray(data.rates)) {
       ratesList = data.rates;
+    }
+
+    if (ratesList.length === 0) {
+      console.warn("[OTO Proxy] No active rates returned from OTO. Returning mock rates gracefully.");
+      return res.json({
+        success: true,
+        is_mock: true,
+        results: mockRates,
+        message: "لم تتوفر عروض مع OTO، تم استدعاء أسعار تمثيلية."
+      });
     }
 
     // Format results to extract names and logos cleanly
@@ -477,10 +459,12 @@ app.post("/api/oto/rates", async (req, res) => {
     });
 
   } catch (error: any) {
-    console.error("Error connecting to OTO shipping API:", error);
-    return res.status(500).json({
-      success: false,
-      error: error.message || "فشل الاتصال بخادم OTO جراء خطأ داخلي"
+    console.warn("Unexpected error connecting to OTO shipping API. Returning mock rates:", error);
+    return res.json({
+      success: true,
+      is_mock: true,
+      results: mockRates,
+      message: "حدث عارض أثناء جلب أسعار OTO، تم تشغيل عروض افتراضية جاهزة."
     });
   }
 });
