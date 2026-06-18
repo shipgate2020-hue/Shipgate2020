@@ -125,6 +125,12 @@ export interface OtoSubCarrierConfig {
   markupType: 'percentage' | 'fixed';
   markupValue: number;
   estimatedDays?: string; // custom estimated days
+  volumetricDivisor?: number; // custom volumetric weight divisor, e.g., 5000
+  useVolumetricWeight?: boolean; // whether to calculate and use volumetric weight for this individual company
+  heavyWeightActive?: boolean; // enable excess weight calculation markup for this individual company
+  heavyWeightThreshold?: number; // Threshold in kg
+  heavyWeightUnit?: number; // Multiplier weight block in kg
+  heavyWeightFee?: number; // Fee per block
 }
 
 export interface Carrier {

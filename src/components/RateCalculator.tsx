@@ -45,6 +45,7 @@ interface RateCalculatorProps {
     height: number;
     sender_country?: string;
     delivery_country?: string;
+    actualWeight?: number;
   }) => Promise<any[]>;
   otoApiKey?: string;
   otoEnabled?: boolean;

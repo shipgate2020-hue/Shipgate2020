@@ -24,6 +24,7 @@ interface LocalShippingCalculatorProps {
     height: number;
     sender_country?: string;
     delivery_country?: string;
+    actualWeight?: number;
   }) => Promise<any[]>;
   onCheckoutInitiated: (carrier: string, price: number) => void;
   setEstimate: (est: any) => void;
@@ -203,6 +204,7 @@ export default function LocalShippingCalculator({
           sender_city: resolvedSenderCity,
           delivery_city: resolvedRecipientCity,
           weight: totalRatedWeight,
+          actualWeight: totalActualWeight,
           length: boxes[0]?.length || 20,
           width: boxes[0]?.width || 20,
           height: boxes[0]?.height || 15,
@@ -222,6 +224,7 @@ export default function LocalShippingCalculator({
             delivery_city: resolvedRecipientCity,
             delivery_country: 'SA',
             weight: totalRatedWeight,
+            actualWeight: totalActualWeight,
             length: boxes[0]?.length || 20,
             width: boxes[0]?.width || 20,
             height: boxes[0]?.height || 15,
@@ -249,34 +252,60 @@ export default function LocalShippingCalculator({
             }
           };
 
-          let heavyWeightSurcharge = 0;
-          if (otoCarrier?.otoHeavyWeightActive) {
-            const threshold = otoCarrier.otoHeavyWeightThreshold !== undefined ? otoCarrier.otoHeavyWeightThreshold : 15;
-            const unit = otoCarrier.otoHeavyWeightUnit !== undefined ? otoCarrier.otoHeavyWeightUnit : 5;
-            const fee = otoCarrier.otoHeavyWeightFee !== undefined ? otoCarrier.otoHeavyWeightFee : 5;
-
-            if (totalRatedWeight > threshold && unit > 0) {
-              const extraWeight = totalRatedWeight - threshold;
-              const blocks = Math.ceil(extraWeight / unit);
-              heavyWeightSurcharge = blocks * fee;
-            }
-          }
-
           fetchedResults = allResults.map((r: any) => {
             const baseCost = Number(r.price || r.delivery_fee) || 25;
             const cCode = (r.carrier_code || '').toLowerCase().trim();
             const markupPrice = applyMarkup(baseCost, cCode);
-            const finalPrice = Math.round((markupPrice + heavyWeightSurcharge) * 105) / 105; // precise rounding to keep matching formatting
             const subConfig = (otoCarrier?.otoSubCarriersConfig || []).find(sc => sc.id.toLowerCase() === cCode || cCode.includes(sc.id.toLowerCase()));
+            
+            // 1. Calculate Rated Weight based on subcarrier rules
+            const subDivisor = subConfig?.volumetricDivisor !== undefined ? subConfig.volumetricDivisor : 5000;
+            const subUseVol = subConfig?.useVolumetricWeight !== false;
+            
+            let calculatedVolWeight = 0;
+            const firstBox = boxes[0];
+            if (subUseVol && firstBox) {
+              const lCm = unit === 'inch' ? firstBox.length * 2.54 : firstBox.length;
+              const wCm = unit === 'inch' ? firstBox.width * 2.54 : firstBox.width;
+              const hCm = unit === 'inch' ? firstBox.height * 2.54 : firstBox.height;
+              calculatedVolWeight = parseFloat(((lCm * wCm * hCm) / subDivisor).toFixed(2));
+            }
+            const currentSubRatedWeight = parseFloat(Math.max(totalActualWeight, calculatedVolWeight).toFixed(2));
+
+            // 2. Calculate Heavy Weight Surcharge based on subcarrier rules or global OTO settings
+            let subHeavySurcharge = 0;
+            const isHeavyActive = subConfig?.heavyWeightActive !== undefined 
+              ? subConfig.heavyWeightActive 
+              : (otoCarrier?.otoHeavyWeightActive || false);
+
+            if (isHeavyActive) {
+              const threshold = subConfig?.heavyWeightThreshold !== undefined 
+                ? subConfig.heavyWeightThreshold 
+                : (otoCarrier?.otoHeavyWeightThreshold !== undefined ? otoCarrier.otoHeavyWeightThreshold : 15);
+              const extraUnit = subConfig?.heavyWeightUnit !== undefined 
+                ? subConfig.heavyWeightUnit 
+                : (otoCarrier?.otoHeavyWeightUnit !== undefined ? otoCarrier.otoHeavyWeightUnit : 5);
+              const fee = subConfig?.heavyWeightFee !== undefined 
+                ? subConfig.heavyWeightFee 
+                : (otoCarrier?.otoHeavyWeightFee !== undefined ? otoCarrier.otoHeavyWeightFee : 5);
+
+              if (currentSubRatedWeight > threshold && extraUnit > 0) {
+                const extraWeight = currentSubRatedWeight - threshold;
+                const blocks = Math.ceil(extraWeight / extraUnit);
+                subHeavySurcharge = blocks * fee;
+              }
+            }
+
+            const finalPrice = Math.round((markupPrice + subHeavySurcharge) * 105) / 105; // precise rounding to keep matching formatting
             
             return {
               ...r,
               id: `oto-${r.carrier_code}`,
               originalPrice: baseCost,
               markupAmount: finalPrice - baseCost,
-              heavyWeightSurcharge: heavyWeightSurcharge,
-              profitType: otoMarkupType,
-              profitValue: otoMarkupValue,
+              heavyWeightSurcharge: subHeavySurcharge,
+              profitType: subConfig ? subConfig.markupType : (otoMarkupType || 'percentage'),
+              profitValue: subConfig ? subConfig.markupValue : (otoMarkupValue !== undefined ? otoMarkupValue : profitMargin),
               price: finalPrice,
               delivery_fee: finalPrice,
               customEstimatedDays: subConfig?.estimatedDays

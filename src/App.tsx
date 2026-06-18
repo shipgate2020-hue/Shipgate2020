@@ -48,7 +48,8 @@ import {
   ChevronRight,
   Clipboard,
   Calendar,
-  AlertCircle
+  AlertCircle,
+  Truck
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -67,12 +68,12 @@ const DEFAULT_CARRIERS: Carrier[] = [
     apiKey: '',
     otoEnabledCarriers: ['aramex', 'dhl', 'smsa', 'spl', 'fedex', 'fastlo'],
     otoSubCarriersConfig: [
-      { id: 'aramex', name: 'أرامكس (Aramex)', isEnabled: true, markupType: 'fixed', markupValue: 10, estimatedDays: '2-5 أيام' },
-      { id: 'dhl', name: 'دي اتش ال (DHL Express)', isEnabled: true, markupType: 'fixed', markupValue: 15, estimatedDays: '1-3 أيام' },
-      { id: 'smsa', name: 'سمسا إكسبريس (SMSA)', isEnabled: true, markupType: 'fixed', markupValue: 10, estimatedDays: '2-4 أيام' },
-      { id: 'spl', name: 'سبل - البريد السعودي (SPL)', isEnabled: true, markupType: 'fixed', markupValue: 8, estimatedDays: '3-6 أيام' },
-      { id: 'fedex', name: 'فيدكس (FedEx)', isEnabled: true, markupType: 'fixed', markupValue: 12, estimatedDays: '2-4 أيام' },
-      { id: 'fastlo', name: 'فاستلو (Fastlo)', isEnabled: true, markupType: 'fixed', markupValue: 10, estimatedDays: '1-3 أيام' },
+      { id: 'aramex', name: 'أرامكس (Aramex)', isEnabled: true, markupType: 'fixed', markupValue: 10, estimatedDays: '2-5 أيام', volumetricDivisor: 5000, useVolumetricWeight: true, heavyWeightActive: false, heavyWeightThreshold: 15, heavyWeightUnit: 5, heavyWeightFee: 5 },
+      { id: 'dhl', name: 'دي اتش ال (DHL Express)', isEnabled: true, markupType: 'fixed', markupValue: 15, estimatedDays: '1-3 أيام', volumetricDivisor: 5000, useVolumetricWeight: true, heavyWeightActive: false, heavyWeightThreshold: 15, heavyWeightUnit: 5, heavyWeightFee: 5 },
+      { id: 'smsa', name: 'سمسا إكسبريس (SMSA)', isEnabled: true, markupType: 'fixed', markupValue: 10, estimatedDays: '2-4 أيام', volumetricDivisor: 5000, useVolumetricWeight: true, heavyWeightActive: false, heavyWeightThreshold: 15, heavyWeightUnit: 5, heavyWeightFee: 5 },
+      { id: 'spl', name: 'سبل - البريد السعودي (SPL)', isEnabled: true, markupType: 'fixed', markupValue: 8, estimatedDays: '3-6 أيام', volumetricDivisor: 5000, useVolumetricWeight: true, heavyWeightActive: false, heavyWeightThreshold: 15, heavyWeightUnit: 5, heavyWeightFee: 5 },
+      { id: 'fedex', name: 'فيدكس (FedEx)', isEnabled: true, markupType: 'fixed', markupValue: 12, estimatedDays: '2-4 أيام', volumetricDivisor: 5000, useVolumetricWeight: true, heavyWeightActive: false, heavyWeightThreshold: 15, heavyWeightUnit: 5, heavyWeightFee: 5 },
+      { id: 'fastlo', name: 'فاستلو (Fastlo)', isEnabled: true, markupType: 'fixed', markupValue: 10, estimatedDays: '1-3 أيام', volumetricDivisor: 5000, useVolumetricWeight: true, heavyWeightActive: false, heavyWeightThreshold: 15, heavyWeightUnit: 5, heavyWeightFee: 5 },
     ],
     otoHeavyWeightActive: false,
     otoHeavyWeightThreshold: 15,
@@ -282,6 +283,9 @@ export default function App() {
         if (data.shipgate_hero_title) setHeroTitle(data.shipgate_hero_title);
         if (data.shipgate_hero_desc) setHeroDesc(data.shipgate_hero_desc);
         if (data.shipgate_hero_image) setHeroImage(data.shipgate_hero_image);
+        if (data.shipgate_hero_feature_1) setHeroFeature1(data.shipgate_hero_feature_1);
+        if (data.shipgate_hero_feature_2) setHeroFeature2(data.shipgate_hero_feature_2);
+        if (data.shipgate_hero_feature_3) setHeroFeature3(data.shipgate_hero_feature_3);
 
         if (data.shipgate_footer_col1_title) setFooterCol1Title(data.shipgate_footer_col1_title);
         if (data.shipgate_footer_col1_desc) setFooterCol1Desc(data.shipgate_footer_col1_desc);
@@ -757,6 +761,7 @@ export default function App() {
     height: number;
     sender_country?: string;
     delivery_country?: string;
+    actualWeight?: number;
   }): Promise<any[]> => {
     const englishOrigin = translateCityToEnglish(params.sender_city);
     const englishDestination = translateCityToEnglish(params.delivery_city);
@@ -798,16 +803,37 @@ export default function App() {
         const originalPrice = typeof item.delivery_fee !== "undefined" ? Number(item.delivery_fee) : 
                               typeof item.price !== "undefined" ? Number(item.price) : 25;
 
-        // Apply OTO Heavy Weight Surcharge
-        let heavyWeightSurcharge = 0;
-        if (otoCarrierObject?.otoHeavyWeightActive) {
-          const threshold = otoCarrierObject.otoHeavyWeightThreshold !== undefined ? otoCarrierObject.otoHeavyWeightThreshold : 15;
-          const unit = otoCarrierObject.otoHeavyWeightUnit !== undefined ? otoCarrierObject.otoHeavyWeightUnit : 5;
-          const fee = otoCarrierObject.otoHeavyWeightFee !== undefined ? otoCarrierObject.otoHeavyWeightFee : 5;
+        // Custom individual volumetric divisor weight recalculation (if applicable)
+        const subDivisor = subConfig?.volumetricDivisor !== undefined ? subConfig.volumetricDivisor : 5000;
+        const subUseVol = subConfig?.useVolumetricWeight !== false;
+        
+        let subVolWeight = 0;
+        if (subUseVol && params.length > 0 && params.width > 0 && params.height > 0) {
+          subVolWeight = parseFloat(((params.length * params.width * params.height) / subDivisor).toFixed(2));
+        }
 
-          const queryWeight = params.weight || 1;
-          if (queryWeight > threshold && unit > 0) {
-            const extraWeight = queryWeight - threshold;
+        const baseActualWeight = Number(params.actualWeight !== undefined ? params.actualWeight : params.weight || 1);
+        const ratedWeightForThisCarrier = parseFloat(Math.max(baseActualWeight, subVolWeight).toFixed(2));
+
+        // Apply OTO Heavy Weight Surcharge (individual sub-carrier config OR backend global config)
+        let heavyWeightSurcharge = 0;
+        const isHeavyActive = subConfig?.heavyWeightActive !== undefined 
+          ? subConfig.heavyWeightActive 
+          : (otoCarrierObject?.otoHeavyWeightActive || false);
+
+        if (isHeavyActive) {
+          const threshold = subConfig?.heavyWeightThreshold !== undefined 
+            ? subConfig.heavyWeightThreshold 
+            : (otoCarrierObject?.otoHeavyWeightThreshold !== undefined ? otoCarrierObject.otoHeavyWeightThreshold : 15);
+          const unit = subConfig?.heavyWeightUnit !== undefined 
+            ? subConfig.heavyWeightUnit 
+            : (otoCarrierObject?.otoHeavyWeightUnit !== undefined ? otoCarrierObject.otoHeavyWeightUnit : 5);
+          const fee = subConfig?.heavyWeightFee !== undefined 
+            ? subConfig.heavyWeightFee 
+            : (otoCarrierObject?.otoHeavyWeightFee !== undefined ? otoCarrierObject.otoHeavyWeightFee : 5);
+
+          if (ratedWeightForThisCarrier > threshold && unit > 0) {
+            const extraWeight = ratedWeightForThisCarrier - threshold;
             const blocks = Math.ceil(extraWeight / unit);
             heavyWeightSurcharge = blocks * fee;
           }
@@ -1135,6 +1161,18 @@ export default function App() {
     return localStorage.getItem('shipgate_hero_image') || '';
   });
 
+  const [heroFeature1, setHeroFeature1] = useState<string>(() => {
+    return localStorage.getItem('shipgate_hero_feature_1') || 'أوزان حجمية ذكية';
+  });
+
+  const [heroFeature2, setHeroFeature2] = useState<string>(() => {
+    return localStorage.getItem('shipgate_hero_feature_2') || 'تسعير أرامكس / فيدكس / DHL';
+  });
+
+  const [heroFeature3, setHeroFeature3] = useState<string>(() => {
+    return localStorage.getItem('shipgate_hero_feature_3') || 'تحديث فوري ومباشر للأسعار';
+  });
+
   useEffect(() => {
     localStorage.setItem('shipgate_hero_badge_text', heroBadgeText);
     if (serverDataLoaded) saveKeyToServer('shipgate_hero_badge_text', heroBadgeText);
@@ -1154,6 +1192,21 @@ export default function App() {
     localStorage.setItem('shipgate_hero_image', heroImage);
     if (serverDataLoaded) saveKeyToServer('shipgate_hero_image', heroImage);
   }, [heroImage, serverDataLoaded]);
+
+  useEffect(() => {
+    localStorage.setItem('shipgate_hero_feature_1', heroFeature1);
+    if (serverDataLoaded) saveKeyToServer('shipgate_hero_feature_1', heroFeature1);
+  }, [heroFeature1, serverDataLoaded]);
+
+  useEffect(() => {
+    localStorage.setItem('shipgate_hero_feature_2', heroFeature2);
+    if (serverDataLoaded) saveKeyToServer('shipgate_hero_feature_2', heroFeature2);
+  }, [heroFeature2, serverDataLoaded]);
+
+  useEffect(() => {
+    localStorage.setItem('shipgate_hero_feature_3', heroFeature3);
+    if (serverDataLoaded) saveKeyToServer('shipgate_hero_feature_3', heroFeature3);
+  }, [heroFeature3, serverDataLoaded]);
 
   // Newly booked order reference for displaying success details and routing to WhatsApp
   const [lastCreatedOrder, setLastCreatedOrder] = useState<ShippingOrder | null>(null);
@@ -1828,6 +1881,12 @@ export default function App() {
                 setHeroDesc={setHeroDesc}
                 heroImage={heroImage}
                 setHeroImage={setHeroImage}
+                heroFeature1={heroFeature1}
+                setHeroFeature1={setHeroFeature1}
+                heroFeature2={heroFeature2}
+                setHeroFeature2={setHeroFeature2}
+                heroFeature3={heroFeature3}
+                setHeroFeature3={setHeroFeature3}
                 couponsList={couponsList}
                 setCouponsList={setCouponsList}
                 fetchOTORates={fetchOTORates}
@@ -2048,20 +2107,20 @@ export default function App() {
                     <div className="flex flex-wrap gap-2 pt-2">
                       <div className="flex items-center gap-1 bg-white/5 border border-white/10 px-2.5 py-1.5 rounded-lg text-xs text-slate-300">
                         <Check className="h-3.5 w-3.5 text-emerald-400" />
-                        <span>أوزان حجمية ذكية</span>
+                        <span>{heroFeature1}</span>
                       </div>
                       <div className="flex items-center gap-1 bg-white/5 border border-white/10 px-2.5 py-1.5 rounded-lg text-xs text-slate-300">
                         <Check className="h-3.5 w-3.5 text-emerald-400" />
-                        <span>تسعير أرامكس / فيدكس / DHL</span>
+                        <span>{heroFeature2}</span>
                       </div>
                       <div className="flex items-center gap-1 bg-white/5 border border-white/10 px-2.5 py-1.5 rounded-lg text-xs text-slate-300">
                         <Check className="h-3.5 w-3.5 text-emerald-400" />
-                        <span>تحديث فوري ومباشر للأسعار</span>
+                        <span>{heroFeature3}</span>
                       </div>
                     </div>
                   </div>
 
-                  {/* Dynamic Side Element: Left column displays uploaded custom image orstats sidebar */}
+                  {/* Dynamic Side Element: Left column displays uploaded custom image or stats sidebar */}
                   {heroImage ? (
                     <div className="relative w-full h-64 md:h-80 overflow-hidden rounded-2xl border border-white/10 shadow-lg group">
                       <img 
@@ -2115,40 +2174,59 @@ export default function App() {
               </div>
 
               {/* Premium Interactive Portal Tabs bar */}
-              <div id="shipgate-portal-tabs" dir="rtl" className="bg-white border border-slate-100 p-2 rounded-2xl shadow-xs flex flex-wrap gap-1.5 sm:gap-2 justify-center items-center my-6">
+              <div id="shipgate-portal-tabs" dir="rtl" className="bg-white border border-slate-100 p-2.5 sm:p-3 rounded-2xl shadow-xs flex flex-wrap gap-2.5 sm:gap-3.5 justify-center items-center my-6">
                 <button
                   type="button"
                   id="tab-calculator-nav-btn"
                   onClick={() => setCurrentTab('calculator')}
-                  className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all duration-300 select-none cursor-pointer ${
+                  className={`flex items-center gap-2.5 px-5 py-3 rounded-2xl text-xs md:text-sm font-extrabold transition-all duration-300 select-none cursor-pointer transform hover:scale-[1.03] ${
                     currentTab === 'calculator'
-                      ? 'bg-blue-600 text-white shadow-md shadow-blue-500/10'
-                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent'
+                      ? 'bg-gradient-to-r from-blue-700 to-blue-900 text-white shadow-lg shadow-blue-900/35 ring-2 ring-blue-500 scale-105'
+                      : 'bg-[#f4f7fe] hover:bg-blue-50 text-[#163a6e] border border-blue-100 hover:border-blue-300'
                   }`}
                 >
-                  <Package className="h-4 w-4" />
-                  <span>حاسبة الشحن الدولي ومقارنة الأسعار</span>
+                  <div className={`p-1.5 rounded-xl transition-all duration-300 flex items-center justify-center ${
+                    currentTab === 'calculator' ? 'bg-white/20 text-white' : 'bg-blue-100 text-blue-700'
+                  }`}>
+                    <Globe className="h-5 w-5 md:h-6 md:w-6 animate-pulse" />
+                  </div>
+                  <div className="text-right flex flex-col">
+                    <span className="leading-tight text-[11.5px] md:text-[13px] font-black">الشحن الدولي ومقارنة الأسعار</span>
+                    <span className={`text-[9px] font-bold leading-none mt-0.5 ${currentTab === 'calculator' ? 'text-blue-200' : 'text-[#1d4ed8]'}`}>حاسبة أسعار فورية 🚀</span>
+                  </div>
                 </button>
 
                 <button
                   type="button"
                   id="tab-local-shipping-nav-btn"
                   onClick={() => setCurrentTab('local-shipping')}
-                  className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all duration-300 select-none cursor-pointer ${
+                  className={`flex items-center gap-2.5 px-5 py-3 rounded-2xl text-xs md:text-sm font-extrabold transition-all duration-300 select-none cursor-pointer transform hover:scale-[1.03] ${
                     currentTab === 'local-shipping'
-                      ? 'bg-emerald-600 text-white shadow-md shadow-emerald-500/10 border border-emerald-500'
-                      : 'text-slate-650 bg-emerald-50/55 border border-emerald-100 hover:bg-emerald-50 hover:text-emerald-900'
+                      ? 'bg-gradient-to-r from-emerald-600 to-emerald-800 text-white shadow-lg shadow-emerald-950/35 ring-2 ring-emerald-500 scale-105'
+                      : 'bg-[#eefdf6] hover:bg-emerald-50/80 text-emerald-900 border border-emerald-100 hover:border-emerald-300'
                   }`}
                 >
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
-                  <span>🇸🇦 الشحن الداخلي لمدن المملكة</span>
+                  <div className={`p-1.5 rounded-xl transition-all duration-300 flex items-center justify-center relative ${
+                    currentTab === 'local-shipping' ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-700'
+                  }`}>
+                    <Truck className="h-5 w-5 md:h-6 md:w-6" />
+                    <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-500 animate-ping opacity-75"></span>
+                    <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-600 border border-white"></span>
+                  </div>
+                  <div className="text-right flex flex-col">
+                    <span className="leading-tight text-[11.5px] md:text-[13px] font-black">🇸🇦 الشحن الداخلي لمدن المملكة</span>
+                    <span className={`text-[9px] font-bold leading-none mt-0.5 ${currentTab === 'local-shipping' ? 'text-emerald-100' : 'text-emerald-600'}`}>أسعار تبدأ من 25 ريال 🪙</span>
+                  </div>
                 </button>
+
+                {/* Vertical Divider for aesthetics */}
+                <div className="hidden lg:block h-8 w-px bg-slate-200/60 mx-1"></div>
 
                 <button
                   type="button"
                   id="tab-my-portal-nav-btn"
                   onClick={() => setCurrentTab('my-portal')}
-                  className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all duration-300 select-none cursor-pointer animate-pulse ${
+                  className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-black transition-all duration-300 select-none cursor-pointer ${
                     currentTab === 'my-portal'
                       ? 'bg-[#163A6E] text-white shadow-lg shadow-blue-800/20'
                       : 'text-slate-700 bg-blue-50/55 border border-blue-100 hover:bg-blue-50 hover:text-blue-900'
@@ -2162,7 +2240,7 @@ export default function App() {
                   type="button"
                   id="tab-how-it-works-nav-btn"
                   onClick={() => setCurrentTab('how-it-works')}
-                  className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all duration-300 select-none cursor-pointer ${
+                  className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-black transition-all duration-300 select-none cursor-pointer ${
                     currentTab === 'how-it-works'
                       ? 'bg-blue-600 text-white shadow-md shadow-blue-500/10'
                       : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent'
@@ -2176,7 +2254,7 @@ export default function App() {
                   type="button"
                   id="tab-about-nav-btn"
                   onClick={() => setCurrentTab('about')}
-                  className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all duration-300 select-none cursor-pointer ${
+                  className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-black transition-all duration-300 select-none cursor-pointer ${
                     currentTab === 'about'
                       ? 'bg-blue-600 text-white shadow-md shadow-blue-500/10'
                       : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent'
@@ -2190,7 +2268,7 @@ export default function App() {
                   type="button"
                   id="tab-faq-nav-btn"
                   onClick={() => setCurrentTab('faq')}
-                  className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all duration-300 select-none cursor-pointer ${
+                  className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-black transition-all duration-300 select-none cursor-pointer ${
                     currentTab === 'faq'
                       ? 'bg-blue-600 text-white shadow-md shadow-blue-500/10'
                       : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent'
@@ -2204,7 +2282,7 @@ export default function App() {
                   type="button"
                   id="tab-contact-nav-btn"
                   onClick={() => setCurrentTab('contact')}
-                  className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black transition-all duration-300 select-none cursor-pointer ${
+                  className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-black transition-all duration-300 select-none cursor-pointer ${
                     currentTab === 'contact'
                       ? 'bg-blue-600 text-white shadow-md shadow-blue-500/10'
                       : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent'
