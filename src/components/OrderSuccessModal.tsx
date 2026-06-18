@@ -161,18 +161,6 @@ export default function OrderSuccessModal({
                   >
                     📧 إيميل العميل ({order.userEmail})
                   </button>
-                  <button
-                    id="sim-email-tab-admin"
-                    type="button"
-                    onClick={() => setActiveLogTab('admin')}
-                    className={`flex-1 rounded px-3 py-1.5 text-center transition ${
-                      activeLogTab === 'admin'
-                        ? 'bg-blue-600 text-white shadow-sm'
-                        : 'text-slate-500 hover:text-slate-800'
-                    }`}
-                  >
-                    📥 إيميل الإدارة ({adminEmail})
-                  </button>
                 </div>
 
                 {/* Email visual wrapper */}

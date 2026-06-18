@@ -186,7 +186,14 @@ export default function LocalShippingCalculator({
       if (!Array.isArray(rawEnabledSubCarriers) || rawEnabledSubCarriers.length === 0) {
         rawEnabledSubCarriers = ['aramex', 'dhl', 'smsa', 'spl', 'fedex', 'fastlo'];
       }
-      const enabledSubCarriers: string[] = rawEnabledSubCarriers.map(code => String(code).toLowerCase());
+      
+      const activeCarriersMap = new Map(carriers.map(c => [c.id.toLowerCase(), c.isActive]));
+      const enabledSubCarriers: string[] = rawEnabledSubCarriers
+        .map(code => String(code).toLowerCase())
+        .filter(code => {
+          const activeStatus = activeCarriersMap.get(code);
+          return activeStatus !== false;
+        });
 
       let fetchedResults: any[] = [];
 
@@ -228,9 +235,13 @@ export default function LocalShippingCalculator({
         const data = await res.json();
         if (res.ok && data.success) {
           const allResults = data.results || [];
-          const applyMarkup = (p: number) => {
-            const pType = otoMarkupType || 'percentage';
-            const pVal = otoMarkupValue !== undefined ? otoMarkupValue : profitMargin;
+          const applyMarkup = (p: number, carrierCode: string) => {
+            const subConfigs = otoCarrier?.otoSubCarriersConfig || [];
+            const subConfig = subConfigs.find(sc => sc.id.toLowerCase() === carrierCode.toLowerCase() || carrierCode.toLowerCase().includes(sc.id.toLowerCase()));
+            
+            const pType = subConfig ? subConfig.markupType : (otoMarkupType || 'percentage');
+            const pVal = subConfig ? subConfig.markupValue : (otoMarkupValue !== undefined ? otoMarkupValue : profitMargin);
+            
             if (pType === 'percentage') {
               return p + (p * (pVal / 100));
             } else {
@@ -238,18 +249,37 @@ export default function LocalShippingCalculator({
             }
           };
 
+          let heavyWeightSurcharge = 0;
+          if (otoCarrier?.otoHeavyWeightActive) {
+            const threshold = otoCarrier.otoHeavyWeightThreshold !== undefined ? otoCarrier.otoHeavyWeightThreshold : 15;
+            const unit = otoCarrier.otoHeavyWeightUnit !== undefined ? otoCarrier.otoHeavyWeightUnit : 5;
+            const fee = otoCarrier.otoHeavyWeightFee !== undefined ? otoCarrier.otoHeavyWeightFee : 5;
+
+            if (totalRatedWeight > threshold && unit > 0) {
+              const extraWeight = totalRatedWeight - threshold;
+              const blocks = Math.ceil(extraWeight / unit);
+              heavyWeightSurcharge = blocks * fee;
+            }
+          }
+
           fetchedResults = allResults.map((r: any) => {
             const baseCost = Number(r.price || r.delivery_fee) || 25;
-            const finalPrice = Math.round(applyMarkup(baseCost) * 100) / 100;
+            const cCode = (r.carrier_code || '').toLowerCase().trim();
+            const markupPrice = applyMarkup(baseCost, cCode);
+            const finalPrice = Math.round((markupPrice + heavyWeightSurcharge) * 105) / 105; // precise rounding to keep matching formatting
+            const subConfig = (otoCarrier?.otoSubCarriersConfig || []).find(sc => sc.id.toLowerCase() === cCode || cCode.includes(sc.id.toLowerCase()));
+            
             return {
               ...r,
               id: `oto-${r.carrier_code}`,
               originalPrice: baseCost,
               markupAmount: finalPrice - baseCost,
+              heavyWeightSurcharge: heavyWeightSurcharge,
               profitType: otoMarkupType,
               profitValue: otoMarkupValue,
               price: finalPrice,
-              delivery_fee: finalPrice
+              delivery_fee: finalPrice,
+              customEstimatedDays: subConfig?.estimatedDays
             };
           });
         } else {
@@ -312,7 +342,7 @@ export default function LocalShippingCalculator({
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
               خدمة الشحن الداخلي الفوري (داخل مدن المملكة 🇸🇦)
             </span>
-            <h2 className="text-xl sm:text-2xl font-black text-white font-sans">بوابة الشحن المحلي وعروض بوابة OTO الموحدة</h2>
+            <h2 className="text-xl sm:text-2xl font-black text-white font-sans">بوابة الشحن الداخلي</h2>
             <p className="text-xs text-slate-350 leading-relaxed font-sans">
               صفحة مخصصة بالكامل لعملائنا اللوجستيين لتقدير وحساب مسارات وتكاليف الشحن بين كافة القرى ومحافظات المملكة العربية السعودية بلحظات. حدد مدينتك، أبعاد الكراتين، واحجز بوليسة شحنك فوراً.
             </p>
@@ -439,17 +469,9 @@ export default function LocalShippingCalculator({
 
             <div className="flex items-center justify-between">
               <div>
-                <span className="text-xs font-bold text-slate-700 block">طرود وكراتين الشحنة</span>
-                <p className="text-[10px] text-slate-400">يمكنك محاكاة شحنة من كرتون واحد أو إضافة عدة طرود معاً</p>
+                <span className="text-xs font-bold text-slate-700 block">بيانات طرد / كرتون الشحنة</span>
+                <p className="text-[10px] text-slate-400">أدخل وزن وأبعاد طرد الشحنة للحساب الصحيح</p>
               </div>
-              <button
-                type="button"
-                onClick={addBox}
-                className="flex items-center gap-1 bg-gradient-to-r from-emerald-600 to-teal-700 text-white rounded-xl px-3 py-1.5 text-xs font-bold shadow-sm hover:from-emerald-700 transition"
-              >
-                <Plus className="h-3.5 w-3.5 shrink-0" />
-                <span>إضافة كرتون إضافي</span>
-              </button>
             </div>
 
             {/* List of custom local boxes */}
@@ -597,7 +619,7 @@ export default function LocalShippingCalculator({
           <div className="rounded-2xl border border-slate-100 bg-[#0F172A] text-slate-200 p-6 shadow-sm space-y-4">
             <h4 className="text-xs font-black text-emerald-400 uppercase tracking-widest font-sans flex items-center gap-1.5">
               <span>⚡</span>
-              <span>عروض بوابة OTO للشحن الداخلي</span>
+              <span>عروض بوابة الشحن الداخلي</span>
             </h4>
 
             <p className="text-[11px] text-slate-400 leading-relaxed font-sans mt-1">
@@ -681,7 +703,7 @@ export default function LocalShippingCalculator({
                     }
 
                     const displayPrice = rate.price || rate.delivery_fee;
-                    const deliveryDays = rate.expected_delivery || rate.days || '2-4 أيام عمل';
+                    const deliveryDays = rate.customEstimatedDays || rate.expected_delivery || rate.days || '2-4 أيام عمل';
 
                     return (
                       <motion.div
@@ -717,7 +739,12 @@ export default function LocalShippingCalculator({
 
                         {/* Order action button */}
                         <div className="mt-3.5 pt-3 border-t border-slate-800 flex justify-between items-center text-[10px]">
-                          <span className="text-slate-500 font-mono">الوزن المحسوب: {totalRatedWeight} كجم</span>
+                          <div className="flex flex-col text-right">
+                            <span className="text-slate-500 font-mono">الوزن المحسوب: {totalRatedWeight} كجم</span>
+                            {rate.heavyWeightSurcharge > 0 && (
+                              <span className="text-amber-400 font-bold text-[9px] mt-0.5">⚠️ تشمل رسوم زيادة وزن: +{rate.heavyWeightSurcharge} ر.س</span>
+                            )}
+                          </div>
                           <button
                             type="button"
                             onClick={() => handleBookOffer(rate)}

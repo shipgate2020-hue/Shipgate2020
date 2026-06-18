@@ -214,18 +214,9 @@ export default function ShippingForm({ onCalculate }: ShippingFormProps) {
         {/* Multi carton list header */}
         <div className="flex items-center justify-between mt-6 border-t border-slate-100 pt-4">
           <div>
-            <span className="text-xs font-bold text-slate-700 block">طرود وكراتين الشحنة</span>
-            <span className="text-[10px] text-slate-400">يمكنك إضافة كرتون إضافي وإدخال وزن وأبعاد كل كرتون على حدة</span>
+            <span className="text-xs font-bold text-slate-700 block">بيانات طرد / كرتون الشحنة</span>
+            <span className="text-[10px] text-slate-400">أدخل وزن وأبعاد طرد الشحنة بدقة</span>
           </div>
-          <button
-            id="add-container-box-btn"
-            type="button"
-            onClick={addBox}
-            className="flex items-center gap-1 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl px-3 py-1.5 text-xs font-bold shadow-sm shadow-blue-200 hover:from-blue-700 hover:to-indigo-700 transition"
-          >
-            <Plus className="h-3.5 w-3.5 shrink-0" />
-            <span>إضافة كرتون إضافي</span>
-          </button>
         </div>
 
         {/* List of packages */}

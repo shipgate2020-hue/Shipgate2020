@@ -154,7 +154,7 @@ export default function RateCalculator({
     };
   };
 
-  const activeCarriers = carriers.filter((c) => c.isActive);
+  const activeCarriers = carriers.filter((c) => c.isActive && (!c.visibility || c.visibility === 'both' || c.visibility === 'international'));
 
   const hasZeroDimension = weight <= 0 || length <= 0 || width <= 0 || height <= 0;
 

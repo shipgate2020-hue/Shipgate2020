@@ -48,6 +48,7 @@ interface CheckoutModalProps {
     itemsCost?: number;
     couponCode?: string;
     discountAmount?: number;
+    paymentMethod?: string;
   }) => void;
   estimate: {
     fromCountry: string;
@@ -69,7 +70,7 @@ interface CheckoutModalProps {
   bankAccountNumber: string;
   bankIban: string;
   isBankTransferEnabled?: boolean;
-  isCardPaymentEnabled?: boolean;
+  isWalletPaymentEnabled?: boolean;
   user?: User | null;
   globalSavedAddresses: { [emailKey: string]: SavedAddress[] };
   setGlobalSavedAddresses: React.Dispatch<React.SetStateAction<{ [emailKey: string]: SavedAddress[] }>>;
@@ -190,7 +191,7 @@ export default function CheckoutModal({
   bankAccountNumber,
   bankIban,
   isBankTransferEnabled = true,
-  isCardPaymentEnabled = true,
+  isWalletPaymentEnabled = true,
   user = null,
   globalSavedAddresses,
   setGlobalSavedAddresses,
@@ -329,7 +330,7 @@ export default function CheckoutModal({
   const finalPrice = Math.max(0, price - discountAmount);
 
   // FUTURE CARD PAYMENT SYSTEMS
-  const [paymentMethod, setPaymentMethod] = useState<'bank' | 'card'>('bank');
+  const [paymentMethod, setPaymentMethod] = useState<'bank' | 'card' | 'wallet'>('bank');
   const [cardNumber, setCardNumber] = useState('');
   const [cardHolder, setCardHolder] = useState('');
   const [cardExpiry, setCardExpiry] = useState('');
@@ -392,8 +393,8 @@ export default function CheckoutModal({
       setSenderShortAddress('');
       setSenderShortAddressSuccess('');
       setSenderShortAddressError('');
-      if (isBankTransferEnabled === false && isCardPaymentEnabled !== false) {
-        setPaymentMethod('card');
+      if (isBankTransferEnabled === false && isWalletPaymentEnabled !== false && user) {
+        setPaymentMethod('wallet');
       } else {
         setPaymentMethod('bank');
       }
@@ -489,7 +490,7 @@ export default function CheckoutModal({
         }
       }
     }
-  }, [isOpen, isBankTransferEnabled, isCardPaymentEnabled, user?.email, estimate]);
+  }, [isOpen, isBankTransferEnabled, user?.email, estimate]);
 
   // Effect to automatically lookup Saudi Short Addresses when exactly 8 uppercase characters are typed/entered
   useEffect(() => {
@@ -780,27 +781,18 @@ export default function CheckoutModal({
     let finalReceiptImage = receiptImage;
     let finalBankAccount = `${bankDetails.bankName} - IBAN: ${bankDetails.iban}`;
 
-    if (paymentMethod === 'card') {
-      if (!cardNumber.trim() || cardNumber.replace(/\s/g, '').length < 16) {
-        setError('يرجى إدخال رقم بطاقة دفع مدى أو فيزا صحيح مكون من 16 رقماً.');
+    if (paymentMethod === 'wallet') {
+      if (!user) {
+        setError('يجب تسجيل الدخول لاستخدام الدفع عبر رصيد المحفظة.');
         return;
       }
-      if (!cardHolder.trim()) {
-        setError('يرجى إدخال اسم صاحب البطاقة بالكامل.');
+      const userBalance = user.walletBalance || 0;
+      if (userBalance < finalPrice) {
+        setError(`رصيدك بالمحفظة غير كافٍ. اجمالي المطلوب: ${finalPrice.toFixed(2)} ر.س، الرصيد المتوفر: ${userBalance.toFixed(2)} ر.س.`);
         return;
       }
-      if (!cardExpiry.trim() || !cardExpiry.includes('/')) {
-        setError('يرجى إدخال تاريخ انتهاء الصلاحية للبطاقة بصيغة MM/YY.');
-        return;
-      }
-      if (!cardCvc.trim() || cardCvc.length < 3) {
-        setError('يرجى إدخال الرمز السري خلف البطاقة (CVC) المكون من 3 أو 4 أرقام.');
-        return;
-      }
-
-      // Generate a mock green check-mark checkout graphic/receipt URL for card payments
-      finalReceiptImage = 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=450&auto=format&fit=crop&q=60';
-      finalBankAccount = `بطاقة مدى / اتمانية دفع إلكتروني (رقم: **** **** **** ${cardNumber.slice(-4)})`;
+      finalReceiptImage = 'https://images.unsplash.com/photo-1579621970563-ebec7560ff3e?w=450&auto=format&fit=crop&q=60';
+      finalBankAccount = `خصم مباشر ومؤكد من رصيد المحفظة الرقمية للعميل (${user.email})`;
     } else {
       if (!receiptImage) {
         setError('يرجى رفع صورة إيصال الدفع البنكي لإتمام حجز الطلب وتأكيده.');
@@ -868,7 +860,7 @@ export default function CheckoutModal({
       localStorage.setItem('shipgate_discount_coupons', JSON.stringify(updatedCoupons));
     }
 
-    setSuccess(paymentMethod === 'card' ? 'تم معالجة وسحب الدفعة آلياً بنجاح! جاري تسجيل الشحنة...' : 'جاري حجز شحنتك وإرسال الإيصال للإدارة...');
+    setSuccess(paymentMethod === 'wallet' ? 'تم الخصم بنجاح وسداد رسوم بوليصتك فورياً من رصيد المحفظة! جاري تسجيل الشحنة...' : 'جاري حجز شحنتك وإرسال الإيصال للإدارة...');
     
     setTimeout(() => {
       onSubmit({
@@ -888,6 +880,7 @@ export default function CheckoutModal({
         itemsCost: Number(itemsCost),
         couponCode: appliedCoupon ? appliedCoupon.code : undefined,
         discountAmount: appliedCoupon ? discountAmount : 0,
+        paymentMethod: paymentMethod,
       });
       setSuccess('');
     }, 1500);
@@ -975,7 +968,7 @@ export default function CheckoutModal({
               </div>
               <div>
                 <h3 className="text-sm font-black text-slate-800">إتمام حجز شحنتك عبر {getCarrierNameAr()}</h3>
-                <p className="text-[10px] text-slate-400 font-bold mt-0.5">
+                <p className="text-[10px] text-slate-440 font-bold mt-0.5">
                   تفاصيل الشحنة: {estimate.ratedWeight} كجم محتسبة • {cartonCount} كرتون
                 </p>
               </div>
@@ -1052,7 +1045,7 @@ export default function CheckoutModal({
             {/* CUSTOM COUPON SECTION */}
             <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-3.5 space-y-3 text-right">
               <div className="flex items-center justify-between">
-                <label className="block text-xs font-black text-slate-700">هل لديك كود خصم؟ 🎟️</label>
+                <label className="block text-xs font-black text-slate-750">هل لديك كود خصم؟ 🎟️</label>
                 {appliedCoupon && (
                   <button
                     type="button"
@@ -1080,7 +1073,7 @@ export default function CheckoutModal({
                   <button
                     type="button"
                     onClick={() => handleApplyCoupon()}
-                    className="rounded-lg bg-[#163A6E] hover:bg-blue-800 text-white font-extrabold px-4.5 text-xs transition duration-200 cursor-pointer shrink-0"
+                    className="rounded-lg bg-[#163A6E] hover:bg-blue-800 text-white font-extrabold px-4.5 text-xs transition duration-205 cursor-pointer shrink-0"
                   >
                     تطبيق
                   </button>
@@ -1100,21 +1093,23 @@ export default function CheckoutModal({
             {/* PAYMENT METHOD SELECTOR */}
             <div className="space-y-3 text-right">
               <label className="block text-xs font-black text-slate-750">اختر طريقة الدفع المناسبة:</label>
-              {isBankTransferEnabled === false && isCardPaymentEnabled === false ? (
+              {isBankTransferEnabled === false && isWalletPaymentEnabled === false ? (
                 <div className="rounded-xl bg-amber-50 border border-amber-200 p-4 text-xs font-bold text-amber-900 leading-relaxed">
                   ⚠️ عذراً، تم إيقاف استقبال المدفوعات مؤقتاً عبر البوابات الإلكترونية لإجراء تحديثات الصيانة. يرجى مراجعة إدارة المنصة لإتمام الحجز يدوياً.
                 </div>
               ) : (
-                <div className={`grid grid-cols-1 ${isBankTransferEnabled !== false && isCardPaymentEnabled !== false ? 'md:grid-cols-2' : ''} gap-3 font-sans`}>
+                <div className={`grid grid-cols-1 ${
+                  isBankTransferEnabled !== false && isWalletPaymentEnabled !== false ? 'md:grid-cols-2' : ''
+                } gap-3 font-sans`}>
                   {/* Method 1: Bank Transfer (Active) */}
                   {isBankTransferEnabled !== false && (
                     <button
                       id="pay-method-bank-btn"
                       type="button"
                       onClick={() => setPaymentMethod('bank')}
-                      className={`rounded-xl p-3 border-2 text-right transition-all flex flex-col justify-between h-20 outline-none ${
+                      className={`rounded-xl p-3 border-2 text-right transition-all flex flex-col justify-between h-20 outline-none cursor-pointer ${
                         paymentMethod === 'bank'
-                          ? 'border-[#163A6E] bg-blue-50/20 text-slate-800'
+                          ? 'border-[#163A6E] bg-blue-50/20 text-slate-800 animate-pulse'
                           : 'border-slate-150 hover:border-slate-200 text-slate-500'
                       }`}
                     >
@@ -1128,25 +1123,37 @@ export default function CheckoutModal({
                     </button>
                   )}
 
-                  {/* Method 2: Credit Card / MADA (futuristic simulation) */}
-                  {isCardPaymentEnabled !== false && (
+                  {/* Method 3: Digital Wallet Credit Balance (New) */}
+                  {isWalletPaymentEnabled !== false && (
                     <button
-                      id="pay-method-card-btn"
+                      id="pay-method-wallet-btn"
                       type="button"
-                      onClick={() => setPaymentMethod('card')}
-                      className={`rounded-xl p-3 border-2 text-right transition-all flex flex-col justify-between h-20 outline-none ${
-                        paymentMethod === 'card'
-                          ? 'border-[#163A6E] bg-blue-50/20 text-slate-800'
-                          : 'border-slate-150 hover:border-slate-200 text-slate-500'
+                      onClick={() => {
+                        if (!user) {
+                          alert('الرجاء تسجيل الدخول أو إنشاء حساب لاستخدام رصيد محفظتك الرقمية!');
+                          return;
+                        }
+                        setPaymentMethod('wallet');
+                      }}
+                      className={`rounded-xl p-3 border-2 text-right transition-all flex flex-col justify-between h-20 outline-none cursor-pointer ${
+                        paymentMethod === 'wallet'
+                          ? 'border-emerald-600 bg-emerald-50/20 text-slate-850 ring-1 ring-emerald-500'
+                          : 'border-slate-150 hover:border-emerald-200 text-slate-500 bg-emerald-50/10'
                       }`}
                     >
                       <div className="flex items-center justify-between w-full">
-                        <span className="text-xs font-black">💳 دفع مدى والبطاقات البنكية</span>
-                        <span className="h-4 w-4 rounded-full border-2 flex items-center justify-center border-[#163A6E]">
-                          {paymentMethod === 'card' && <span className="h-2 w-2 rounded-full bg-[#163A6E]" />}
+                        <span className="text-xs font-black flex items-center gap-1.5 text-slate-800">
+                          🪙 الدفع من رصيد المحفظة
+                        </span>
+                        <span className="h-4 w-4 rounded-full border-2 flex items-center justify-center border-emerald-600">
+                          {paymentMethod === 'wallet' && <span className="h-2 w-2 rounded-full bg-emerald-600" />}
                         </span>
                       </div>
-                      <span className="text-[10px] text-emerald-700 font-bold leading-tight">بوابة دفع تجريبية آمنة (تحت التطوير والتجربة)</span>
+                      <span className="text-[10px] text-emerald-700 font-black leading-tight">
+                        {user 
+                          ? `رصيدك الحالي: ${(user.walletBalance || 0).toFixed(2)} ر.س` 
+                          : 'سجل دخولك لاستخدام رصيدك المسبق الدفع'}
+                      </span>
                     </button>
                   )}
                 </div>
@@ -1815,97 +1822,19 @@ export default function CheckoutModal({
                   </div>
                 </div>
               </div>
-            ) : (
-              /* CARD INTUITIVE SANDBOX FOR THE FUTURE */
+            ) : paymentMethod === 'wallet' ? (
+              /* Wallet direct debit confirmation style */
               <div className="space-y-4 border-t border-slate-100 pt-4 text-right">
-                <div className="flex justify-between items-center bg-emerald-50/50 p-2.5 rounded-lg border border-emerald-100">
-                  <div className="text-[11px] font-bold text-emerald-850">💳 بوابة الدفع الإلكتروني بالبطاقة (مدى / فيزا)</div>
-                  <div className="flex items-center gap-1.5 grayscale shrink-0 scale-90">
-                    <span className="bg-white border text-slate-600 rounded px-1.5 py-0.5 text-[8px] font-black font-sans tracking-tight">MADA</span>
-                    <span className="bg-white border text-blue-800 rounded px-1.5 py-0.5 text-[8px] font-black font-sans tracking-tight">VISA</span>
-                    <span className="bg-white border text-amber-700 rounded px-1.5 py-0.5 text-[8px] font-black font-sans tracking-tight">MASTERCARD</span>
+                <div className="rounded-xl border border-emerald-100 bg-emerald-50/20 p-4 space-y-2">
+                  <div className="text-xs font-black text-emerald-800 flex items-center gap-1.5">
+                    <span>🪙 السداد المباشر من المحفظة الرقمية</span>
                   </div>
-                </div>
-
-                <div className="rounded-xl border border-slate-200 bg-slate-50/30 p-4 space-y-4">
-                  <p className="text-[10.5px] leading-relaxed text-slate-600">
-                    يمكن للعملاء مستقبلاً الدفع فورياً عبر البطاقات أو <strong>Apple Pay</strong> لتوليد البوليصة تلقائياً بدون انتظار. يرجى ملء الحقول التجريبية أدناه لإجراء اختبار دفع وهمي كامل.
+                  <p className="text-[10.5px] leading-relaxed text-slate-605 font-medium">
+                    سيتم سداد رسوم بوليصة الشحن هذه بخصم فوري وتلقائي من رصيد محفظتك الرقمية المسبقة الدفع. يرجى التأكد من توفر رصيد كافٍ قبل النقر على تأكيد.
                   </p>
-
-                  <div className="space-y-3 font-sans max-w-md mx-auto">
-                    {/* Card number */}
-                    <div>
-                      <label className="block text-[10px] font-bold text-slate-500 mb-1">رقم بطاقة مدى أو البطاقة الائتمانية</label>
-                      <div className="relative">
-                        <input
-                          type="text"
-                          maxLength={19}
-                          placeholder="4000 1234 5678 9010"
-                          value={cardNumber}
-                          onChange={(e) => {
-                            const val = e.target.value.replace(/\D/g, '').replace(/(\d{4})(?=\d)/g, '$1 ');
-                            setCardNumber(val);
-                          }}
-                          className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs font-mono font-bold text-slate-800 focus:outline-none focus:border-blue-500 text-right"
-                          required
-                        />
-                        <div className="absolute inset-y-0 left-3 flex items-center pointer-events-none text-slate-400">
-                          <CreditCard className="h-4 w-4" />
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Expiry & CVC */}
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-[10px] font-bold text-slate-500 mb-1">صلاحية البطاقة (MM/YY)</label>
-                        <input
-                          type="text"
-                          maxLength={5}
-                          placeholder="12/28"
-                          value={cardExpiry}
-                          onChange={(e) => {
-                            let val = e.target.value.replace(/\D/g, '');
-                            if (val.length > 2) {
-                              val = `${val.slice(0, 2)}/${val.slice(2, 4)}`;
-                            }
-                            setCardExpiry(val);
-                          }}
-                          className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs font-mono font-bold text-slate-800 text-center focus:outline-none focus:border-blue-500"
-                          required
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-[10px] font-bold text-slate-500 mb-1">رمز التحقق الخلفي (CVC)</label>
-                        <input
-                          type="password"
-                          maxLength={3}
-                          placeholder="•••"
-                          value={cardCvc}
-                          onChange={(e) => setCardCvc(e.target.value.replace(/\D/g, ''))}
-                          className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs font-mono font-bold text-slate-850 text-center focus:outline-none focus:border-blue-500"
-                          required
-                        />
-                      </div>
-                    </div>
-
-                    {/* Cardholder name */}
-                    <div>
-                      <label className="block text-[10px] font-bold text-slate-500 mb-1">اسم حامل البطاقة (بالحروف الإنجليزية)</label>
-                      <input
-                        type="text"
-                        placeholder="MAZEN S ALSHEREFI"
-                        value={cardHolder}
-                        onChange={(e) => setCardHolder(e.target.value.toUpperCase())}
-                        className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs font-sans font-bold text-slate-800 focus:outline-none focus:border-blue-500 text-right"
-                        required
-                      />
-                    </div>
-                  </div>
                 </div>
               </div>
-            )}
+            ) : null}
 
             {/* Disclaimer & Submit Button */}
             <div className="border-t border-slate-100 pt-5 space-y-4">
@@ -1919,7 +1848,7 @@ export default function CheckoutModal({
                   type="submit"
                   className="flex-1 rounded-xl bg-[#163A6E] hover:bg-blue-700 text-white py-3 text-xs font-black transition duration-200 shadow-md shadow-blue-200 cursor-pointer"
                 >
-                  {paymentMethod === 'card' ? 'تأكيد ودفع قيمة الشحنة بالبطاقة فوراً' : 'تأكيد وإصدار طلب الشحن فورا'}
+                  تأكيد وإصدار طلب الشحن فوراً
                 </button>
                 <button
                   id="cancel-checkout-btn"

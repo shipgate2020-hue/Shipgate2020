@@ -50,6 +50,8 @@ import {
   Megaphone,
   ShieldAlert,
   Maximize,
+  Truck,
+  Scale,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import GoogleDriveBackup from './GoogleDriveBackup';
@@ -86,8 +88,10 @@ interface AdminPanelProps {
   setProfitMargin: React.Dispatch<React.SetStateAction<number>>;
   isBankTransferEnabled: boolean;
   setIsBankTransferEnabled: React.Dispatch<React.SetStateAction<boolean>>;
-  isCardPaymentEnabled: boolean;
-  setIsCardPaymentEnabled: React.Dispatch<React.SetStateAction<boolean>>;
+  isCardPaymentEnabled?: boolean;
+  setIsCardPaymentEnabled?: React.Dispatch<React.SetStateAction<boolean>>;
+  isWalletPaymentEnabled: boolean;
+  setIsWalletPaymentEnabled: React.Dispatch<React.SetStateAction<boolean>>;
   promoBannerActive: boolean;
   setPromoBannerActive: React.Dispatch<React.SetStateAction<boolean>>;
   promoBannerImage: string;
@@ -180,6 +184,8 @@ export default function AdminPanel({
   setIsBankTransferEnabled,
   isCardPaymentEnabled,
   setIsCardPaymentEnabled,
+  isWalletPaymentEnabled,
+  setIsWalletPaymentEnabled,
   promoBannerActive,
   setPromoBannerActive,
   promoBannerImage,
@@ -250,6 +256,7 @@ export default function AdminPanel({
   const [editCarrierBasePrice, setEditCarrierBasePrice] = useState(40);
   const [editCarrierPricePerKg, setEditCarrierPricePerKg] = useState(10);
   const [editCarrierEstimatedDays, setEditCarrierEstimatedDays] = useState('3-5 أيام');
+  const [editCarrierVisibility, setEditCarrierVisibility] = useState<'both' | 'local' | 'international'>('both');
 
   const handleStartEditCarrier = (carrier: Carrier) => {
     setEditingCarrierId(carrier.id);
@@ -260,6 +267,7 @@ export default function AdminPanel({
     setEditCarrierBasePrice(carrier.defaultBasePrice || 0);
     setEditCarrierPricePerKg(carrier.defaultPricePerKg || 0);
     setEditCarrierEstimatedDays(carrier.defaultEstimatedDays || '');
+    setEditCarrierVisibility(carrier.visibility || 'both');
   };
 
   const handleSaveCarrierDetails = (e: React.FormEvent) => {
@@ -278,6 +286,7 @@ export default function AdminPanel({
               defaultBasePrice: editCarrierBasePrice,
               defaultPricePerKg: editCarrierPricePerKg,
               defaultEstimatedDays: editCarrierEstimatedDays.trim(),
+              visibility: editCarrierVisibility,
             }
           : c
       )
@@ -361,6 +370,7 @@ export default function AdminPanel({
   // ================= ADMIN CUSTOMERS & INVOICES MANAGEMENT STATES =================
 
   const [selectedUserEmail, setSelectedUserEmail] = useState<string | null>(null);
+  const [walletAmountInput, setWalletAmountInput] = useState<string>('');
 
   // States for Editing/Adding User notes & fields
   const [editingUser, setEditingUser] = useState<any | null>(null);
@@ -975,6 +985,7 @@ export default function AdminPanel({
   const [newCarrierBasePrice, setNewCarrierBasePrice] = useState(40);
   const [newCarrierPricePerKg, setNewCarrierPricePerKg] = useState(10);
   const [newCarrierEstimatedDays, setNewCarrierEstimatedDays] = useState('3-5 أيام');
+  const [newCarrierVisibility, setNewCarrierVisibility] = useState<'both' | 'local' | 'international'>('both');
 
   const toggleCarrierStatus = (id: string) => {
     setCarriers((prev) =>
@@ -1021,6 +1032,7 @@ export default function AdminPanel({
       defaultBasePrice: newCarrierBasePrice,
       defaultPricePerKg: newCarrierPricePerKg,
       defaultEstimatedDays: newCarrierEstimatedDays.trim() || '4-7 أيام',
+      visibility: newCarrierVisibility,
     };
 
     setCarriers((prev) => [...prev, newC]);
@@ -1029,6 +1041,7 @@ export default function AdminPanel({
     setNewCarrierSubtitle('');
     setNewCarrierColor('#2563eb');
     setNewCarrierLogoChar('');
+    setNewCarrierVisibility('both');
     alert('تم تسجيل وإطلاق بوابة شركة الشحن الجديدة بنجاح!');
   };
 
@@ -3098,27 +3111,44 @@ export default function AdminPanel({
 
                         {apiCardExpandedId === carrier.id && (
                           <div className="bg-slate-50 p-4 rounded-xl border border-slate-200/50 space-y-3.5 text-right">
-                            {carrier.id === 'oto' && (
-                              <div className="bg-amber-50/70 border border-amber-200/50 p-2.5 rounded-lg text-[9.5px] font-bold text-amber-800 leading-relaxed font-sans mb-1">
-                                💡 لتفعيل الربط اللحظي وجلب أسعار شركات الشحن مسبقة الإعداد، يرجى ملء مفتاح الوصول (API Token) أدناه وتفعيل الخيار الأخضر بالأسفل. يمكنك الحصول على الرمز من حسابك في <a href="https://tryoto.com" target="_blank" rel="noopener noreferrer" className="underline text-blue-700 font-extrabold">منصة أوتو OTO</a> أو موقع المطورين <a href="https://apis.tryoto.com" target="_blank" rel="noopener noreferrer" className="underline text-blue-700 font-extrabold">apis.tryoto.com</a>.
+                            {carrier.id === 'fastlo' ? (
+                              <div className="space-y-2 text-right">
+                                <div className="bg-blue-50/80 border border-blue-200 p-3.5 rounded-xl text-[10.5px] text-blue-900 leading-relaxed font-sans shadow-inner">
+                                  💡 <span className="font-black text-blue-950 block mb-1">معلومات ربط وتكلفة فاستلو (Fastlo):</span>
+                                  شركة فاستلو منفصلة تماماً عن شركة OTO وليس لها أي واجهة ربط API لديهم.
+                                  <br />
+                                  <span className="block mt-1 font-bold text-slate-800">أين يمكن وضع وتحديث تكلفة فاستلو؟</span>
+                                  تكلفتها يتم حسابها واستعراضها بالكامل للعملاء بناءً على <strong>التسعير الأساسي والوزن الإضافي اليدوي</strong> الذي تدخله في هذا الكرت الخاص بها.
+                                  <ol className="list-decimal list-inside mt-2 space-y-1.5 font-sans font-bold text-slate-800 pr-2">
+                                    <li>انقر على زر <strong>تعديل</strong> الموجود بالأعلى (بجوار اسم فاستلو).</li>
+                                    <li>قم بتعيين السعر الأساسي المتوقع (لأول كجم) والتسعير بالوزن الإضافي للمحافظات.</li>
+                                    <li>انقر على <strong>حفظ وتطبيق التغييرات</strong> وسيتم تفعيل الأسعار فورياً لعملائك!</li>
+                                  </ol>
+                                </div>
                               </div>
-                            )}
+                            ) : (
+                              <>
+                                {carrier.id === 'oto' && (
+                                  <div className="bg-amber-50/70 border border-amber-200/50 p-2.5 rounded-lg text-[9.5px] font-bold text-amber-800 leading-relaxed font-sans mb-1">
+                                    💡 لتفعيل الربط اللحظي وجلب أسعار شركات الشحن مسبقة الإعداد، يرجى ملء مفتاح الوصول (API Token) أدناه وتفعيل الخيار الأخضر بالأسفل. يمكنك الحصول على الرمز من حسابك في <a href="https://tryoto.com" target="_blank" rel="noopener noreferrer" className="underline text-blue-700 font-extrabold">منصة أوتو OTO</a> أو موقع المطورين <a href="https://apis.tryoto.com" target="_blank" rel="noopener noreferrer" className="underline text-blue-700 font-extrabold">apis.tryoto.com</a>.
+                                  </div>
+                                )}
 
-                            <div className="flex items-center justify-between">
-                              <span className="text-[10px] text-slate-500 font-bold">حالة الربط المباشر بـ {carrier.id === 'oto' ? 'OTO / TOT' : 'API'}</span>
-                              <label className="relative inline-flex items-center cursor-pointer">
-                                <input
-                                  type="checkbox"
-                                  checked={!!carrier.apiActive}
-                                  onChange={(e) => updateCarrierDetails(carrier.id, { apiActive: e.target.checked })}
-                                  className="sr-only peer"
-                                />
-                                <div className="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-350 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-emerald-600"></div>
-                              </label>
-                            </div>
+                                <div className="flex items-center justify-between">
+                                  <span className="text-[10px] text-slate-500 font-bold">حالة الربط المباشر بـ {carrier.id === 'oto' ? 'OTO / TOT' : 'API'}</span>
+                                  <label className="relative inline-flex items-center cursor-pointer">
+                                    <input
+                                      type="checkbox"
+                                      checked={!!carrier.apiActive}
+                                      onChange={(e) => updateCarrierDetails(carrier.id, { apiActive: e.target.checked })}
+                                      className="sr-only peer"
+                                    />
+                                    <div className="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-350 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-emerald-600"></div>
+                                  </label>
+                                </div>
 
-                            {carrier.id === 'oto' ? (
-                              <div className="space-y-2">
+                                {carrier.id === 'oto' ? (
+                              <div className="space-y-4">
                                 <div>
                                   <label className="block text-[11px] text-[#163A6E] font-black mb-1 font-sans">🔑 مفتاح الربط والوصول الفوري (API Key / Token)</label>
                                   <input
@@ -3126,13 +3156,13 @@ export default function AdminPanel({
                                     placeholder="أدخل الـ API Token / Refresh Token الخاص بحساب بوابة OTO / TOT هنا..."
                                     value={carrier.apiKey || ''}
                                     onChange={(e) => updateCarrierDetails(carrier.id, { apiKey: e.target.value })}
-                                    className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[10px] font-mono focus:outline-none placeholder-slate-400"
+                                    className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[10px] font-mono focus:outline-none placeholder-slate-400 font-bold"
                                   />
                                 </div>
 
-                                <div className="space-y-1.5 pt-2 border-t border-slate-200/50">
+                                <div className="space-y-1.5 pt-2 border-t border-slate-200/50 text-right">
                                   <label className="block text-[11px] text-[#163A6E] font-black mb-1 font-sans">
-                                    ⚙️ التحكم في شركات النقل وبوابة الأسعار وتحديد العمولات الخاصة بكل شركة:
+                                    ⚙️ التحكم في شركات النقل وبوابة الأسعار وتحديد العمولات والمدة الخاصة بكل شركة:
                                   </label>
                                   <div className="space-y-2 mt-2 bg-slate-100/60 p-3 rounded-xl border border-slate-200/60">
                                     {[
@@ -3144,12 +3174,12 @@ export default function AdminPanel({
                                       { id: 'fastlo', name: 'فاستلو (Fastlo)', defaultMarkup: 10 }
                                     ].map((subC) => {
                                       const currentConfigList: OtoSubCarrierConfig[] = carrier.otoSubCarriersConfig || [
-                                        { id: 'aramex', name: 'أرامكس (Aramex)', isEnabled: true, markupType: 'fixed', markupValue: 10 },
-                                        { id: 'dhl', name: 'دي اتش ال (DHL Express)', isEnabled: true, markupType: 'fixed', markupValue: 15 },
-                                        { id: 'smsa', name: 'سمسا إكسبريس (SMSA)', isEnabled: true, markupType: 'fixed', markupValue: 10 },
-                                        { id: 'spl', name: 'سبل - البريد السعودي (SPL)', isEnabled: true, markupType: 'fixed', markupValue: 8 },
-                                        { id: 'fedex', name: 'فيدكس (FedEx)', isEnabled: true, markupType: 'fixed', markupValue: 12 },
-                                        { id: 'fastlo', name: 'فاستلو (Fastlo)', isEnabled: true, markupType: 'fixed', markupValue: 10 },
+                                        { id: 'aramex', name: 'أرامكس (Aramex)', isEnabled: true, markupType: 'fixed', markupValue: 10, estimatedDays: '2-5 أيام' },
+                                        { id: 'dhl', name: 'دي اتش ال (DHL Express)', isEnabled: true, markupType: 'fixed', markupValue: 15, estimatedDays: '1-3 أيام' },
+                                        { id: 'smsa', name: 'سمسا إكسبريس (SMSA)', isEnabled: true, markupType: 'fixed', markupValue: 10, estimatedDays: '2-4 أيام' },
+                                        { id: 'spl', name: 'سبل - البريد السعودي (SPL)', isEnabled: true, markupType: 'fixed', markupValue: 8, estimatedDays: '3-6 أيام' },
+                                        { id: 'fedex', name: 'فيدكس (FedEx)', isEnabled: true, markupType: 'fixed', markupValue: 12, estimatedDays: '2-4 أيام' },
+                                        { id: 'fastlo', name: 'فاستلو (Fastlo)', isEnabled: true, markupType: 'fixed', markupValue: 10, estimatedDays: '1-3 أيام' },
                                       ];
 
                                       // Find current config or build fallback
@@ -3158,18 +3188,19 @@ export default function AdminPanel({
                                         name: subC.name,
                                         isEnabled: (carrier.otoEnabledCarriers || ['aramex', 'dhl', 'smsa', 'spl', 'fedex', 'fastlo']).includes(subC.id),
                                         markupType: 'fixed' as const,
-                                        markupValue: subC.defaultMarkup
+                                        markupValue: subC.defaultMarkup,
+                                        estimatedDays: ''
                                       };
 
                                       return (
-                                        <div key={`oto-config-row-${subC.id}`} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-2.5 rounded-lg border border-slate-200 bg-white shadow-xs">
+                                        <div key={`oto-config-row-${subC.id}`} className="flex flex-col md:flex-row md:items-center justify-between gap-3 p-3 rounded-lg border border-slate-200 bg-white shadow-xs">
                                           {/* Right: Checkbox and Name */}
-                                          <div className="flex items-center gap-2">
+                                          <div className="flex items-center gap-2 max-w-full">
                                             <input
                                               type="checkbox"
                                               checked={subConfig.isEnabled}
                                               id={`check-oto-sub-${subC.id}`}
-                                              className="rounded border-slate-300 text-sky-600 focus:ring-sky-500 h-3.5 w-3.5 cursor-pointer"
+                                              className="rounded border-slate-300 text-sky-600 peer-checked:bg-sky-600 h-3.5 w-3.5 cursor-pointer shrink-0"
                                               onChange={(e) => {
                                                 const isChecked = e.target.checked;
                                                 
@@ -3180,6 +3211,7 @@ export default function AdminPanel({
                                                     itemExists = true;
                                                     return { ...item, isEnabled: isChecked };
                                                   }
+                                                  return item;
                                                   return item;
                                                 });
                                                 
@@ -3209,20 +3241,23 @@ export default function AdminPanel({
                                             </label>
                                           </div>
 
-                                          {/* Left: Markup Controls */}
-                                          <div className="flex items-center gap-2 self-start sm:self-auto font-sans">
-                                            <span className="text-[10px] text-slate-400 font-extrabold">عمولة الإضافة:</span>
-                                            
-                                            {/* Markup Type Toggle */}
-                                            <div className="flex rounded-md border border-slate-200 p-0.5 bg-slate-50 text-[10px] font-bold">
-                                              <button
-                                                type="button"
-                                                onClick={() => {
+                                          {/* Left Controls: custom estimatedDays and normal markup controls */}
+                                          <div className="flex flex-wrap items-center gap-4 font-sans text-right">
+                                            {/* Custom Delivery Days Input */}
+                                            <div className="flex items-center gap-1">
+                                              <span className="text-[10px] text-slate-500 font-extrabold shrink-0">المدة المقدرة:</span>
+                                              <input
+                                                type="text"
+                                                className="w-24 rounded-md border border-slate-200 px-1.5 py-0.5 text-center text-xs font-bold text-slate-800 bg-white placeholder-slate-350 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                                                placeholder="مثال: ٢-٤ أيام"
+                                                value={subConfig.estimatedDays || ''}
+                                                onChange={(e) => {
+                                                  const val = e.target.value;
                                                   let itemExists = false;
                                                   const updatedConfigList = currentConfigList.map(item => {
                                                     if (item.id === subC.id) {
                                                       itemExists = true;
-                                                      return { ...item, markupType: 'percentage' as const };
+                                                      return { ...item, estimatedDays: val };
                                                     }
                                                     return item;
                                                   });
@@ -3231,13 +3266,45 @@ export default function AdminPanel({
                                                       id: subC.id,
                                                       name: subC.name,
                                                       isEnabled: true,
-                                                      markupType: 'percentage' as const,
-                                                      markupValue: subC.defaultMarkup
+                                                      markupType: 'fixed' as const,
+                                                      markupValue: subC.defaultMarkup,
+                                                      estimatedDays: val
                                                     });
                                                   }
                                                   updateCarrierDetails(carrier.id, { otoSubCarriersConfig: updatedConfigList });
                                                 }}
-                                                className={`px-1.5 py-0.5 rounded transition ${subConfig.markupType === 'percentage' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-500 hover:text-slate-800'}`}
+                                              />
+                                            </div>
+
+                                            {/* Markup settings container */}
+                                             <div className="flex items-center gap-2">
+                                               <span className="text-[10px] text-slate-500 font-extrabold shrink-0">عمولة الإضافة:</span>
+                                               
+                                               {/* Markup Type Toggle */}
+                                               <div className="flex rounded-md border border-slate-200 p-0.5 bg-slate-50 text-[10px] font-bold shrink-0">
+                                                 <button
+                                                   type="button"
+                                                   onClick={() => {
+                                                     let itemExists = false;
+                                                     const updatedConfigList = currentConfigList.map(item => {
+                                                       if (item.id === subC.id) {
+                                                         itemExists = true;
+                                                         return { ...item, markupType: 'percentage' as const };
+                                                       }
+                                                       return item;
+                                                     });
+                                                     if (!itemExists) {
+                                                       updatedConfigList.push({
+                                                         id: subC.id,
+                                                         name: subC.name,
+                                                         isEnabled: true,
+                                                         markupType: 'percentage' as const,
+                                                         markupValue: subC.defaultMarkup
+                                                       });
+                                                     }
+                                                     updateCarrierDetails(carrier.id, { otoSubCarriersConfig: updatedConfigList });
+                                                   }}
+                                                   className={`px-1.5 py-0.5 rounded transition ${subConfig.markupType === 'percentage' ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-500 hover:text-slate-800'}`}
                                               >
                                                 % نسبة
                                               </button>
@@ -3305,6 +3372,7 @@ export default function AdminPanel({
                                             </div>
                                           </div>
                                         </div>
+                                      </div>
                                       );
                                     })}
                                   </div>
@@ -3368,13 +3436,77 @@ export default function AdminPanel({
                                   />
                                 </div>
                               </div>
-                            </div>
+
+                               <div className="mt-3 pt-3 border-t border-slate-200/60 space-y-3 text-right">
+                                 <div className="flex items-center justify-between">
+                                   <div className="text-right">
+                                     <span className="block text-[10px] text-slate-700 font-bold font-sans">⚖️ تفعيل رسوم إضافية للوزن الزائد</span>
+                                     <span className="block text-[8.5px] text-slate-400 font-sans">إضافة عمولة تلقائية عندما يتخطى وزن الشحنة حجزاً معيناً</span>
+                                   </div>
+                                   <label className="relative inline-flex items-center cursor-pointer">
+                                     <input
+                                       type="checkbox"
+                                       checked={!!carrier.otoHeavyWeightActive}
+                                       onChange={(e) => updateCarrierDetails(carrier.id, { otoHeavyWeightActive: e.target.checked })}
+                                       className="sr-only peer"
+                                     />
+                                     <div className="w-8 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-350 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-emerald-600"></div>
+                                   </label>
+                                 </div>
+
+                                 {carrier.otoHeavyWeightActive && (
+                                   <div className="bg-amber-50/50 p-2.5 rounded-lg border border-amber-100 grid grid-cols-3 gap-2 text-right">
+                                     <div>
+                                       <label className="block text-[8.5px] text-amber-900 font-bold mb-0.5 font-sans">الأقصى (كجم)</label>
+                                       <input
+                                         type="number"
+                                         min="0"
+                                         value={carrier.otoHeavyWeightThreshold !== undefined ? carrier.otoHeavyWeightThreshold : 15}
+                                         onChange={(e) => updateCarrierDetails(carrier.id, { otoHeavyWeightThreshold: parseFloat(e.target.value) || 0 })}
+                                         className="w-full rounded-lg border border-amber-200 bg-white px-2 py-0.5 text-[9px] font-mono focus:outline-none text-center"
+                                       />
+                                     </div>
+                                     <div>
+                                       <label className="block text-[8.5px] text-amber-900 font-bold mb-0.5 font-sans">لكل زيادة (كجم)</label>
+                                       <input
+                                         type="number"
+                                         min="1"
+                                         value={carrier.otoHeavyWeightUnit !== undefined ? carrier.otoHeavyWeightUnit : 5}
+                                         onChange={(e) => updateCarrierDetails(carrier.id, { otoHeavyWeightUnit: parseFloat(e.target.value) || 1 })}
+                                         className="w-full rounded-lg border border-amber-200 bg-white px-2 py-0.5 text-[9px] font-mono focus:outline-none text-center"
+                                       />
+                                     </div>
+                                     <div>
+                                       <label className="block text-[8.5px] text-amber-900 font-bold mb-0.5 font-sans">الرسوم (ر.س)</label>
+                                       <input
+                                         type="number"
+                                         min="0"
+                                         value={carrier.otoHeavyWeightFee !== undefined ? carrier.otoHeavyWeightFee : 5}
+                                         onChange={(e) => updateCarrierDetails(carrier.id, { otoHeavyWeightFee: parseFloat(e.target.value) || 0 })}
+                                         className="w-full rounded-lg border border-amber-200 bg-white px-2 py-0.5 text-[9px] font-mono focus:outline-none text-center"
+                                       />
+                                     </div>
+                                     <div className="col-span-3 text-[8.5px] text-amber-850 font-bold leading-normal font-sans">
+                                       صيغة الشحن الأساسي حتى {carrier.otoHeavyWeightThreshold !== undefined ? carrier.otoHeavyWeightThreshold : 15} كجم، وتُضاف {carrier.otoHeavyWeightFee !== undefined ? carrier.otoHeavyWeightFee : 5} ريالات عن كل {carrier.otoHeavyWeightUnit !== undefined ? carrier.otoHeavyWeightUnit : 5} كجم إضافية.
+                                     </div>
+                                   </div>
+                                 )}
+
+                                 <div className="bg-sky-50/50 border border-sky-100 p-2 rounded-lg text-[8px] text-sky-850 leading-normal font-sans">
+                                   📦 <strong>المعادلة الحجمية المعتمدة:</strong>
+                                   <br />
+                                   تُحسب تلقائياً بقسمة حاصل ضرب الأبعاد <strong>(الطول × العرض × الارتفاع) على 5000</strong>، ثم مقارنتها بالوزن الفعلي واحتساب السعر بناءً على الوزن الأكبر.
+                                 </div>
+                               </div>
+                             </div>
 
                             )}
 
                              <p className="text-[8.5px] text-slate-400 leading-tight font-sans">
                               * تفعيل ربط API يلغي التسعيرة يدويًا ويقوم بحساب عروض الأسعار حياً وتحديثها مع إضافة هامش ربح الإدارة تلقائياً.
                             </p>
+                              </>
+                            )}
                           </div>
                         )}
                       </div>
@@ -3787,6 +3919,19 @@ export default function AdminPanel({
                     className="w-full rounded-lg border border-slate-200 bg-slate-50/10 p-1 text-center text-xs text-slate-800 font-bold"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-[10px] text-slate-500 mb-1 font-bold">نوع ومكان ظهور الشركة للعميل (أين تظهر؟)</label>
+                <select
+                  value={newCarrierVisibility}
+                  onChange={(e) => setNewCarrierVisibility(e.target.value as any)}
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50/10 px-3 py-1.5 text-xs font-bold text-slate-800 bg-white focus:outline-none focus:ring-1 focus:ring-indigo-400"
+                >
+                  <option value="both">الشحن الداخلي والمحلي والدولي معاً (الكل)</option>
+                  <option value="local">الشحن الداخلي فقط (داخل السعودية)</option>
+                  <option value="international">الشحن الدولي فقط (خارجي)</option>
+                </select>
               </div>
 
               <button
@@ -4270,8 +4415,11 @@ export default function AdminPanel({
                         <div>
                           <strong>الجوال:</strong> {client.phone || 'غير مدرج'}
                         </div>
-                        <div className="text-left font-bold text-slate-600">
-                          📦 {clientOrders.length} شحنة بالنظام
+                        <div className="text-left font-bold text-slate-650 flex items-center justify-end gap-1.5 flex-wrap">
+                          <span>📦 {clientOrders.length} شحنة</span>
+                          <span className="bg-emerald-50 text-emerald-800 border border-emerald-150 font-black px-1.5 py-0.5 rounded">
+                            🪙 {client.walletBalance !== undefined ? client.walletBalance.toFixed(2) : '0.00'} ر.س
+                          </span>
                         </div>
                       </div>
 
@@ -4335,14 +4483,20 @@ export default function AdminPanel({
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-4 text-xs font-medium text-slate-750 font-sans">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs font-medium text-slate-750 font-sans">
                       <div className="bg-slate-50/50 rounded-xl p-3 border">
                         <span className="text-[10px] text-slate-400 font-bold block">البريد الإلكتروني للعميل</span>
-                        <span className="font-mono text-slate-800 font-bold block mt-1">{client.email}</span>
+                        <span className="font-mono text-slate-800 font-bold block mt-1 break-all">{client.email}</span>
                       </div>
                       <div className="bg-slate-50/50 rounded-xl p-3 border">
                         <span className="text-[10px] text-slate-400 font-bold block">رقم الجوال</span>
                         <span className="font-mono text-slate-800 font-bold block mt-1">{client.phone || 'غير مسجل'}</span>
+                      </div>
+                      <div className="bg-emerald-50/50 border border-emerald-100 rounded-xl p-3 text-right">
+                        <span className="text-[10px] text-emerald-800 font-bold block">💰 الرصيد الحالي للمحفظة</span>
+                        <span className="font-mono font-black text-emerald-950 text-sm block mt-1">
+                          {client.walletBalance !== undefined ? client.walletBalance.toFixed(2) : '0.00'} ر.س
+                        </span>
                       </div>
                     </div>
 
@@ -4370,6 +4524,74 @@ export default function AdminPanel({
                         </p>
                       </div>
                     )}
+
+                    {/* Wallet Balance Adjuster */}
+                    <div className="bg-slate-50 rounded-xl p-4 border border-slate-205 space-y-3 font-sans text-right">
+                      <h5 className="text-xs font-black text-slate-800 flex items-center gap-1.5">
+                        <span>🪙 إدارة وإيداع رصيد محفظة العميل</span>
+                      </h5>
+                      <p className="text-[10px] text-slate-500 leading-normal">
+                        يمكنك شحن رصيد العميل مباشرة أو الخصم منه بالعملة المحلية (ريال سعودي). الرصيد الحالي المتوفر للعميل: <strong className="text-emerald-700 font-mono font-black">{client.walletBalance !== undefined ? client.walletBalance.toFixed(2) : '0.00'} ر.س</strong>
+                      </p>
+
+                      <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 pt-1">
+                        <div className="relative w-full sm:w-44">
+                          <input
+                            type="number"
+                            min="0.01"
+                            step="0.01"
+                            placeholder="0.00"
+                            value={walletAmountInput}
+                            onChange={(e) => setWalletAmountInput(e.target.value)}
+                            className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 pr-8 text-xs font-mono font-bold focus:outline-none focus:ring-1 focus:ring-emerald-500 text-center"
+                          />
+                          <span className="absolute left-2.5 top-2.5 text-[10px] font-bold text-slate-400">ر.س</span>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const val = parseFloat(walletAmountInput);
+                            if (isNaN(val) || val <= 0) {
+                              alert('يرجى تحديد مبلغ صحيح أكبر من الصفر.');
+                              return;
+                            }
+                            const currentBal = client.walletBalance || 0;
+                            const newBal = parseFloat((currentBal + val).toFixed(2));
+                            setUserAccounts(prev => prev.map(u => u.email === client.email ? { ...u, walletBalance: newBal } : u));
+                            setWalletAmountInput('');
+                            alert(`تمت إضافة ${val} ر.س بنجاح لرصيد العميل ${client.fullName || client.email}`);
+                          }}
+                          className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs py-1.5 px-3.5 rounded-lg transition shrink-0 cursor-pointer"
+                        >
+                          ➕ إضافة للرصيد
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const val = parseFloat(walletAmountInput);
+                            if (isNaN(val) || val <= 0) {
+                              alert('يرجى تحديد مبلغ صحيح أكبر من الصفر.');
+                              return;
+                            }
+                            const currentBal = client.walletBalance || 0;
+                            if (currentBal < val) {
+                              if (!window.confirm('رصيد العميل الحالي (المتبقي) أقل من المبلغ المراد سحبه/خصمه. هل تريد الاستمرار بالخصم وظهور رصيد مدين سالب؟')) {
+                                return;
+                              }
+                            }
+                            const newBal = parseFloat((currentBal - val).toFixed(2));
+                            setUserAccounts(prev => prev.map(u => u.email === client.email ? { ...u, walletBalance: newBal } : u));
+                            setWalletAmountInput('');
+                            alert(`تم خصم ${val} ر.س بنجاح من رصيد العميل ${client.fullName || client.email}`);
+                          }}
+                          className="bg-red-600 hover:bg-red-700 text-white font-bold text-xs py-1.5 px-3.5 rounded-lg transition shrink-0 cursor-pointer"
+                        >
+                          ➖ خصم من الرصيد
+                        </button>
+                      </div>
+                    </div>
 
                     {/* Private Notes Section */}
                     <div className="space-y-2">
@@ -4798,38 +5020,38 @@ export default function AdminPanel({
               </div>
             </div>
 
-            {/* Payment Method 2: Credit Card */}
+            {/* Payment Method 3: Wallet Payment Option */}
             <div className="rounded-2xl border border-slate-150 p-5 bg-slate-50/55 space-y-4 flex flex-col justify-between">
               <div className="space-y-2 text-right">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-black text-slate-800 flex items-center gap-1.5">
-                    💳 بطاقات الدفع ومدى الإلكتروني
+                    🪙 الدفع من رصيد المحفظة المتوفر
                   </span>
                   <button
                     type="button"
-                    onClick={() => setIsCardPaymentEnabled(!isCardPaymentEnabled)}
+                    onClick={() => setIsWalletPaymentEnabled(!isWalletPaymentEnabled)}
                     className="focus:outline-none"
                   >
-                    {isCardPaymentEnabled ? (
-                      <ToggleRight className="h-9 w-9 text-[#163A6E] cursor-pointer" />
+                    {isWalletPaymentEnabled ? (
+                      <ToggleRight className="h-9 w-9 text-emerald-600 cursor-pointer" />
                     ) : (
                       <ToggleLeft className="h-9 w-9 text-slate-400 cursor-pointer" />
                     )}
                   </button>
                 </div>
                 <p className="text-[11px] text-slate-500 leading-normal">
-                  بوابة الدفع الفورية لبطقات مدى، الفيزا، وماستركارد. يقدم للعميل شاشات إدخال معلومات البطاقة والتحقق للتأكيد الآلي للبوابات المستقبلية.
+                  بوابة رصيد المحفظة مسبقة الدفع. تمكن العميل المؤهل من الدفع الفوري والمباشر خصماً من رصيده المشحون مسبقاً بدلاً من بطاقات الدفع أو الحوالات البنكية.
                 </p>
               </div>
 
               <div className="pt-3 border-t flex justify-between items-center text-[10px] font-sans font-bold">
                 <span className="text-slate-450 text-[9px]">حالة الارتباط للعملاء:</span>
                 <span className={`px-2 py-0.5 rounded-lg ${
-                  isCardPaymentEnabled
-                    ? 'bg-blue-50 text-[#163A6E] border border-blue-150'
-                    : 'bg-red-50 text-red-600 border border-red-155'
+                  isWalletPaymentEnabled
+                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-150'
+                    : 'bg-red-50 text-red-600 border border-red-150'
                 }`}>
-                  {isCardPaymentEnabled ? 'نشط وبداخله البوابة التجريبية' : 'موقف ومحجوب ومخفي بصفحة الدفع'}
+                  {isWalletPaymentEnabled ? 'نشط ويقبل الدفع المباشر بالرصيد' : 'موقف ومحجوب عن خيار الدفع ومخفي بالكامل'}
                 </span>
               </div>
             </div>
@@ -6017,6 +6239,286 @@ export default function AdminPanel({
                   </div>
                 </div>
               </div>
+
+              {/* Custom Overweight settings block for OTO */}
+              {(() => {
+                const otoCarrier = carriers?.find(c => c.id === 'oto');
+                if (!otoCarrier) return null;
+
+                return (
+                  <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm space-y-4 text-right">
+                    <div className="flex items-center gap-3 border-b border-slate-50 pb-3">
+                      <div className="h-9 w-9 rounded-xl bg-amber-500/10 flex items-center justify-center text-amber-605 shrink-0">
+                        <Scale className="h-5 w-5 text-amber-600" />
+                      </div>
+                      <div>
+                        <h4 className="text-xs font-black text-slate-800">⚖️ إعداد رسوم الوزن الزائد (Overweight Markup)</h4>
+                        <p className="text-[10px] text-slate-400">إضافة رسوم تلقائية إضافية عندما تتجاوز الشحنة وزناً أساسياً محدداً في بوابة OTO</p>
+                      </div>
+                    </div>
+
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                        <div className="text-right">
+                          <span className="block text-xs font-black text-slate-850 font-sans">تفعيل احتساب رسوم الوزن الزائد</span>
+                          <span className="block text-[10px] text-slate-500 font-sans">سيقوم النظام باحتساب وإضافة عمولة تلقائياً على كل كيلو أو وحدة وزن زائدة</span>
+                        </div>
+                        <label className="relative inline-flex items-center cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={!!otoCarrier.otoHeavyWeightActive}
+                            onChange={(e) => updateCarrierDetails(otoCarrier.id, { otoHeavyWeightActive: e.target.checked })}
+                            className="sr-only peer"
+                          />
+                          <div className="w-9 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-600"></div>
+                        </label>
+                      </div>
+
+                      {otoCarrier.otoHeavyWeightActive && (
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-amber-50/20 border border-amber-100/60 p-4 rounded-xl">
+                          <div className="space-y-1 text-right">
+                            <label className="text-[11px] font-bold text-amber-900 block font-sans">الوزن الأساسي الأقصى (كجم):</label>
+                            <input
+                              type="number"
+                              min="0"
+                              value={otoCarrier.otoHeavyWeightThreshold !== undefined ? otoCarrier.otoHeavyWeightThreshold : 15}
+                              onChange={(e) => updateCarrierDetails(otoCarrier.id, { otoHeavyWeightThreshold: parseFloat(e.target.value) || 0 })}
+                              className="w-full rounded-xl border border-amber-250 bg-white px-3 py-2 text-xs font-mono font-bold focus:outline-none text-center"
+                            />
+                            <span className="text-[9px] text-slate-400 block font-sans">الوزن الذي يشمله السعر الأساسي</span>
+                          </div>
+
+                          <div className="space-y-1 text-right">
+                            <label className="text-[11px] font-bold text-amber-900 block font-sans">لكل وحدة وزن إضافية (كجم):</label>
+                            <input
+                              type="number"
+                              min="1"
+                              value={otoCarrier.otoHeavyWeightUnit !== undefined ? otoCarrier.otoHeavyWeightUnit : 5}
+                              onChange={(e) => updateCarrierDetails(otoCarrier.id, { otoHeavyWeightUnit: parseFloat(e.target.value) || 1 })}
+                              className="w-full rounded-xl border border-amber-250 bg-white px-3 py-2 text-xs font-mono font-bold focus:outline-none text-center"
+                            />
+                            <span className="text-[9px] text-slate-400 block font-sans">كل كم كيلوجرام زائد تُحسب الرسوم له</span>
+                          </div>
+
+                          <div className="space-y-1 text-right">
+                            <label className="text-[11px] font-bold text-amber-900 block font-sans">الرسوم الإضافية الواحدة (ر.س):</label>
+                            <input
+                              type="number"
+                              min="0"
+                              value={otoCarrier.otoHeavyWeightFee !== undefined ? otoCarrier.otoHeavyWeightFee : 5}
+                              onChange={(e) => updateCarrierDetails(otoCarrier.id, { otoHeavyWeightFee: parseFloat(e.target.value) || 0 })}
+                              className="w-full rounded-xl border border-amber-250 bg-white px-3 py-2 text-xs font-mono font-bold focus:outline-none text-center"
+                            />
+                            <span className="text-[9px] text-slate-400 block font-sans">قيمة الرسوم المضافة لكل كجم أو وحدة زيادة</span>
+                          </div>
+
+                          <div className="sm:col-span-3 text-[10.5px] text-amber-850 bg-amber-50/70 border border-amber-200/50 px-3.5 py-2 rounded-xl font-bold leading-relaxed font-sans mt-1">
+                            💡 <strong>صيغة الحساب الحالية:</strong> الشحنات التي تزن حتى <span className="text-amber-950 font-black">{otoCarrier.otoHeavyWeightThreshold !== undefined ? otoCarrier.otoHeavyWeightThreshold : 15} كجم</span> لن يضاف عليها أي رسوم للوزن، وفوق ذلك، ستضاف <span className="text-amber-950 font-black">{otoCarrier.otoHeavyWeightFee !== undefined ? otoCarrier.otoHeavyWeightFee : 5} ريالات</span> تلقائياً عن كل <span className="text-amber-950 font-black">{otoCarrier.otoHeavyWeightUnit !== undefined ? otoCarrier.otoHeavyWeightUnit : 5} كجم</span> إضافية (أو جزء منها).
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="bg-sky-50/50 border border-sky-150 p-4 rounded-xl text-[11px] text-sky-850 leading-relaxed font-sans shadow-inner">
+                        <span className="font-black text-sky-950 block mb-1">📦 دقة احتساب الأوزان والمعادلة الحجمية (Volumetric Weight):</span>
+                        عند طلب أسعار شركات الشحن من بوابة OTO، يقوم النظام تلقائياً باحتساب الوزن الحجمي عبر المعادلة الدولية:
+                        <br />
+                        <span className="block my-2 py-1.5 px-3 bg-white/70 rounded-lg border border-sky-250 text-center font-mono font-black text-sky-950 text-xs">
+                          الوزن الحجمي (كجم) = (الطول × العرض × الارتفاع) ÷ 5000
+                        </span>
+                        ثم يتم مقارنته ووزن الطرد الفعلي، ويتم اعتماد <strong>الوزن الأعلى</strong> منهما كوزن نهائي وتطبيق رسوم الوزن الزائد فوقه لضمان توافق تسعيرة المتجر مع بوليصات شركات الشحن الحقيقية.
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* OTO Sub-Carriers Configuration inside OTO tab */}
+              {(() => {
+                const otoCarrier = carriers?.find(c => c.id === 'oto');
+                if (!otoCarrier) return null;
+
+                return (
+                  <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm space-y-4">
+                    <div className="flex items-center gap-3 border-b border-slate-55 pb-3">
+                      <div className="h-9 w-9 rounded-xl bg-rose-500/10 flex items-center justify-center text-rose-650 shrink-0">
+                        <Truck className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <h4 className="text-xs font-black text-slate-800">إدارة عمولات وتسعير شركات التوصيل الفردية لبوابة OTO</h4>
+                        <p className="text-[10px] text-slate-400">تفعيل أو تعطيل شركات الشحن التابعة لـ OTO وضبط تسعيرها الإضافي أو عمولة الربح الخاصة بكل شركة (تشمل فاستلو وموقع سبل وأرامكس وسائر القنوات)</p>
+                      </div>
+                    </div>
+
+                    <div className="space-y-4 font-sans text-right">
+                      {[
+                        { id: 'aramex', name: 'أرامكس (Aramex)', defaultMarkup: 10, localOnly: false },
+                        { id: 'dhl', name: 'دي اتش ال (DHL Express)', defaultMarkup: 15, localOnly: false },
+                        { id: 'smsa', name: 'سمسا إكسبريس (SMSA)', defaultMarkup: 10, localOnly: false },
+                        { id: 'spl', name: 'سبل - البريد السعودي (SPL)', defaultMarkup: 8, localOnly: false },
+                        { id: 'fedex', name: 'فيدكس (FedEx)', defaultMarkup: 12, localOnly: false },
+                        { id: 'fastlo', name: 'فاستلو (Fastlo)', defaultMarkup: 10, localOnly: true },
+                      ].map((subC) => {
+                        const currentConfigList: OtoSubCarrierConfig[] = otoCarrier.otoSubCarriersConfig || [
+                          { id: 'aramex', name: 'أرامكس (Aramex)', isEnabled: true, markupType: 'fixed', markupValue: 10 },
+                          { id: 'dhl', name: 'دي اتش ال (DHL Express)', isEnabled: true, markupType: 'fixed', markupValue: 15 },
+                          { id: 'smsa', name: 'سمسا إكسبريس (SMSA)', isEnabled: true, markupType: 'fixed', markupValue: 10 },
+                          { id: 'spl', name: 'سبل - البريد السعودي (SPL)', isEnabled: true, markupType: 'fixed', markupValue: 8 },
+                          { id: 'fedex', name: 'فيدكس (FedEx)', isEnabled: true, markupType: 'fixed', markupValue: 12 },
+                          { id: 'fastlo', name: 'فاستلو (Fastlo)', isEnabled: true, markupType: 'fixed', markupValue: 10 },
+                        ];
+
+                        let subConfig: OtoSubCarrierConfig = currentConfigList.find(sc => sc.id === subC.id) || {
+                          id: subC.id,
+                          name: subC.name,
+                          isEnabled: (otoCarrier.otoEnabledCarriers || ['aramex', 'dhl', 'smsa', 'spl', 'fedex', 'fastlo']).includes(subC.id),
+                          markupType: 'fixed' as const,
+                          markupValue: subC.defaultMarkup
+                        };
+
+                        return (
+                          <div key={`oto-config-idx-${subC.id}`} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-xl border border-slate-100 bg-slate-50/40">
+                            {/* Checkbox and Name */}
+                            <div className="flex items-center gap-2.5">
+                              <input
+                                type="checkbox"
+                                checked={subConfig.isEnabled}
+                                id={`tab-oto-sub-${subC.id}`}
+                                className="rounded border-slate-300 text-rose-600 focus:ring-rose-500 h-4 w-4 cursor-pointer"
+                                onChange={(e) => {
+                                  const isChecked = e.target.checked;
+                                  
+                                  const updatedConfigList = currentConfigList.map(item => {
+                                    if (item.id === subC.id) {
+                                      return { ...item, isEnabled: isChecked };
+                                    }
+                                    return item;
+                                  });
+                                  
+                                  if (!updatedConfigList.some(i => i.id === subC.id)) {
+                                    updatedConfigList.push({
+                                      id: subC.id,
+                                      name: subC.name,
+                                      isEnabled: isChecked,
+                                      markupType: 'fixed' as const,
+                                      markupValue: subC.defaultMarkup
+                                    });
+                                  }
+
+                                  const legacyEnabledList = isChecked 
+                                    ? [...(otoCarrier.otoEnabledCarriers || ['aramex', 'dhl', 'smsa', 'spl', 'fedex', 'fastlo']), subC.id].filter((v, i, a) => a.indexOf(v) === i)
+                                    : (otoCarrier.otoEnabledCarriers || ['aramex', 'dhl', 'smsa', 'spl', 'fedex', 'fastlo']).filter(item => item !== subC.id);
+
+                                  updateCarrierDetails(otoCarrier.id, { 
+                                    otoSubCarriersConfig: updatedConfigList,
+                                    otoEnabledCarriers: legacyEnabledList
+                                  });
+                                }}
+                              />
+                              <div className="flex flex-col text-right">
+                                <label htmlFor={`tab-oto-sub-${subC.id}`} className="font-sans font-black text-slate-805 text-xs cursor-pointer select-none flex items-center gap-1.5 flex-wrap">
+                                  <span>{subC.name}</span>
+                                  {subC.localOnly && (
+                                    <span className="bg-emerald-100 text-emerald-800 font-sans text-[9px] font-black px-1.5 py-0.5 rounded-full select-none">
+                                      🇸🇦 شركة شحن محلية فقط داخل المملكة
+                                    </span>
+                                  )}
+                                </label>
+                                <span className="text-[10px] text-slate-400 mt-0.5 leading-normal">
+                                  {subC.localOnly ? 'توصيل محلي سريع ومرن مع دعم الدفع عند الاستلام داخل مدن المملكة.' : 'شراء بوليصات شحن وتوصيل الطرود الدولية والمحلية لـ OTO.'}
+                                </span>
+                              </div>
+                            </div>
+
+                            {/* Markup settings for this subcarrier */}
+                            <div className="flex items-center gap-2 self-start sm:self-auto font-sans mr-6 sm:mr-0 shrink-0">
+                              <span className="text-[10px] text-slate-500 font-extrabold shrink-0 border-r border-slate-200 pr-2">عمولة زيادة السعر:</span>
+                              
+                              <div className="flex rounded-lg border border-slate-200 p-0.5 bg-white text-[10px] font-bold shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const updatedConfigList = currentConfigList.map(item => {
+                                      if (item.id === subC.id) {
+                                        return { ...item, markupType: 'percentage' as const };
+                                      }
+                                      return item;
+                                    });
+                                    if (!updatedConfigList.some(i => i.id === subC.id)) {
+                                      updatedConfigList.push({
+                                        id: subC.id,
+                                        name: subC.name,
+                                        isEnabled: true,
+                                        markupType: 'percentage' as const,
+                                        markupValue: subC.defaultMarkup
+                                      });
+                                    }
+                                    updateCarrierDetails(otoCarrier.id, { otoSubCarriersConfig: updatedConfigList });
+                                  }}
+                                  className={`px-1.5 py-0.5 rounded transition cursor-pointer ${subConfig.markupType === 'percentage' ? 'bg-rose-700 text-white shadow-xs font-black' : 'text-slate-500 hover:text-slate-800 font-bold'}`}
+                                >
+                                  % نسبة
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const updatedConfigList = currentConfigList.map(item => {
+                                      if (item.id === subC.id) {
+                                        return { ...item, markupType: 'fixed' as const };
+                                      }
+                                      return item;
+                                    });
+                                    if (!updatedConfigList.some(i => i.id === subC.id)) {
+                                      updatedConfigList.push({
+                                        id: subC.id,
+                                        name: subC.name,
+                                        isEnabled: true,
+                                        markupType: 'fixed' as const,
+                                        markupValue: subC.defaultMarkup
+                                      });
+                                    }
+                                    updateCarrierDetails(otoCarrier.id, { otoSubCarriersConfig: updatedConfigList });
+                                  }}
+                                  className={`px-1.5 py-0.5 rounded transition cursor-pointer ${subConfig.markupType === 'fixed' ? 'bg-rose-700 text-white shadow-xs font-black' : 'text-slate-500 hover:text-slate-800 font-bold'}`}
+                                >
+                                  ثابت ر.س
+                                </button>
+                              </div>
+
+                              <div className="relative flex items-center w-16">
+                                <input
+                                  type="number"
+                                  min={0}
+                                  className="w-full rounded-md border border-slate-200 px-1.5 py-0.5 text-center text-xs font-bold text-slate-800 bg-white focus:outline-none focus:ring-1 focus:ring-rose-500 font-mono"
+                                  value={subConfig.markupValue}
+                                  onChange={(e) => {
+                                    const val = Math.max(0, parseFloat(e.target.value) || 0);
+                                    const updatedConfigList = currentConfigList.map(item => {
+                                      if (item.id === subC.id) {
+                                        return { ...item, markupValue: val };
+                                      }
+                                      return item;
+                                    });
+                                    if (!updatedConfigList.some(i => i.id === subC.id)) {
+                                      updatedConfigList.push({
+                                        id: subC.id,
+                                        name: subC.name,
+                                        isEnabled: true,
+                                        markupType: 'fixed',
+                                        markupValue: val
+                                      });
+                                    }
+                                    updateCarrierDetails(otoCarrier.id, { otoSubCarriersConfig: updatedConfigList });
+                                  }}
+                                />
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
 
             {/* Live Interactive Pricing Simulation Box */}
@@ -6695,6 +7197,19 @@ export default function AdminPanel({
                       className="w-full rounded-lg border border-slate-200 p-2 text-xs font-bold text-slate-805 text-center focus:outline-none"
                     />
                   </div>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] text-slate-500 mb-1 font-bold">نوع ومكان ظهور الشركة للعميل (أين تظهر؟)</label>
+                  <select
+                    value={editCarrierVisibility}
+                    onChange={(e) => setEditCarrierVisibility(e.target.value as any)}
+                    className="w-full rounded-lg border border-slate-200 p-2 text-xs font-bold text-slate-800 bg-white focus:outline-none focus:ring-1 focus:ring-blue-400"
+                  >
+                    <option value="both">الشحن الداخلي والمحلي والدولي معاً (الكل)</option>
+                    <option value="local">الشحن الداخلي فقط (داخل السعودية)</option>
+                    <option value="international">الشحن الدولي فقط (خارجي)</option>
+                  </select>
                 </div>
               </div>
 

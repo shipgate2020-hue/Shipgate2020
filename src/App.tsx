@@ -67,13 +67,18 @@ const DEFAULT_CARRIERS: Carrier[] = [
     apiKey: '',
     otoEnabledCarriers: ['aramex', 'dhl', 'smsa', 'spl', 'fedex', 'fastlo'],
     otoSubCarriersConfig: [
-      { id: 'aramex', name: 'أرامكس (Aramex)', isEnabled: true, markupType: 'fixed', markupValue: 10 },
-      { id: 'dhl', name: 'دي اتش ال (DHL Express)', isEnabled: true, markupType: 'fixed', markupValue: 15 },
-      { id: 'smsa', name: 'سمسا إكسبريس (SMSA)', isEnabled: true, markupType: 'fixed', markupValue: 10 },
-      { id: 'spl', name: 'سبل - البريد السعودي (SPL)', isEnabled: true, markupType: 'fixed', markupValue: 8 },
-      { id: 'fedex', name: 'فيدكس (FedEx)', isEnabled: true, markupType: 'fixed', markupValue: 12 },
-      { id: 'fastlo', name: 'فاستلو (Fastlo)', isEnabled: true, markupType: 'fixed', markupValue: 10 },
+      { id: 'aramex', name: 'أرامكس (Aramex)', isEnabled: true, markupType: 'fixed', markupValue: 10, estimatedDays: '2-5 أيام' },
+      { id: 'dhl', name: 'دي اتش ال (DHL Express)', isEnabled: true, markupType: 'fixed', markupValue: 15, estimatedDays: '1-3 أيام' },
+      { id: 'smsa', name: 'سمسا إكسبريس (SMSA)', isEnabled: true, markupType: 'fixed', markupValue: 10, estimatedDays: '2-4 أيام' },
+      { id: 'spl', name: 'سبل - البريد السعودي (SPL)', isEnabled: true, markupType: 'fixed', markupValue: 8, estimatedDays: '3-6 أيام' },
+      { id: 'fedex', name: 'فيدكس (FedEx)', isEnabled: true, markupType: 'fixed', markupValue: 12, estimatedDays: '2-4 أيام' },
+      { id: 'fastlo', name: 'فاستلو (Fastlo)', isEnabled: true, markupType: 'fixed', markupValue: 10, estimatedDays: '1-3 أيام' },
     ],
+    otoHeavyWeightActive: false,
+    otoHeavyWeightThreshold: 15,
+    otoHeavyWeightUnit: 5,
+    otoHeavyWeightFee: 5,
+    visibility: 'local',
   },
   {
     id: 'fastlo',
@@ -85,6 +90,7 @@ const DEFAULT_CARRIERS: Carrier[] = [
     defaultBasePrice: 35,
     defaultPricePerKg: 5,
     defaultEstimatedDays: '1-3 أيام',
+    visibility: 'local',
   },
   {
     id: 'aramex',
@@ -96,6 +102,7 @@ const DEFAULT_CARRIERS: Carrier[] = [
     defaultBasePrice: 280,
     defaultPricePerKg: 65,
     defaultEstimatedDays: '6-9 أيام',
+    visibility: 'international',
   },
   {
     id: 'fedex',
@@ -107,6 +114,7 @@ const DEFAULT_CARRIERS: Carrier[] = [
     defaultBasePrice: 380,
     defaultPricePerKg: 85,
     defaultEstimatedDays: '4-6 أيام',
+    visibility: 'international',
   },
   {
     id: 'dhl',
@@ -118,6 +126,7 @@ const DEFAULT_CARRIERS: Carrier[] = [
     defaultBasePrice: 480,
     defaultPricePerKg: 105,
     defaultEstimatedDays: '3-5 أيام',
+    visibility: 'international',
   },
   {
     id: 'smsa',
@@ -129,6 +138,7 @@ const DEFAULT_CARRIERS: Carrier[] = [
     defaultBasePrice: 28,
     defaultPricePerKg: 5,
     defaultEstimatedDays: '2-3 أيام',
+    visibility: 'local',
   },
   {
     id: 'spl',
@@ -140,6 +150,7 @@ const DEFAULT_CARRIERS: Carrier[] = [
     defaultBasePrice: 25,
     defaultPricePerKg: 4,
     defaultEstimatedDays: '3-4 أيام',
+    visibility: 'local',
   },
 ];
 
@@ -241,6 +252,9 @@ export default function App() {
         }
         if (data.shipgate_card_payment_enabled !== undefined) {
           setIsCardPaymentEnabled(data.shipgate_card_payment_enabled === 'true' || data.shipgate_card_payment_enabled === true);
+        }
+        if (data.shipgate_wallet_payment_enabled !== undefined) {
+          setIsWalletPaymentEnabled(data.shipgate_wallet_payment_enabled === 'true' || data.shipgate_wallet_payment_enabled === true);
         }
 
         if (data.shipgate_oto_api_key !== undefined) {
@@ -411,6 +425,7 @@ export default function App() {
           shipgate_profit_margin: profitMargin,
           shipgate_bank_transfer_enabled: isBankTransferEnabled,
           shipgate_card_payment_enabled: isCardPaymentEnabled,
+          shipgate_wallet_payment_enabled: isWalletPaymentEnabled,
           shipgate_oto_api_key: otoApiKey,
           shipgate_oto_enabled: otoEnabled,
           shipgate_oto_markup_type: otoMarkupType,
@@ -783,9 +798,24 @@ export default function App() {
         const originalPrice = typeof item.delivery_fee !== "undefined" ? Number(item.delivery_fee) : 
                               typeof item.price !== "undefined" ? Number(item.price) : 25;
 
-        // Apply markup
+        // Apply OTO Heavy Weight Surcharge
+        let heavyWeightSurcharge = 0;
+        if (otoCarrierObject?.otoHeavyWeightActive) {
+          const threshold = otoCarrierObject.otoHeavyWeightThreshold !== undefined ? otoCarrierObject.otoHeavyWeightThreshold : 15;
+          const unit = otoCarrierObject.otoHeavyWeightUnit !== undefined ? otoCarrierObject.otoHeavyWeightUnit : 5;
+          const fee = otoCarrierObject.otoHeavyWeightFee !== undefined ? otoCarrierObject.otoHeavyWeightFee : 5;
+
+          const queryWeight = params.weight || 1;
+          if (queryWeight > threshold && unit > 0) {
+            const extraWeight = queryWeight - threshold;
+            const blocks = Math.ceil(extraWeight / unit);
+            heavyWeightSurcharge = blocks * fee;
+          }
+        }
+
+        // Apply markup and heavy weight surcharge
         const markup = mType === 'percentage' ? (originalPrice * (mValue / 100)) : mValue;
-        const priceWithMarkup = Math.round((originalPrice + markup) * 100) / 100;
+        const priceWithMarkup = Math.round((originalPrice + markup + heavyWeightSurcharge) * 100) / 100;
 
         const carrierName = item.carrierName || 
                             item.carrier_name || 
@@ -797,6 +827,9 @@ export default function App() {
                         (item.carrier && item.carrier.logo) || 
                         `https://www.tryoto.com/wp-content/uploads/2021/04/${carrierCode.toLowerCase()}.png`;
 
+        const customDeliveryDays = subConfig?.estimatedDays;
+        const deliveryDaysText = customDeliveryDays || item.expected_delivery_date || item.expected_delivery || "2-4 أيام عمل";
+
         processed.push({
           ...item,
           id: `oto-${carrierCode}`,
@@ -806,11 +839,12 @@ export default function App() {
           price: priceWithMarkup,
           delivery_fee: priceWithMarkup,
           currency: item.currency || "SAR",
-          expected_delivery: item.expected_delivery_date || item.expected_delivery || "2-4 أيام عمل",
-          days: item.expected_delivery_date || item.expected_delivery || "2-4 أيام عمل",
+          expected_delivery: deliveryDaysText,
+          days: deliveryDaysText,
           logo: logoUrl,
           originalPrice: originalPrice,
           markupAmount: markup,
+          heavyWeightSurcharge: heavyWeightSurcharge,
           profitType: mType,
           profitValue: mValue
         });
@@ -991,6 +1025,11 @@ export default function App() {
     return saved !== null ? saved === 'true' : false;
   });
 
+  const [isWalletPaymentEnabled, setIsWalletPaymentEnabled] = useState<boolean>(() => {
+    const saved = localStorage.getItem('shipgate_wallet_payment_enabled');
+    return saved !== null ? saved === 'true' : true;
+  });
+
   // Footer interactive configuration states
   const [footerCol1Title, setFooterCol1Title] = useState<string>(() => {
     return localStorage.getItem('shipgate_footer_col1_title') || 'شوب قيت | بوابة الشحن الذكية الفورية (ShipGate)';
@@ -1073,6 +1112,11 @@ export default function App() {
     localStorage.setItem('shipgate_card_payment_enabled', String(isCardPaymentEnabled));
     if (serverDataLoaded) saveKeyToServer('shipgate_card_payment_enabled', isCardPaymentEnabled);
   }, [isCardPaymentEnabled, serverDataLoaded]);
+
+  useEffect(() => {
+    localStorage.setItem('shipgate_wallet_payment_enabled', String(isWalletPaymentEnabled));
+    if (serverDataLoaded) saveKeyToServer('shipgate_wallet_payment_enabled', isWalletPaymentEnabled);
+  }, [isWalletPaymentEnabled, serverDataLoaded]);
 
   // States to make the Hero section content fully editable
   const [heroBadgeText, setHeroBadgeText] = useState<string>(() => {
@@ -1215,7 +1259,7 @@ export default function App() {
           return c;
         });
         DEFAULT_CARRIERS.forEach(def => {
-          if (def.id === 'oto' && !merged.some(c => c.id === def.id)) {
+          if (!merged.some(c => c.id === def.id)) {
             merged.push(def);
           }
         });
@@ -1440,6 +1484,21 @@ export default function App() {
     if (serverDataLoaded) saveKeyToServer('shipgate_user_accounts', userAccounts);
   }, [userAccounts, serverDataLoaded]);
 
+  // Keep the logged-in user's properties & wallet balance in sync with the saved user accounts directory
+  useEffect(() => {
+    if (user) {
+      const match = userAccounts.find(u => u.email.toLowerCase() === user.email.toLowerCase());
+      if (match) {
+        const currentBalance = match.walletBalance || 0;
+        if (user.walletBalance !== currentBalance) {
+          const updatedUser = { ...user, walletBalance: currentBalance };
+          setUser(updatedUser);
+          localStorage.setItem('shipgate_user', JSON.stringify(updatedUser));
+        }
+      }
+    }
+  }, [userAccounts, user]);
+
   // Track dismissed simulation notifications for OTP key recoveries
   const [dismissedRecoveries, setDismissedRecoveries] = useState<string[]>([]);
 
@@ -1582,10 +1641,28 @@ export default function App() {
     itemsCost?: number;
     couponCode?: string;
     discountAmount?: number;
+    paymentMethod?: 'bank' | 'card' | 'wallet';
   }) => {
     if (!user) return;
 
     const finalPriceToCharge = Math.max(0, selectedCheckoutPrice - (orderData.discountAmount || 0));
+
+    // Deduct balance from userAccounts if pay-by-wallet was completed
+    if (orderData.paymentMethod === 'wallet') {
+      setUserAccounts((prev) =>
+        prev.map((acc) => {
+          if (acc.email.toLowerCase() === user.email.toLowerCase()) {
+            const currentBal = acc.walletBalance || 0;
+            const newBal = parseFloat((currentBal - finalPriceToCharge).toFixed(2));
+            return {
+              ...acc,
+              walletBalance: newBal,
+            };
+          }
+          return acc;
+        })
+      );
+    }
 
     const newOrder: ShippingOrder = {
       id: `SG-ORD-${1000 + orders.length + 1}`,
@@ -1618,7 +1695,8 @@ export default function App() {
       unit: estimate.unit || 'cm',
       receiptImage: orderData.receiptImage,
       bankAccount: orderData.bankAccount,
-      status: 'pending',
+      paymentMethod: orderData.paymentMethod,
+      status: orderData.paymentMethod === 'wallet' ? 'confirmed' : 'pending',
       createdAt: new Date().toISOString(),
     };
 
@@ -1710,6 +1788,8 @@ export default function App() {
                 setIsBankTransferEnabled={setIsBankTransferEnabled}
                 isCardPaymentEnabled={isCardPaymentEnabled}
                 setIsCardPaymentEnabled={setIsCardPaymentEnabled}
+                isWalletPaymentEnabled={isWalletPaymentEnabled}
+                setIsWalletPaymentEnabled={setIsWalletPaymentEnabled}
                 promoBannerActive={promoBannerActive}
                 setPromoBannerActive={setPromoBannerActive}
                 promoBannerImage={promoBannerImage}
@@ -1976,7 +2056,7 @@ export default function App() {
                       </div>
                       <div className="flex items-center gap-1 bg-white/5 border border-white/10 px-2.5 py-1.5 rounded-lg text-xs text-slate-300">
                         <Check className="h-3.5 w-3.5 text-emerald-400" />
-                        <span>تحديث Excel فوري للأسعار</span>
+                        <span>تحديث فوري ومباشر للأسعار</span>
                       </div>
                     </div>
                   </div>
@@ -3817,7 +3897,7 @@ export default function App() {
         bankAccountNumber={bankAccountNumber}
         bankIban={bankIban}
         isBankTransferEnabled={isBankTransferEnabled}
-        isCardPaymentEnabled={isCardPaymentEnabled}
+        isWalletPaymentEnabled={isWalletPaymentEnabled}
         user={user}
         globalSavedAddresses={globalSavedAddresses}
         setGlobalSavedAddresses={setGlobalSavedAddresses}

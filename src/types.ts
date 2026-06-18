@@ -24,6 +24,7 @@ export interface User {
   email: string;
   isAdmin: boolean;
   registeredAt: string;
+  walletBalance?: number;
 }
 
 export interface ShipmentEstimate {
@@ -102,6 +103,7 @@ export interface ShippingOrder {
   itemsCost?: number; // القيمة الإجمالية المقدرة للأغراض بالريال
   couponCode?: string; // كود الخصم المستخدم إن وجد
   discountAmount?: number; // قيمة الخصم المطبق بالريال
+  paymentMethod?: 'bank' | 'card' | 'wallet'; // قناة الدفع الفعالة
   createdAt: string;
 }
 
@@ -122,6 +124,7 @@ export interface OtoSubCarrierConfig {
   isEnabled: boolean; // whether it should be shown
   markupType: 'percentage' | 'fixed';
   markupValue: number;
+  estimatedDays?: string; // custom estimated days
 }
 
 export interface Carrier {
@@ -148,6 +151,11 @@ export interface Carrier {
   oversizeSurcharge?: number; // extra shipping fee in SAR for oversized cartons
   otoEnabledCarriers?: string[]; // Sub-carriers enabled under OTO integration
   otoSubCarriersConfig?: OtoSubCarrierConfig[]; // Detailed settings for individual OTO sub-carriers
+  otoHeavyWeightActive?: boolean; // Enable excess weight calculation markup
+  otoHeavyWeightThreshold?: number; // Threshold in kg (e.g. 15 kg)
+  otoHeavyWeightUnit?: number; // Multiplier weight block in kg (e.g. 5 kg)
+  otoHeavyWeightFee?: number; // Fee per block (e.g. 5 SAR)
+  visibility?: 'both' | 'local' | 'international'; // Where to display: both, local, or international
 }
 
 export interface CountryZone {
@@ -176,6 +184,7 @@ export interface SavedUserRecord {
   isGoogleUser?: boolean;
   recoveryCode?: string;
   recoveryRequestedAt?: string;
+  walletBalance?: number;
 }
 
 
