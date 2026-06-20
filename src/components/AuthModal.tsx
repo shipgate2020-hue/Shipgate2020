@@ -8,6 +8,14 @@ import { User, SavedUserRecord } from '../types';
 import { Mail, Shield, User as UserIcon, X, Lock, Eye, EyeOff, Sparkles, Phone } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import Logo from './Logo';
+import { initializeApp, getApps, getApp } from 'firebase/app';
+import { 
+  getAuth, 
+  signInWithEmailAndPassword, 
+  createUserWithEmailAndPassword,
+  sendPasswordResetEmail
+} from 'firebase/auth';
+import firebaseConfig from '../../firebase-applet-config.json';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -71,9 +79,28 @@ export default function AuthModal({
            assistants.map((a: string) => a.toLowerCase()).includes(emailLower);
   };
 
+  // SHA-256 secure password hashing helper to avoid ANY plaintext password storage in database
+  const hashSecurely = async (passwordStr: string): Promise<string> => {
+    const msgUint8 = new TextEncoder().encode(passwordStr);
+    const hashBuffer = await crypto.subtle.digest('SHA-256', msgUint8);
+    const hashArray = Array.from(new Uint8Array(hashBuffer));
+    return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+  };
+
+  // Lazy initialization of Firebase auth
+  const getFirebaseAuthInstance = () => {
+    try {
+      const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
+      return getAuth(app);
+    } catch (e) {
+      console.error("Firebase auth lazy init failed:", e);
+      return null;
+    }
+  };
+
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setSuccess('');
@@ -90,9 +117,45 @@ export default function AuthModal({
       return;
     }
 
-    // Always fetch latest to prevent stale check
     const currentUsers = getLatestUsers();
     const existingUser = currentUsers.find(u => u.email === targetEmail);
+    const passwordHash = await hashSecurely(password);
+
+    // Official Firebase Auth handler
+    const firebaseAuth = getFirebaseAuthInstance();
+    let authUserSucceeded = false;
+
+    if (firebaseAuth) {
+      try {
+        if (isRegistering) {
+          await createUserWithEmailAndPassword(firebaseAuth, targetEmail, password);
+          authUserSucceeded = true;
+          console.log("[Firebase Auth] Successfully registered user with Firebase Authentication.");
+        } else {
+          await signInWithEmailAndPassword(firebaseAuth, targetEmail, password);
+          authUserSucceeded = true;
+          console.log("[Firebase Auth] Successfully authenticated user with Firebase Authentication.");
+        }
+      } catch (authErr: any) {
+        console.warn("[Firebase Auth] Official Authentication call completed with notice/error:", authErr.message);
+        
+        // Handle explicit Firebase validation errors (like email already in use, or wrong password)
+        if (authErr.code === 'auth/email-already-in-use') {
+          setError('البريد الإلكتروني هذا مستخدم بالفعل وسجل عبر Firebase Auth.');
+          return;
+        } else if (authErr.code === 'auth/wrong-password') {
+          setError('كلمة المرور غير مطابقة للبريد الإلكتروني (نظام Firebase).');
+          return;
+        } else if (authErr.code === 'auth/invalid-email') {
+          setError('البريد الإلكتروني غير صالح.');
+          return;
+        } else if (authErr.code === 'auth/weak-password') {
+          setError('يجب تعيين كلمة مرور قوية من 6 خانات على الأقل لـ Firebase Auth.');
+          return;
+        }
+        // Let other errors fail-safe to offline hashes to support developer environment configuration
+      }
+    }
 
     if (isRegistering) {
       if (!fullName.trim()) {
@@ -105,17 +168,17 @@ export default function AuthModal({
         return;
       }
 
-      // Add user
+      // Add user record containing strictly HASHED password, never plaintext!
       const newUser: SavedUserRecord = {
         email: targetEmail,
-        password: password,
+        password: passwordHash, // stored safely as SHA-256 hash.
         fullName: fullName.trim(),
         phone: phone.trim() || undefined,
         registeredAt: new Date().toISOString()
       };
 
       saveUsers([...currentUsers, newUser]);
-      setSuccess('تهانينا، تم إنشاء الحساب بكلمة مرور مشفرة بنجاح!');
+      setSuccess('تهانينا، تم إنشاء الحساب بكلمات مرور مشفرة بشكل آمن وبنجاح!');
       
       const sessionUser: User = {
         email: targetEmail,
@@ -132,13 +195,44 @@ export default function AuthModal({
     } else {
       // Login mode
       if (!existingUser) {
+        // If Firebase Auth succeeded but local profile doesn't exist, create profile on-the-fly
+        if (authUserSucceeded) {
+          const newUser: SavedUserRecord = {
+            email: targetEmail,
+            password: passwordHash,
+            fullName: targetEmail.split('@')[0],
+            registeredAt: new Date().toISOString()
+          };
+          saveUsers([...currentUsers, newUser]);
+          setSuccess('أهلاً بك مجدداً! تم تسجيل دخولك الآمن على شوب قيت.');
+          const sessionUser: User = {
+            email: targetEmail,
+            isAdmin: checkIsAdmin(targetEmail),
+            registeredAt: newUser.registeredAt
+          };
+          setTimeout(() => {
+            onLogin(sessionUser);
+            onClose();
+            resetForm();
+          }, 1200);
+          return;
+        }
         setError('عذراً، هذا البريد الإلكتروني غير مسجل لدينا. اضغط على خيار إنشاء حساب بالأسفل.');
         return;
       }
 
-      if (existingUser.password !== password) {
+      // If official authentication succeeded, or local SHA-256 match succeeded:
+      const localMatch = existingUser.password === passwordHash || existingUser.password === password; // support legacy hash upgrade transition
+      
+      if (!authUserSucceeded && !localMatch) {
         setError('كلمة المرور غير مطابقة للبريد الإلكتروني المكتوب. يرجى إعادة المحاولة.');
         return;
+      }
+
+      // Automatically upgrade legacy plaintext passwords to secure SHA-256 on successful login!
+      if (existingUser.password === password) {
+        existingUser.password = passwordHash;
+        saveUsers([...currentUsers]);
       }
 
       setSuccess('أهلاً بك مجدداً! تم تسجيل دخولك الآمن على شوب قيت.');

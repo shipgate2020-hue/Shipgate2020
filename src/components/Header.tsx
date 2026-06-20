@@ -16,6 +16,7 @@ interface HeaderProps {
   setShowAdminPanel: (show: boolean) => void;
   isDbConnected: boolean;
   onOpenSyncDiagnostics: () => void;
+  isFirestoreQuotaExceeded?: boolean;
 }
 
 export default function Header({
@@ -25,7 +26,8 @@ export default function Header({
   showAdminPanel,
   setShowAdminPanel,
   isDbConnected,
-  onOpenSyncDiagnostics
+  onOpenSyncDiagnostics,
+  isFirestoreQuotaExceeded = false
 }: HeaderProps) {
   return (
     <header className="sticky top-0 z-40 w-full border-b border-slate-100 bg-white/80 backdrop-blur-md">
@@ -37,7 +39,16 @@ export default function Header({
             <h1 className="text-xl font-black tracking-tight text-[#163A6E] font-sans flex items-center gap-1.5">
               <span>بوابة الشحن</span>
               <span className="text-xs font-bold text-slate-400 font-mono tracking-wide">ShipGate</span>
-              {isDbConnected ? (
+              {isFirestoreQuotaExceeded ? (
+                <span 
+                  onClick={onOpenSyncDiagnostics}
+                  className="inline-flex items-center gap-1 rounded bg-purple-50 px-1.5 py-0.5 text-[10px] font-bold text-purple-700 border border-purple-150 cursor-pointer hover:bg-purple-100 hover:scale-105 transition-all duration-200 select-none animate-fade-in" 
+                  title="تم الوصول للحد السحابي اليومي المسموح. تفضل بعرض تفاصيل مركز المزامنة الاحتياطي الآمن."
+                >
+                  <span className="h-1.5 w-1.5 rounded-full bg-purple-500 animate-pulse"></span>
+                  حفظ احتياطي آمن
+                </span>
+              ) : isDbConnected ? (
                 <span 
                   onClick={onOpenSyncDiagnostics}
                   className="inline-flex items-center gap-1 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-600 border border-emerald-100/60 cursor-pointer hover:bg-emerald-100/60 hover:scale-105 transition-all duration-200 select-none animate-fade-in" 
@@ -66,11 +77,14 @@ export default function Header({
           {user ? (
             <div className="flex items-center gap-2 sm:gap-4">
               {/* Profile indicator */}
-              <div className="hidden sm:flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-1.5 border border-slate-100">
-                <div className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></div>
-                <span className="text-xs font-semibold text-slate-600 font-mono">{user.email}</span>
+              <div className="hidden sm:flex items-center gap-2.5 rounded-2xl bg-slate-50/70 px-3.5 py-2 border border-slate-150/80 shadow-3xs transition hover:bg-white duration-200">
+                <span className="relative flex h-2.5 w-2.5">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                </span>
+                <span className="text-xs font-bold text-slate-700 font-mono tracking-tight">{user.email}</span>
                 {user.isAdmin && (
-                  <span className="rounded-md bg-blue-100 px-1.5 py-0.5 text-[10px] font-bold text-blue-700">مستشار</span>
+                  <span className="rounded-xl bg-[#163A6E]/10 px-2 py-0.5 text-[10px] font-black text-[#163A6E] font-sans border border-[#163A6E]/10">نظام المالك</span>
                 )}
               </div>
 
@@ -79,7 +93,7 @@ export default function Header({
                 <button
                   id="admin-toggle-btn"
                   onClick={() => setShowAdminPanel(!showAdminPanel)}
-                  className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all duration-300 ${
+                  className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-extrabold transition-all duration-300 cursor-pointer ${
                     showAdminPanel
                       ? 'bg-amber-500 text-white shadow-lg shadow-amber-200 hover:bg-amber-600'
                       : 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100'
@@ -103,7 +117,7 @@ export default function Header({
               <button
                 id="logout-btn"
                 onClick={onLogout}
-                className="flex items-center gap-1.5 rounded-xl border border-slate-100 px-3 py-2.5 text-xs font-semibold text-slate-500 hover:bg-red-50 hover:text-red-600 hover:border-red-100 transition-all duration-200"
+                className="flex items-center gap-1.5 rounded-xl border border-slate-150 px-3 py-2.5 text-xs font-black text-slate-505 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-100 transition-all duration-200 cursor-pointer"
                 title="تسجيل الخروج"
               >
                 <LogOut className="h-4 w-4" />
@@ -114,9 +128,9 @@ export default function Header({
             <button
               id="login-trigger-btn"
               onClick={onOpenAuth}
-              className="flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-slate-900/20 hover:bg-slate-800 hover:-translate-y-0.5 transition-all duration-200"
+              className="flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-xs font-black text-white shadow-md shadow-slate-900/20 hover:bg-[#163A6E] hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 cursor-pointer"
             >
-              <UserIcon className="h-4 w-4" />
+              <UserIcon className="h-4 w-4 text-blue-300" />
               <span>تسجيل الدخول / إنشاء حساب</span>
             </button>
           )}

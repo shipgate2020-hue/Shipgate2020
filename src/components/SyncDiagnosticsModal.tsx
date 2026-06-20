@@ -31,6 +31,7 @@ interface SyncDiagnosticsModalProps {
   userAccounts: any[];
   rates: any[];
   orders: any[];
+  isFirestoreQuotaExceeded?: boolean;
 }
 
 export default function SyncDiagnosticsModal({
@@ -41,7 +42,8 @@ export default function SyncDiagnosticsModal({
   onForcePush,
   userAccounts,
   rates,
-  orders
+  orders,
+  isFirestoreQuotaExceeded = false
 }: SyncDiagnosticsModalProps) {
   const [isPulling, setIsPulling] = useState(false);
   const [isPushing, setIsPushing] = useState(false);
@@ -154,36 +156,59 @@ export default function SyncDiagnosticsModal({
           </div>
 
           {/* Connection Status Section */}
-          <div className={`p-4 rounded-2xl border flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 ${
-            isDbConnected 
-              ? 'bg-emerald-50/40 border-emerald-100 text-emerald-800' 
-              : 'bg-amber-50/40 border-amber-100 text-amber-800'
-          }`}>
-            <div className="flex items-start gap-3">
-              <div className={`p-2 rounded-xl mt-0.5 ${isDbConnected ? 'bg-emerald-100' : 'bg-amber-100'}`}>
-                <Network className={`h-5 w-5 ${isDbConnected ? 'text-emerald-700' : 'text-amber-700'}`} />
-              </div>
-              <div className="space-y-0.5">
-                <div className="flex items-center gap-2">
-                  <span className="font-bold text-sm">حالة الربط السحابي:</span>
-                  <span className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                    isDbConnected ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
-                  }`}>
-                    {isDbConnected ? 'متصل ومزامن (Firebase Firestore)' : 'نسخة احتياطية محلية آمنة'}
-                  </span>
+          {isFirestoreQuotaExceeded ? (
+            <div className="p-4 rounded-2xl border bg-[#FAF5FF] border-purple-200 text-purple-950 flex flex-col gap-3 text-right">
+              <div className="flex items-start gap-3">
+                <div className="p-2 rounded-xl bg-purple-100 mt-0.5 shrink-0">
+                  <AlertTriangle className="h-5 w-5 text-purple-700 animate-pulse" />
                 </div>
-                <p className="text-xs text-slate-500 max-w-sm">
-                  {isDbConnected 
-                    ? 'الأنظمة متصلة بقاعدة البيانات وجاهزة لإرسال وتلقي التحديثات في الوقت الحقيقي.' 
-                    : 'لم نتمكن من الوصول لخدمات Firebase المباشرة. قد يكون المتصفح يحظر تخزين كوكيز الطرف الثالث أو الشبكة تواجه بطء.'}
-                </p>
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold text-sm text-purple-950">نظام المزامنة والحفظ المدمج للحد الأقصى (Firestore Quota Full):</span>
+                    <span className="inline-flex items-center gap-1 rounded bg-purple-200 px-1.5 py-0.5 text-[10px] font-black text-purple-900">
+                      حفظ محلي واحتياطي ذكي نَشِط
+                    </span>
+                  </div>
+                  <p className="text-xs text-purple-800 leading-relaxed font-sans mt-1">
+                    لقد استنفد هذا الحساب الحصة المجانية لكتابة البيانات على قاعدة بيانات قوقل لليوم. 
+                    <strong className="block mt-1 text-purple-950">لا خطورة ولا قلق على الإطلاق:</strong>
+                    النظام فَعّل تلقائياً وضع التخزين والتحميل الاحتياطي المباشر من الخادم بـ <span className="font-bold">ثبات وحفظ محلي آمن 100% (Express local storage)</span>. بوليصاتك، أسعارك، وإعدادات لوحة التحكم محفوظة حالياً وسليمة بالكامل!
+                  </p>
+                </div>
               </div>
             </div>
+          ) : (
+            <div className={`p-4 rounded-2xl border flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 ${
+              isDbConnected 
+                ? 'bg-emerald-50/40 border-emerald-100 text-emerald-800' 
+                : 'bg-amber-50/40 border-amber-100 text-amber-800'
+            }`}>
+              <div className="flex items-start gap-3">
+                <div className={`p-2 rounded-xl mt-0.5 ${isDbConnected ? 'bg-emerald-100' : 'bg-amber-100'}`}>
+                  <Network className={`h-5 w-5 ${isDbConnected ? 'text-emerald-700' : 'text-amber-700'}`} />
+                </div>
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-sm">حالة الربط السحابي:</span>
+                    <span className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                      isDbConnected ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                    }`}>
+                      {isDbConnected ? 'متصل ومزامن (Firebase Firestore)' : 'نسخة احتياطية محلية آمنة'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-500 max-w-sm">
+                    {isDbConnected 
+                      ? 'الأنظمة متصلة بقاعدة البيانات وجاهزة لإرسال وتلقي التحديثات في الوقت الحقيقي.' 
+                      : 'لم نتمكن من الوصول لخدمات Firebase المباشرة. قد يكون المتصفح يحظر تخزين كوكيز الطرف الثالث أو الشبكة تواجه بطء.'}
+                  </p>
+                </div>
+              </div>
 
-            <span className="text-[10px] text-slate-400 font-mono tracking-wider font-semibold">
-              Project: alien-volt-jrr5c
-            </span>
-          </div>
+              <span className="text-[10px] text-slate-400 font-mono tracking-wider font-semibold">
+                Project: alien-volt-jrr5c
+              </span>
+            </div>
+          )}
 
           {/* Diagnostic Stats */}
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">

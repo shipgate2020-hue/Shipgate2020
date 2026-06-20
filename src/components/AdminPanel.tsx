@@ -136,6 +136,14 @@ interface AdminPanelProps {
   setHeroFeature2: React.Dispatch<React.SetStateAction<string>>;
   heroFeature3: string;
   setHeroFeature3: React.Dispatch<React.SetStateAction<string>>;
+  heroStat1Number: string;
+  setHeroStat1Number: React.Dispatch<React.SetStateAction<string>>;
+  heroStat1Label: string;
+  setHeroStat1Label: React.Dispatch<React.SetStateAction<string>>;
+  heroStat2Number: string;
+  setHeroStat2Number: React.Dispatch<React.SetStateAction<string>>;
+  heroStat2Label: string;
+  setHeroStat2Label: React.Dispatch<React.SetStateAction<string>>;
   couponsList: DiscountCoupon[];
   setCouponsList: React.Dispatch<React.SetStateAction<DiscountCoupon[]>>;
   fetchOTORates?: (params: {
@@ -151,6 +159,8 @@ interface AdminPanelProps {
   }) => Promise<any[]>;
   otoApiKey: string;
   setOtoApiKey: (k: string) => void;
+  splNationalAddressApiKey: string;
+  setSplNationalAddressApiKey: (k: string) => void;
   otoEnabled: boolean;
   setOtoEnabled: (b: boolean) => void;
   otoMarkupType: 'percentage' | 'fixed';
@@ -237,6 +247,14 @@ export default function AdminPanel({
   setHeroFeature2,
   heroFeature3,
   setHeroFeature3,
+  heroStat1Number,
+  setHeroStat1Number,
+  heroStat1Label,
+  setHeroStat1Label,
+  heroStat2Number,
+  setHeroStat2Number,
+  heroStat2Label,
+  setHeroStat2Label,
   userAccounts,
   setUserAccounts,
   couponsList,
@@ -244,6 +262,8 @@ export default function AdminPanel({
   fetchOTORates,
   otoApiKey,
   setOtoApiKey,
+  splNationalAddressApiKey,
+  setSplNationalAddressApiKey,
   otoEnabled,
   setOtoEnabled,
   otoMarkupType,
@@ -466,6 +486,10 @@ export default function AdminPanel({
   const [hFeature1, setHFeature1] = useState(heroFeature1 || '');
   const [hFeature2, setHFeature2] = useState(heroFeature2 || '');
   const [hFeature3, setHFeature3] = useState(heroFeature3 || '');
+  const [hStat1Number, setHStat1Number] = useState(heroStat1Number || '12');
+  const [hStat1Label, setHStat1Label] = useState(heroStat1Label || 'وجهات ودول تخديمية');
+  const [hStat2Number, setHStat2Number] = useState(heroStat2Number || '3');
+  const [hStat2Label, setHStat2Label] = useState(heroStat2Label || 'شركات لوجستية رائدة');
   const [heroSaveMsg, setHeroSaveMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const handleSaveHeroSettings = (e: React.FormEvent) => {
@@ -480,10 +504,14 @@ export default function AdminPanel({
     setHeroFeature1(hFeature1);
     setHeroFeature2(hFeature2);
     setHeroFeature3(hFeature3);
+    setHeroStat1Number(hStat1Number);
+    setHeroStat1Label(hStat1Label);
+    setHeroStat2Number(hStat2Number);
+    setHeroStat2Label(hStat2Label);
 
     setHeroSaveMsg({
       type: 'success',
-      text: 'تم تحديث وحفظ تصميم ونصوص البانر الرئيسي والميزات الثلاث المرافقة بنجاح! التغييرات ستظهر للعملاء فوراً 🚀'
+      text: 'تم تحديث وحفظ تصميم ونصوص البانر الرئيسي والميزات الثلاث والإحصائيات الرقمية بنجاح! التغييرات ستظهر للعملاء فوراً 🚀'
     });
 
     // Auto clear alert
@@ -5731,6 +5759,73 @@ export default function AdminPanel({
                 )}
               </div>
 
+              {/* Custom Stats Settings Block */}
+              <div className="bg-slate-50/55 rounded-xl p-4 border border-slate-200/80 space-y-3">
+                <span className="block text-[11px] font-black text-indigo-950 font-sans">📊 تعديل الإحصائيات الرقمية (عند عدم استخدام صورة الغلاف الجانبي):</span>
+                <p className="text-[10px] text-slate-400 font-sans leading-relaxed">
+                  عند عدم تعيين صورة غلاف، سيظهر مربع الإحصائيات الرقمية للعملاء يسار البانر. يمكنك تخصيص القيم والعناوين أدناه:
+                </p>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {/* Stat 1 */}
+                  <div className="p-3.5 bg-white border border-slate-200 rounded-xl space-y-2.5 shadow-sm">
+                    <span className="block text-[10px] font-black text-slate-700 font-sans">📉 الإحصائية الأولى (يمين):</span>
+                    <div className="grid grid-cols-3 gap-2">
+                      <div className="col-span-1">
+                        <label className="block text-[9px] font-black text-slate-500 mb-1 font-sans">الرقم:</label>
+                        <input
+                          type="text"
+                          value={hStat1Number}
+                          onChange={(e) => setHStat1Number(e.target.value)}
+                          className="w-full rounded-lg border border-slate-200 py-1.5 px-2 text-xs font-mono font-bold text-slate-850 text-center focus:outline-none focus:ring-1 focus:ring-indigo-400"
+                          placeholder="مثال: 12"
+                          required
+                        />
+                      </div>
+                      <div className="col-span-2">
+                        <label className="block text-[9px] font-black text-slate-500 mb-1 font-sans">العنوان التوضيحي:</label>
+                        <input
+                          type="text"
+                          value={hStat1Label}
+                          onChange={(e) => setHStat1Label(e.target.value)}
+                          className="w-full rounded-lg border border-slate-200 py-1.5 px-3 text-xs font-bold text-slate-850 focus:outline-none focus:ring-1 focus:ring-indigo-400"
+                          placeholder="مثال: وجهات ودول تخديمية"
+                          required
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Stat 2 */}
+                  <div className="p-3.5 bg-white border border-slate-200 rounded-xl space-y-2.5 shadow-sm">
+                    <span className="block text-[10px] font-black text-slate-700 font-sans">📈 الإحصائية الثانية (يسار):</span>
+                    <div className="grid grid-cols-3 gap-2">
+                      <div className="col-span-1">
+                        <label className="block text-[9px] font-black text-slate-500 mb-1 font-sans">الرقم:</label>
+                        <input
+                          type="text"
+                          value={hStat2Number}
+                          onChange={(e) => setHStat2Number(e.target.value)}
+                          className="w-full rounded-lg border border-slate-200 py-1.5 px-2 text-xs font-mono font-bold text-slate-850 text-center focus:outline-none focus:ring-1 focus:ring-indigo-400"
+                          placeholder="مثال: 3"
+                          required
+                        />
+                      </div>
+                      <div className="col-span-2">
+                        <label className="block text-[9px] font-black text-slate-500 mb-1 font-sans">العنوان التوضيحي:</label>
+                        <input
+                          type="text"
+                          value={hStat2Label}
+                          onChange={(e) => setHStat2Label(e.target.value)}
+                          className="w-full rounded-lg border border-slate-200 py-1.5 px-3 text-xs font-bold text-slate-850 focus:outline-none focus:ring-1 focus:ring-indigo-400"
+                          placeholder="مثال: شركات لوجستية رائدة"
+                          required
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
               {heroSaveMsg && (
                 <div className="p-3 bg-emerald-50 text-emerald-800 border border-emerald-150 rounded-xl text-xs font-bold flex items-center gap-2 animate-pulse">
                   <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
@@ -5749,6 +5844,10 @@ export default function AdminPanel({
                     setHFeature1('أوزان حجمية ذكية');
                     setHFeature2('تسعير أرامكس / فيدكس / DHL');
                     setHFeature3('تحديث فوري ومباشر للأسعار');
+                    setHStat1Number('12');
+                    setHStat1Label('وجهات ودول تخديمية');
+                    setHStat2Number('3');
+                    setHStat2Label('شركات لوجستية رائدة');
                   }}
                   className="text-xs text-slate-500 hover:text-slate-800 underline transition cursor-pointer text-right shrink-0"
                 >
@@ -6212,6 +6311,38 @@ export default function AdminPanel({
                     </div>
                     <p className="text-[10px] text-slate-400 leading-relaxed font-sans">
                       يتم تخزين الرمز بأمان كلي في مخازن البيانات الخاصة بنا واستدعائه داخلياً فقط في خوادمنا لتفادي تسريبه للمتصفحات.
+                    </p>
+                  </div>
+
+                  {/* Saudi National Address API (SPL) Configuration Section */}
+                  <div className="border-t border-slate-100 pt-5 mt-5 space-y-1.5">
+                    <div className="flex justify-between items-center text-[10px] font-bold">
+                      <label className="text-slate-750 flex items-center gap-1.5">
+                        <Database className="h-4 w-4 text-[#163A6E] shrink-0" />
+                        <span>مفتاح الربط مع العنوان الوطني السعودي - البريد السعودي سبل (SPL API Key):</span>
+                      </label>
+                      <a 
+                        href="https://nationaladdressapis.developer.azure-api.net/apis" 
+                        target="_blank" 
+                        rel="noreferrer" 
+                        className="text-blue-600 hover:underline flex items-center gap-0.5"
+                      >
+                        <span>موقع مطوري العناوين الوطنية SPL</span>
+                        <Globe className="h-3 w-3" />
+                      </a>
+                    </div>
+                    
+                    <div className="flex items-center border border-slate-205 rounded-xl p-2.5 bg-slate-50 focus-within:bg-white focus-within:border-blue-500 focus-within:ring-1 focus-within:ring-blue-500 transition duration-200">
+                      <input
+                        type="text"
+                        value={splNationalAddressApiKey}
+                        onChange={(e) => setSplNationalAddressApiKey(e.target.value)}
+                        className="w-full font-mono text-xs font-bold bg-transparent focus:outline-none text-right px-1"
+                        placeholder="أدخل مفتاح اشتراك سبل (Ocp-Apim-Subscription-Key)..."
+                      />
+                    </div>
+                    <p className="text-[10px] text-slate-400 leading-relaxed font-sans">
+                      أدخل الـ **API Key** (Ocp-Apim-Subscription-Key) المستخرج من منصة مطوري العناوين الوطنية التابعة للبريد السعودي (SPL). عند إدخاله، سيقوم النظام بالاستعلام المباشر من سبل للرموز المكونة من 8 خانات (مثال: YASM2931). وفي حال تركه فارغاً أو حدوث خلل في الشبكة، سيقوم النظام بالتحليل والتقدير المحلي والمشفر فوراً وبسلاسة تامة.
                     </p>
                   </div>
 

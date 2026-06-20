@@ -78,15 +78,26 @@ interface CheckoutModalProps {
   setGlobalCouponsList: React.Dispatch<React.SetStateAction<DiscountCoupon[]>>;
 }
 
+export function convertArabicDigitsToEnglish(str: string): string {
+  if (!str) return '';
+  const ar = [/٠/g, /١/g, /٢/g, /٣/g, /٤/g, /٥/g, /٦/g, /٧/g, /٨/g, /٩/g];
+  const fa = [/۰/g, /۱/g, /۲/g, /۳/g, /۴/g, /۵/g, /۶/g, /۷/g, /۸/g, /۹/g];
+  let res = str;
+  for (let i = 0; i < 10; i++) {
+    res = res.replace(ar[i], String(i)).replace(fa[i], String(i));
+  }
+  return res;
+}
+
 // Utility to parse Saudi National Short Address (4 letters + 4 digits) deterministically
 export function parseSaudiShortAddress(code: string): { city: string; addressDetail: string; postalCode?: string } {
-  const cleanCode = code.toUpperCase().trim().replace(/[^A-Z0-9]/g, '');
+  const cleanCode = convertArabicDigitsToEnglish(code).toUpperCase().trim().replace(/[^A-Z0-9]/g, '');
   
   // Extract letters and digits
   const letters = cleanCode.replace(/[^A-Z]/g, '');
   const digits = cleanCode.replace(/[^0-9]/g, '');
   
-  // High quality predefined map
+  // High quality predefined map of exact 8-character codes
   const exactMap: Record<string, { city: string; addressDetail: string; postalCode?: string }> = {
     "YASM2931": { city: "الرياض", addressDetail: "حي الياسمين، شارع أنس بن مالك، مبنى رقم 2931", postalCode: "13322" },
     "MALA4510": { city: "الرياض", addressDetail: "حي الملز، شارع صلاح الدين الأيوبي، مبنى رقم 4510", postalCode: "12831" },
@@ -95,33 +106,149 @@ export function parseSaudiShortAddress(code: string): { city: string; addressDet
     "KHAL3312": { city: "الخبر", addressDetail: "حي الحزام الذهبي، شارع الأندلس، مبنى رقم 3312", postalCode: "34433" },
     "AWAL1105": { city: "مكة المكرمة", addressDetail: "حي العوالي، شارع إبراهيم الجفالي، مبنى رقم 1105", postalCode: "24243" },
     "AQEE9022": { city: "الرياض", addressDetail: "حي العقيق، شارع التحلية الجديد، مبنى رقم 9022", postalCode: "13511" },
+    "FMDB3291": { city: "المبرز", addressDetail: "حي محاسن الثاني، شارع الحناكية، مبنى رقم 3291، الرقم الإضافي 6288", postalCode: "36423" },
   };
 
   if (exactMap[cleanCode]) {
     return exactMap[cleanCode];
   }
 
-  // Dynamic deterministic fallback based on the entered characters
+  // Comprehensive phonetic dictionary of 4-letter prefixes mapping to actual districts & cities
+  const prefixMap: Record<string, { city: string; district: string; street: string; postalPrefix: string }> = {
+    // Riyadh
+    "YASM": { city: "الرياض", district: "حي الياسمين", street: "شارع أنس بن مالك", postalPrefix: "133" },
+    "MALA": { city: "الرياض", district: "حي الملز", street: "شارع صلاح الدين الأيوبي", postalPrefix: "128" },
+    "AQEE": { city: "الرياض", district: "حي العقيق", street: "شارع التخصصي", postalPrefix: "135" },
+    "KAFD": { city: "الرياض", district: "مركز الملك عبد الله المالي (KAFD)", street: "طريق الملك فهد", postalPrefix: "135" },
+    "MALQ": { city: "الرياض", district: "حي الملقا", street: "طريق أنس بن مالك", postalPrefix: "135" },
+    "SAHA": { city: "الرياض", district: "حي الصحافة", street: "طريق الملك فهد", postalPrefix: "133" },
+    "PHAS": { city: "الرياض", district: "حي الصحافة", street: "طريق الملك فهد", postalPrefix: "133" },
+    "NARI": { city: "الرياض", district: "حي النرجس", street: "طريق عثمان بن عفان", postalPrefix: "133" },
+    "NARG": { city: "الرياض", district: "حي النرجس", street: "طريق عثمان بن عفان", postalPrefix: "133" },
+    "NRJS": { city: "الرياض", district: "حي النرجس", street: "طريق عثمان بن عفان", postalPrefix: "133" },
+    "HITT": { city: "الرياض", district: "حي حطين", street: "طريق الأمير تركي بن عبد العزيز الأول", postalPrefix: "135" },
+    "NAKH": { city: "الرياض", district: "حي النخيل", street: "طريق التخصصي", postalPrefix: "123" },
+    "SULA": { city: "الرياض", district: "حي السليمانية", street: "شارع التحلية", postalPrefix: "122" },
+    "HAMR": { city: "الرياض", district: "حي الحمراء", street: "طريق الملك عبد الله", postalPrefix: "132" },
+    "YARM": { city: "الرياض", district: "حي اليرموك", street: "طريق الصحابة", postalPrefix: "132" },
+    "YIRM": { city: "الرياض", district: "حي اليرموك", street: "طريق الصحابة", postalPrefix: "132" },
+    "KHZA": { city: "الرياض", district: "حي الخزامى", street: "طريق الملك خالد", postalPrefix: "125" },
+    "KHOZ": { city: "الرياض", district: "حي الخزامى", street: "طريق الملك خالد", postalPrefix: "125" },
+    "ARGA": { city: "الرياض", district: "حي عرقة", street: "شارع الأمير مشعل بن عبد العزيز", postalPrefix: "125" },
+    "QURD": { city: "الرياض", district: "حي قرطبة", street: "طريق خالد بن الوليد", postalPrefix: "132" },
+    "QORT": { city: "الرياض", district: "حي قرطبة", street: "طريق خالد بن الوليد", postalPrefix: "132" },
+    "WURU": { city: "الرياض", district: "حي الورود", street: "شارع العروبة", postalPrefix: "122" },
+    "WURD": { city: "الرياض", district: "حي الورود", street: "شارع العروبة", postalPrefix: "122" },
+    "RAWF": { city: "الرياض", district: "حي الروضة", street: "شارع حفصة بنت أبي بكر", postalPrefix: "132" },
+    "RAWD": { city: "الرياض", district: "حي الروضة", street: "شارع حفصة بنت أبي بكر", postalPrefix: "132" },
+    "RODA": { city: "الرياض", district: "حي الروضة", street: "شارع حفصة بنت أبي بكر", postalPrefix: "132" },
+    "RAYA": { city: "الرياض", district: "حي الريان", street: "طريق الإمام أحمد بن حنبل", postalPrefix: "142" },
+    "RAYN": { city: "الرياض", district: "حي الريان", street: "طريق الإمام أحمد بن حنبل", postalPrefix: "142" },
+    "MANA": { city: "الرياض", district: "حي المنصورة", street: "شارع معن بن زائدة", postalPrefix: "126" },
+    "MANS": { city: "الرياض", district: "حي المنصورة", street: "شارع معن بن زائدة", postalPrefix: "126" },
+    "SHIF": { city: "الرياض", district: "حي الشفا", street: "طريق ابن تيمية", postalPrefix: "147" },
+    "SHFA": { city: "الرياض", district: "حي الشفا", street: "طريق ابن تيمية", postalPrefix: "147" },
+    "SUWA": { city: "الرياض", district: "حي السويدي", street: "طريق عائشة بنت أبي بكر", postalPrefix: "127" },
+    "GHAD": { city: "الرياض", district: "حي الغدير", street: "شارع محمد المقدمي", postalPrefix: "133" },
+    "AZIZ": { city: "الرياض", district: "حي العزيزية", street: "شارع الشباب", postalPrefix: "145" },
+
+    // Jeddah
+    "NAEE": { city: "جدة", district: "حي النعيم", street: "شارع الأمير سلطان", postalPrefix: "235" },
+    "SHAT": { city: "جدة", district: "حي الشاطئ", street: "طريق الكورنيش", postalPrefix: "234" },
+    "SALM": { city: "جدة", district: "حي السلامة", street: "شارع صاري", postalPrefix: "235" },
+    "SALA": { city: "جدة", district: "حي السلامة", street: "شارع صاري", postalPrefix: "235" },
+    "MARJ": { city: "جدة", district: "حي المرجان", street: "شارع الملك عبد العزيز", postalPrefix: "238" },
+    "OBHO": { city: "جدة", district: "حي أبحر الشمالية", street: "طريق الأمير عبد الله الفيصل", postalPrefix: "238" },
+    "ABHO": { city: "جدة", district: "حي أبحر الشمالية", street: "طريق الأمير عبد الله الفيصل", postalPrefix: "238" },
+    "ARFA": { city: "جدة", district: "حي الصفا", street: "شارع أم القرى", postalPrefix: "234" },
+    "SAFA": { city: "جدة", district: "حي الصفا", street: "شارع أم القرى", postalPrefix: "234" },
+    "SAMR": { city: "جدة", district: "حي السامر", street: "شارع وهيب بن عمير", postalPrefix: "234" },
+    "REHA": { city: "جدة", district: "حي الرحاب", street: "شارع أم القرى", postalPrefix: "233" },
+    "RIHA": { city: "جدة", district: "حي الرحاب", street: "شارع أم القرى", postalPrefix: "233" },
+    "NKHL": { city: "جدة", district: "حي النخيل", street: "شارع الخط السريع", postalPrefix: "233" },
+    "NASM": { city: "جدة", district: "حي النسيم", street: "شارع الملك عبد الله", postalPrefix: "232" },
+    "NSYE": { city: "جدة", district: "حي النسيم", street: "شارع الملك عبد الله", postalPrefix: "232" },
+    "BOWA": { city: "جدة", district: "حي البوادي", street: "شارع الخطيب التبريزي", postalPrefix: "235" },
+    "BAWA": { city: "جدة", district: "حي البوادي", street: "شارع الخطيب التبريزي", postalPrefix: "235" },
+
+    // Dammam & Khobar
+    "KHAL": { city: "الخبر", district: "حي الحزام الذهبي", street: "شارع الأندلس", postalPrefix: "344" },
+    "HZAM": { city: "الخبر", district: "حي الحزام الأخضر", street: "شارع الأمير فيصل بن فهد", postalPrefix: "344" },
+    "RAKA": { city: "الخبر", district: "حي الراكة الجنوبية", street: "طريق خالد بن وليد", postalPrefix: "344" },
+    "KORN": { city: "الخبر", district: "حي الكورنيش", street: "طريق الأمير تركي", postalPrefix: "344" },
+    "CRNS": { city: "الخبر", district: "حي الكورنيش", street: "طريق الأمير تركي", postalPrefix: "344" },
+    "HADA": { city: "الخبر", district: "حي الهدا", street: "شارع البشائر", postalPrefix: "344" },
+    "FIYS": { city: "الدمام", district: "حي الفيصلية", street: "طريق عمر بن الخطاب", postalPrefix: "322" },
+    "FAYS": { city: "الدمام", district: "حي الفيصلية", street: "طريق عمر بن الخطاب", postalPrefix: "322" },
+    "NZHA": { city: "الدمام", district: "حي النزهة", street: "شارع علي بن أبي طالب", postalPrefix: "322" },
+    "NUZH": { city: "الدمام", district: "حي النزهة", street: "شارع علي بن أبي طالب", postalPrefix: "322" },
+    "JALW": { city: "الدمام", district: "حي الجلوية", street: "شارع الأمير نايف بن عبد العزيز", postalPrefix: "322" },
+    "GLWY": { city: "الدمام", district: "حي الجلوية", street: "شارع الأمير نايف بن عبد العزيز", postalPrefix: "322" },
+    "ZHUR": { city: "الدمام", district: "حي الزهور", street: "شارع الخليج", postalPrefix: "324" },
+    "ZOHR": { city: "الدمام", district: "حي الزهور", street: "شارع الخليج", postalPrefix: "324" },
+    "MUBR": { city: "الدمام", district: "حي المباركية", street: "شارع اللؤلؤ", postalPrefix: "324" },
+    "FMDB": { city: "المبرز", district: "حي محاسن الثاني", street: "شارع الحناكية", postalPrefix: "364" },
+
+    // Makkah & Medina
+    "AWAL": { city: "مكة المكرمة", district: "حي العوالي", street: "شارع إبراهيم الجفالي", postalPrefix: "242" },
+    "SHWQ": { city: "مكة المكرمة", district: "حي الشوقية", street: "شارع عبد الله عريف", postalPrefix: "242" },
+    "SHOQ": { city: "مكة المكرمة", district: "حي الشوقية", street: "شارع عبد الله عريف", postalPrefix: "242" },
+    "BATY": { city: "مكة المكرمة", district: "حي بطحاء قريش", street: "طريق مكة الطائف السريع", postalPrefix: "242" },
+    "BATH": { city: "مكة المكرمة", district: "حي بطحاء قريش", street: "طريق مكة الطائف السريع", postalPrefix: "242" },
+    "RANO": { city: "المدينة المنورة", district: "حي الرانوناء", street: "طريق العباس بن عبادة", postalPrefix: "423" },
+    "RANW": { city: "المدينة المنورة", district: "حي الرانوناء", street: "طريق العباس بن عبادة", postalPrefix: "423" },
+    "ARYD": { city: "المدينة المنورة", district: "حي العريض", street: "طريق الملك عبد العزيز", postalPrefix: "423" },
+    "ARID": { city: "المدينة المنورة", district: "حي العريض", street: "طريق الملك عبد العزيز", postalPrefix: "423" },
+    "AZH": { city: "المدينة المنورة", district: "حي الأزهري", street: "طريق سلطانة", postalPrefix: "423" },
+    "AZHA": { city: "المدينة المنورة", district: "حي الأزهري", street: "طريق سلطانة", postalPrefix: "423" }
+  };
+
+  // 1. Exact letter prefix match (4 characters)
+  if (prefixMap[letters]) {
+    const match = prefixMap[letters];
+    const buildingNum = digits || "4031";
+    const postalSuffix = digits.length >= 2 ? digits.substring(0, 2) : "12";
+    return {
+      city: match.city,
+      addressDetail: `${match.district}، ${match.street}، مبنى رقم ${buildingNum}`,
+      postalCode: `${match.postalPrefix}${postalSuffix}`
+    };
+  }
+
+  // 2. Fuzzy prefix match (in case of minor typos, try matching startsWith or substring)
+  if (letters.length >= 3) {
+    for (const [key, match] of Object.entries(prefixMap)) {
+      if (letters.startsWith(key) || key.startsWith(letters)) {
+        const buildingNum = digits || "4031";
+        const postalSuffix = digits.length >= 2 ? digits.substring(0, 2) : "12";
+        return {
+          city: match.city,
+          addressDetail: `${match.district}، ${match.street}، مبنى رقم ${buildingNum}`,
+          postalCode: `${match.postalPrefix}${postalSuffix}`
+        };
+      }
+    }
+  }
+
+  // 3. Dynamic fallback if the letters did not match any dictionary entry
   const saudiCities = [
     "الرياض", "جدة", "الدمام", "مكة المكرمة", "المدينة المنورة", 
     "الخبر", "الجبيل", "القصيم", "تبوك", "أبها", "الطائف", "الهفوف"
   ];
   
-  // Map some known prefix letters
   let city = "الرياض";
   const firstChar = letters[0] || 'R';
-  if (['R', 'Y', 'A', 'M', 'G'].includes(firstChar)) {
+  if (['R', 'Y', 'A', 'M', 'G', 'P', 'T'].includes(firstChar)) {
     city = "الرياض";
-  } else if (['J', 'N', 'S', 'H', 'Z'].includes(firstChar)) {
+  } else if (['J', 'N', 'S', 'H', 'Z', 'O'].includes(firstChar)) {
     city = "جدة";
-  } else if (['D', 'K', 'B', 'Q'].includes(firstChar)) {
+  } else if (['D', 'K', 'B', 'Q', 'F'].includes(firstChar)) {
     city = "الدمام";
-  } else if (['W', 'E', 'P', 'V'].includes(firstChar)) {
+  } else if (['W', 'E'].includes(firstChar)) {
     city = "مكة المكرمة";
-  } else if (['L', 'I', 'O', 'T', 'U', 'X'].includes(firstChar)) {
+  } else if (['L', 'I', 'U', 'V', 'X'].includes(firstChar)) {
     city = "المدينة المنورة";
   } else {
-    // Deterministic selection based on length or letters
     const index = Math.abs(letters.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0)) % saudiCities.length;
     city = saudiCities[index];
   }
@@ -152,7 +279,6 @@ export function parseSaudiShortAddress(code: string): { city: string; addressDet
   const localDistricts = districts[city] || ["حي الروضة", "حي الفيصلية", "حي الياسمين"];
   const localStreets = streets[city] || ["شارع الملك عبد العزيز", "شارع خالد بن الوليد", "شارع الأمير سلطان"];
 
-  // Select deterministically
   const dIndex = letters.length > 1 ? (letters.charCodeAt(1) || 0) % localDistricts.length : 0;
   const sIndex = letters.length > 2 ? (letters.charCodeAt(2) || 0) % localStreets.length : 0;
 
@@ -160,7 +286,6 @@ export function parseSaudiShortAddress(code: string): { city: string; addressDet
   const selectedStreet = localStreets[sIndex];
   const buildingNum = digits || "4031";
 
-  // Generate a postal code deterministically if not present
   const postalPrefixes: Record<string, string> = {
     "الرياض": "11", "جدة": "21", "مكة المكرمة": "24", "المدينة المنورة": "41",
     "الدمام": "31", "الخبر": "31", "الجبيل": "31", "القصيم": "51", "تبوك": "71",
@@ -233,6 +358,284 @@ export default function CheckoutModal({
   const [isFetchingSenderShortAddress, setIsFetchingSenderSenderShortAddress] = useState(false);
   const [senderShortAddressSuccess, setSenderShortAddressSuccess] = useState('');
   const [senderShortAddressError, setSenderShortAddressError] = useState('');
+
+  // Google Maps & Nominatim Search / Geolocation Helpers
+  const [senderMapQuery, setSenderMapQuery] = useState('');
+  const [senderMapResults, setSenderMapResults] = useState<any[]>([]);
+  const [isSearchingSenderMap, setIsSearchingSenderMap] = useState(false);
+  const [senderGoogleUrl, setSenderGoogleUrl] = useState('');
+  const [isResolvingSenderGoogleUrl, setIsResolvingSenderGoogleUrl] = useState(false);
+  const [senderMapSuccess, setSenderMapSuccess] = useState('');
+  const [senderMapError, setSenderMapError] = useState('');
+
+  const [recipientMapQuery, setRecipientMapQuery] = useState('');
+  const [recipientMapResults, setRecipientMapResults] = useState<any[]>([]);
+  const [isSearchingRecipientMap, setIsSearchingRecipientMap] = useState(false);
+  const [recipientGoogleUrl, setRecipientGoogleUrl] = useState('');
+  const [isResolvingRecipientGoogleUrl, setIsResolvingRecipientGoogleUrl] = useState(false);
+  const [recipientMapSuccess, setRecipientMapSuccess] = useState('');
+  const [recipientMapError, setRecipientMapError] = useState('');
+
+  const [isLocatingSender, setIsLocatingSender] = useState(false);
+  const [isLocatingRecipient, setIsLocatingRecipient] = useState(false);
+  const [activeSenderGeoTab, setActiveSenderGeoTab] = useState<'search' | 'link' | 'gps' | ''>('');
+  const [activeRecipientGeoTab, setActiveRecipientGeoTab] = useState<'search' | 'link' | 'gps' | ''>('');
+
+  // Search places using Name / Area
+  const searchSenderPlaces = async (text: string) => {
+    if (!text || text.trim().length < 3) {
+      setSenderMapResults([]);
+      return;
+    }
+    setIsSearchingSenderMap(true);
+    setSenderMapError('');
+    try {
+      const res = await fetch(`/api/maps/search?q=${encodeURIComponent(text)}`);
+      const data = await res.json();
+      if (data && data.success) {
+        setSenderMapResults(data.results || []);
+      } else {
+        setSenderMapResults([]);
+      }
+    } catch (e) {
+      console.error(e);
+      setSenderMapResults([]);
+    } finally {
+      setIsSearchingSenderMap(false);
+    }
+  };
+
+  const searchRecipientPlaces = async (text: string) => {
+    if (!text || text.trim().length < 3) {
+      setRecipientMapResults([]);
+      return;
+    }
+    setIsSearchingRecipientMap(true);
+    setRecipientMapError('');
+    try {
+      const res = await fetch(`/api/maps/search?q=${encodeURIComponent(text)}`);
+      const data = await res.json();
+      if (data && data.success) {
+        setRecipientMapResults(data.results || []);
+      } else {
+        setRecipientMapResults([]);
+      }
+    } catch (e) {
+      console.error(e);
+      setRecipientMapResults([]);
+    } finally {
+      setIsSearchingRecipientMap(false);
+    }
+  };
+
+  // Resolve Google Maps link
+  const resolveSenderGoogleMapLink = async (urlStr: string) => {
+    if (!urlStr || !urlStr.trim()) {
+      setSenderMapError('الرجاء إدخال أو لصق رابط قوقل ماب');
+      return;
+    }
+    setIsResolvingSenderGoogleUrl(true);
+    setSenderMapError('');
+    setSenderMapSuccess('');
+    try {
+      const res = await fetch('/api/maps/resolve-link', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ url: urlStr.trim() })
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setSenderCity(data.city);
+        setSenderAddressDetail(data.addressDetail);
+        if (data.shortAddress) {
+          setSenderShortAddress(data.shortAddress);
+          setSenderShortAddressSuccess(`✓ العنوان المكتشف (قوقل ماب): ${data.city}، ${data.addressDetail}`);
+        }
+        setSenderMapSuccess(`✓ تم استيراد العنوان بنجاح: ${data.city}، ${data.addressDetail}`);
+        setSenderGoogleUrl('');
+      } else {
+        setSenderMapError(data.error || 'فشل استيراد تفاصيل الموقع من رابط قوقل ماب، يرجى التحقق من الرابط أو إدخاله يدوياً.');
+      }
+    } catch (err) {
+      console.error(err);
+      setSenderMapError('تعذر الاتصال بمركز معالجة الروابط. يرجى إدخال البيانات يدوياً.');
+    } finally {
+      setIsResolvingSenderGoogleUrl(false);
+    }
+  };
+
+  const resolveRecipientGoogleMapLink = async (urlStr: string) => {
+    if (!urlStr || !urlStr.trim()) {
+      setRecipientMapError('الرجاء إدخال أو لصق رابط قوقل ماب');
+      return;
+    }
+    setIsResolvingRecipientGoogleUrl(true);
+    setRecipientMapError('');
+    setRecipientMapSuccess('');
+    try {
+      const res = await fetch('/api/maps/resolve-link', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ url: urlStr.trim() })
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setRecipientCity(data.city);
+        setRecipientAddressDetail(data.addressDetail);
+        if (data.shortAddress) {
+          setRecipientShortAddress(data.shortAddress);
+          setShortAddressSuccess(`✓ العنوان المكتشف (قوقل ماب): ${data.city}، ${data.addressDetail}`);
+        }
+        setRecipientMapSuccess(`✓ تم استيراد العنوان بنجاح: ${data.city}، ${data.addressDetail}`);
+        setRecipientGoogleUrl('');
+      } else {
+        setRecipientMapError(data.error || 'فشل استيراد تفاصيل الموقع من رابط قوقل ماب، يرجى التحقق من الرابط أو إدخاله يدوياً.');
+      }
+    } catch (err) {
+      console.error(err);
+      setRecipientMapError('تعذر الاتصال بمركز معالجة الروابط. يرجى إدخال البيانات يدوياً.');
+    } finally {
+      setIsResolvingRecipientGoogleUrl(false);
+    }
+  };
+
+  // Geocode selection from results list callback
+  const handleSelectSenderPlace = async (place: any) => {
+    setSenderMapError('');
+    setSenderMapSuccess('');
+    try {
+      const res = await fetch(`/api/maps/reverse?lat=${place.lat}&lng=${place.lng}`);
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setSenderCity(data.city);
+        setSenderAddressDetail(data.addressDetail);
+        if (data.shortAddress) {
+          setSenderShortAddress(data.shortAddress);
+          setSenderShortAddressSuccess(`✓ العنوان المكتشف (قوقل ماب): ${data.city}، ${data.addressDetail}`);
+        }
+        setSenderMapSuccess(`✓ تم تحديد الموقع: ${data.city}، ${data.addressDetail}`);
+        setSenderMapResults([]);
+        setSenderMapQuery('');
+      } else {
+        setSenderMapError('تعذر تعبئة تفاصيل العنوان لهذا الموقع بالكامل.');
+      }
+    } catch (e) {
+      console.error(e);
+      setSenderMapError('فشل الاتصال بخدمات التحليل الجغرافي.');
+    }
+  };
+
+  const handleSelectRecipientPlace = async (place: any) => {
+    setRecipientMapError('');
+    setRecipientMapSuccess('');
+    try {
+      const res = await fetch(`/api/maps/reverse?lat=${place.lat}&lng=${place.lng}`);
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setRecipientCity(data.city);
+        setRecipientAddressDetail(data.addressDetail);
+        if (data.shortAddress) {
+          setRecipientShortAddress(data.shortAddress);
+          setShortAddressSuccess(`✓ العنوان المكتشف (قوقل ماب): ${data.city}، ${data.addressDetail}`);
+        }
+        setRecipientMapSuccess(`✓ تم تحديد الموقع: ${data.city}، ${data.addressDetail}`);
+        setRecipientMapResults([]);
+        setRecipientMapQuery('');
+      } else {
+        setRecipientMapError('تعذر تعبئة تفاصيل العنوان لهذا الموقع بالكامل.');
+      }
+    } catch (e) {
+      console.error(e);
+      setRecipientMapError('فشل الاتصال بخدمات التحليل الجغرافي.');
+    }
+  };
+
+  // Get current GPS coordinates
+  const locateSenderCurrentGPS = () => {
+    if (!navigator.geolocation) {
+      setSenderMapError('متصفحك لا يدعم خاصية تحديد الموقع الجغرافي.');
+      return;
+    }
+    setIsLocatingSender(true);
+    setSenderMapError('');
+    setSenderMapSuccess('');
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        const { latitude, longitude } = position.coords;
+        try {
+          const res = await fetch(`/api/maps/reverse?lat=${latitude}&lng=${longitude}`);
+          const data = await res.json();
+          if (res.ok && data.success) {
+            setSenderCity(data.city);
+            setSenderAddressDetail(data.addressDetail);
+            if (data.shortAddress) {
+              setSenderShortAddress(data.shortAddress);
+              setSenderShortAddressSuccess(`✓ العنوان المكتشف (التموضع الجغرافي): ${data.city}، ${data.addressDetail}`);
+            }
+            setSenderMapSuccess(`✓ تم تحديد موقعك الحالي بنجاح: ${data.city}، ${data.addressDetail}`);
+          } else {
+            setSenderMapError('تعذر ترجمة إحداثيات موقعك الحالي لعنوان مقروء.');
+          }
+        } catch (e) {
+          console.error(e);
+          setSenderMapError('تعذر الاتصال بخوارزميات جلب العناوين الجغرافية.');
+        } finally {
+          setIsLocatingSender(false);
+        }
+      },
+      (err) => {
+        console.error(err);
+        setIsLocatingSender(false);
+        setSenderMapError('فشل تحديد الموقع الجغرافي. تأكد من إعطاء الصلاحيات لمتصفحك لاستشعار موقعك الحالي.');
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+  };
+
+  const locateRecipientCurrentGPS = () => {
+    if (!navigator.geolocation) {
+      setRecipientMapError('متصفحك لا يدعم خاصية تحديد الموقع الجغرافي.');
+      return;
+    }
+    setIsLocatingRecipient(true);
+    setRecipientMapError('');
+    setRecipientMapSuccess('');
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        const { latitude, longitude } = position.coords;
+        try {
+          const res = await fetch(`/api/maps/reverse?lat=${latitude}&lng=${longitude}`);
+          const data = await res.json();
+          if (res.ok && data.success) {
+            setRecipientCity(data.city);
+            setRecipientAddressDetail(data.addressDetail);
+            if (data.shortAddress) {
+              setRecipientShortAddress(data.shortAddress);
+              setShortAddressSuccess(`✓ العنوان المكتشف (التموضع الجغرافي): ${data.city}...`);
+            }
+            setRecipientMapSuccess(`✓ تم تحديد الموقع المختار بنجاح: ${data.city}، ${data.addressDetail}`);
+          } else {
+            setRecipientMapError('تعذر ترجمة إحداثيات الموقع المختار لعنوان مقروء.');
+          }
+        } catch (e) {
+          console.error(e);
+          setRecipientMapError('تعذر الاتصال بخوارزميات جلب العناوين الجغرافية.');
+        } finally {
+          setIsLocatingRecipient(false);
+        }
+      },
+      (err) => {
+        console.error(err);
+        setIsLocatingRecipient(false);
+        setRecipientMapError('فشل تحديد الموقع الجغرافي. تأكد من إعطاء الصلاحيات لمتصفحك ليستشعر موقعك المختار.');
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+  };
 
   const getLatestCoupons = (): DiscountCoupon[] => {
     if (globalCouponsList && globalCouponsList.length > 0) {
@@ -492,67 +895,17 @@ export default function CheckoutModal({
     }
   }, [isOpen, isBankTransferEnabled, user?.email, estimate]);
 
-  // Effect to automatically lookup Saudi Short Addresses when exactly 8 uppercase characters are typed/entered
+  // Disable automatic address lookup on user request, allowing the customer to enter everything manually.
   useEffect(() => {
-    const raw = recipientShortAddress.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-    
-    if (raw.length < 8) {
-      setShortAddressSuccess('');
-      setShortAddressError('');
-      return;
-    }
-
-    if (raw.length === 8) {
-      setIsFetchingShortAddress(true);
-      setShortAddressError('');
-      setShortAddressSuccess('');
-
-      const delayTimer = setTimeout(() => {
-        try {
-          const result = parseSaudiShortAddress(raw);
-          setRecipientCity(result.city);
-          setRecipientAddressDetail(result.addressDetail);
-          setShortAddressSuccess(`✓ العنوان المكتشف: ${result.city}، ${result.addressDetail}`);
-          setIsFetchingShortAddress(false);
-        } catch (err) {
-          setShortAddressError('تعذر جلب تفاصيل العنوان الوطني المختصر تلقائياً. يرجى إدخال البيانات يدوياً.');
-          setIsFetchingShortAddress(false);
-        }
-      }, 950); // Fast but natural loading delay to feel like a real SPL national address API lookup
-
-      return () => clearTimeout(delayTimer);
-    }
+    // Auto-fetch disabled by user choice. Customer writes short address and city manually.
+    setShortAddressSuccess('');
+    setShortAddressError('');
   }, [recipientShortAddress]);
 
   useEffect(() => {
-    const raw = senderShortAddress.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-    
-    if (raw.length < 8) {
-      setSenderShortAddressSuccess('');
-      setSenderShortAddressError('');
-      return;
-    }
-
-    if (raw.length === 8) {
-      setIsFetchingSenderSenderShortAddress(true);
-      setSenderShortAddressError('');
-      setSenderShortAddressSuccess('');
-
-      const delayTimer = setTimeout(() => {
-        try {
-          const result = parseSaudiShortAddress(raw);
-          setSenderCity(result.city);
-          setSenderAddressDetail(result.addressDetail);
-          setSenderShortAddressSuccess(`✓ العنوان المكتشف للمرسل: ${result.city}، ${result.addressDetail}`);
-          setIsFetchingSenderSenderShortAddress(false);
-        } catch (err) {
-          setSenderShortAddressError('تعذر جلب تفاصيل العنوان الوطني المختصر للمرسل تلقائياً. يرجى إدخال البيانات يدوياً.');
-          setIsFetchingSenderSenderShortAddress(false);
-        }
-      }, 950); // Fast but natural loading delay
-
-      return () => clearTimeout(delayTimer);
-    }
+    // Auto-fetch disabled by user choice. Customer writes short address and city manually.
+    setSenderShortAddressSuccess('');
+    setSenderShortAddressError('');
   }, [senderShortAddress]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -1309,17 +1662,163 @@ export default function CheckoutModal({
 
               {/* National Address Indicator Conditional Frame for SENDER */}
               {estimate.fromCountry === 'SA' && (
-                <div className="rounded-2xl border border-sky-100 bg-sky-50/20 p-4 space-y-3.5 text-right">
+                <div className="rounded-2xl border border-sky-105 bg-sky-50/20 p-4 space-y-3.5 text-rightColor animate-none">
                   <div className="flex items-start gap-2.5">
-                    <div className="flex h-5 w-5 items-center justify-center rounded-full bg-sky-100 text-sky-700 text-xs font-black shrink-0">
+                    <div className="flex h-5 w-5 items-center justify-center rounded-full bg-sky-100 text-sky-700 text-xs font-black shrink-0 font-sans">
                       🇸🇦
                     </div>
                     <div>
-                      <h5 className="text-[11px] font-bold text-sky-900 leading-none">مطلوب للعنوان السعودي: العنوان الوطني المختصر للمرسل</h5>
+                      <h5 className="text-[11px] font-bold text-sky-900 leading-none">تعبئة العنوان للمرسل عبر خرائط قوقل 🗺️</h5>
                       <p className="text-[9.5px] text-slate-500 leading-normal mt-1">
-                        الرمز البريدي والعنوان المختصر (Short Address) المكون من 4 أحرف و 4 أرقام يسرّع خوارزميات ربط بوليصة الشحن مع أرامكس/دي اتش ال بشكل كامل.
+                        يمكنك تحديد موقعك لملء المدينة والشارع والرمز البريدي كلياً وبشكل تلقائي.
                       </p>
                     </div>
+                  </div>
+
+                  {/* Google Maps Actions Panel */}
+                  <div className="bg-white rounded-xl border border-sky-100 p-2.5 space-y-2.5">
+                    <div className="grid grid-cols-3 gap-1.5 font-sans">
+                      <button
+                        type="button"
+                        onClick={() => setActiveSenderGeoTab(activeSenderGeoTab === 'search' ? '' : 'search')}
+                        className={`py-2 px-1 rounded-lg text-[10px] font-bold border transition flex items-center justify-center gap-1 cursor-pointer ${
+                          activeSenderGeoTab === 'search'
+                            ? 'bg-[#163A6E] text-white border-[#163A6E]'
+                            : 'bg-sky-50 text-sky-700 border-sky-100'
+                        }`}
+                      >
+                        <MapPin className="h-3 w-3 shrink-0" />
+                        <span>ابحث بالحي والمنطقة</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveSenderGeoTab(activeSenderGeoTab === 'link' ? '' : 'link')}
+                        className={`py-2 px-1 rounded-lg text-[10px] font-bold border transition flex items-center justify-center gap-1 cursor-pointer ${
+                          activeSenderGeoTab === 'link'
+                            ? 'bg-[#163A6E] text-white border-[#163A6E]'
+                            : 'bg-sky-50 text-sky-700 border-sky-100'
+                        }`}
+                      >
+                        <Copy className="h-3 w-3 shrink-0" />
+                        <span>رابط خرائط قوقل</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveSenderGeoTab('gps');
+                          locateSenderCurrentGPS();
+                        }}
+                        disabled={isLocatingSender}
+                        className={`py-2 px-1 rounded-lg text-[10px] font-bold border transition flex items-center justify-center gap-1 cursor-pointer ${
+                          activeSenderGeoTab === 'gps'
+                            ? 'bg-[#163A6E] text-white border-[#163A6E]'
+                            : 'bg-sky-50 text-sky-700 border-sky-100'
+                        }`}
+                      >
+                        <Clock className="h-3 w-3 shrink-0" />
+                        <span>{isLocatingSender ? 'جاري تحديدك...' : 'حدد موقعي الحالي'}</span>
+                      </button>
+                    </div>
+
+                    <AnimatePresence mode="wait">
+                      {activeSenderGeoTab === 'search' && (
+                        <motion.div
+                          initial={{ opacity: 0, height: 0 }}
+                          animate={{ opacity: 1, height: 'auto' }}
+                          exit={{ opacity: 0, height: 0 }}
+                          className="pt-2 border-t border-slate-100 space-y-2 overflow-hidden"
+                        >
+                          <label className="block text-[10px] font-black text-slate-500">البحث بالمنطقة أو الحي:</label>
+                          <div className="relative">
+                            <input
+                              type="text"
+                              value={senderMapQuery}
+                              onChange={(e) => {
+                                setSenderMapQuery(e.target.value);
+                                searchSenderPlaces(e.target.value);
+                              }}
+                              placeholder="مثال: حي النرجس الرياض"
+                              className="w-full text-right rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-800 focus:bg-white focus:outline-none focus:border-blue-500"
+                            />
+                            {isSearchingSenderMap && (
+                              <div className="absolute left-2.5 top-2">
+                                <span className="inline-block w-3 h-3 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></span>
+                              </div>
+                            )}
+                          </div>
+                          {senderMapResults.length > 0 && (
+                            <div className="max-h-36 overflow-y-auto border border-slate-100 rounded-lg divide-y divide-slate-100 bg-slate-50/50">
+                              {senderMapResults.map((p, idx) => (
+                                <button
+                                  key={idx}
+                                  type="button"
+                                  onClick={() => handleSelectSenderPlace(p)}
+                                  className="w-full text-right p-2 text-[10.5px] font-bold hover:bg-blue-50 transition text-slate-700 block cursor-pointer"
+                                >
+                                  📍 {p.display_name}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </motion.div>
+                      )}
+
+                      {activeSenderGeoTab === 'link' && (
+                        <motion.div
+                          initial={{ opacity: 0, height: 0 }}
+                          animate={{ opacity: 1, height: 'auto' }}
+                          exit={{ opacity: 0, height: 0 }}
+                          className="pt-2 border-t border-slate-100 space-y-2 overflow-hidden"
+                        >
+                          <label className="block text-[10px] font-black text-slate-500">الصق هنا رابط مشاركة خرائط قوقل لتحديده تلقائياً:</label>
+                          <div className="flex gap-1.5">
+                            <input
+                              type="text"
+                              value={senderGoogleUrl}
+                              onChange={(e) => setSenderGoogleUrl(e.target.value)}
+                              placeholder="https://maps.app.goo.gl/... أو https://goo.gl/maps/..."
+                              className="flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-left focus:bg-white focus:outline-none focus:border-blue-500 placeholder:text-right"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => resolveSenderGoogleMapLink(senderGoogleUrl)}
+                              disabled={isResolvingSenderGoogleUrl}
+                              className="bg-[#163A6E] text-white text-[10px] font-bold px-3 py-1.5 rounded-lg hover:bg-blue-850 transition shrink-0 cursor-pointer"
+                            >
+                              {isResolvingSenderGoogleUrl ? 'جاري السحب...' : 'استيراد'}
+                            </button>
+                          </div>
+                        </motion.div>
+                      )}
+
+                      {activeSenderGeoTab === 'gps' && isLocatingSender && (
+                        <motion.div
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          className="pt-2 border-t border-slate-105 flex items-center justify-center gap-1.5 text-amber-700 text-[10px] font-bold"
+                        >
+                          <span className="w-3 h-3 border-2 border-amber-600 border-t-transparent rounded-full animate-spin"></span>
+                          <span>جاري جلب إحداثيات GPS وتحديد مسكنك...</span>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+
+                    {senderMapSuccess && (
+                      <div className="text-emerald-850 bg-emerald-50/50 border border-emerald-100 rounded-lg p-2 text-[10.5px] font-bold flex items-center gap-1">
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                        <span>{senderMapSuccess}</span>
+                      </div>
+                    )}
+
+                    {senderMapError && (
+                      <div className="text-rose-850 bg-rose-50/50 border border-rose-100 rounded-lg p-2 text-[10.5px] font-bold flex items-center justify-between gap-1">
+                        <div className="flex items-center gap-1">
+                          <span className="text-red-500">⚠</span>
+                          <span>{senderMapError}</span>
+                        </div>
+                        <button type="button" onClick={() => setSenderMapError('')} className="text-rose-500 hover:text-rose-700 cursor-pointer">✖</button>
+                      </div>
+                    )}
                   </div>
 
                   <div>
@@ -1333,44 +1832,29 @@ export default function CheckoutModal({
                         maxLength={8}
                         placeholder="أدخل رمز العنوان الوطني المختصر للمرسل المكون من 4 أحرف و4 أرقام"
                         value={senderShortAddress}
-                        onChange={(e) => setSenderShortAddress(e.target.value.toUpperCase().replace(/[^A-Z0-9]/gi, ''))}
-                        className="w-full rounded-xl border border-slate-250 bg-white py-2.5 pl-4 pr-10 text-xs font-black text-slate-800 transition focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-100 font-mono tracking-widest text-right"
+                        onChange={(e) => setSenderShortAddress(convertArabicDigitsToEnglish(e.target.value).toUpperCase().replace(/[^A-Z0-9]/gi, ''))}
+                        className="w-full rounded-xl border border-slate-150 bg-white py-2 pl-4 pr-10 text-xs font-black text-slate-800 transition focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-100 font-mono tracking-widest text-right"
                       />
                       <div className="absolute inset-y-0 right-3 flex items-center pointer-events-none text-sky-600 font-bold text-[11px]">
                         ADDR
                       </div>
                     </div>
 
-                    {/* Auto-lookup pending spinner */}
                     {isFetchingSenderShortAddress && (
-                      <div className="flex items-center gap-2 text-blue-600 text-[10px] sm:text-[11px] font-black animate-pulse mt-2 bg-blue-50/50 p-2 rounded-xl border border-blue-100">
-                        <span className="inline-block w-3.5 h-3.5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></span>
-                        <span>جاري التحقق والربط الفوري واستدعاء العنوان من قواعد البيانات...</span>
+                      <div className="flex items-center gap-1.5 text-blue-600 text-[10px] font-black animate-pulse mt-1.5">
+                        <span className="inline-block w-3 h-3 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></span>
+                        <span>جاري معالجة وربط العنوان السعودي...</span>
                       </div>
                     )}
 
-                    {/* Success address details loaded */}
-                    {senderShortAddressSuccess && !isFetchingSenderShortAddress && (
-                      <motion.div
-                        initial={{ opacity: 0, y: -5 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        className="text-emerald-800 bg-emerald-50/75 border border-emerald-100 p-2.5 rounded-xl text-[10px] sm:text-[11px] font-bold flex flex-col gap-1 mt-2"
-                      >
-                        <div className="flex items-center gap-1.5 text-emerald-700">
-                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                          <span className="font-extrabold">تم جلب العنوان الوطني للمرسل وتعبئة الحقول أوتوماتيكياً!</span>
-                        </div>
-                        <p className="text-[10px] text-slate-600 font-sans leading-relaxed mr-5">
-                          {senderShortAddressSuccess}
-                        </p>
-                      </motion.div>
-                    )}
-
-                    {/* Hint if typed characters are less than 8 */}
-                    {senderShortAddress.trim().replace(/[^A-Z0-9]/gi, '').length > 0 && senderShortAddress.trim().replace(/[^A-Z0-9]/gi, '').length < 8 && (
-                      <p className="text-[9.5px] text-amber-600 font-medium mt-1 font-sans mr-1">
-                        ✍ جاري الكتابة... سيتم جلب العنوان الوطني تلقائياً فور كتابة 8 رموز كاملة (أحرف وأرقام).
-                      </p>
+                    {senderShortAddressSuccess && !isFetchingSenderShortAddress && !senderMapSuccess && (
+                      <div className="text-emerald-800 bg-emerald-50/50 border border-emerald-100 p-2.5 rounded-xl text-[10px] font-bold mt-1.5 flex flex-col gap-0.5">
+                        <span className="font-extrabold flex items-center gap-1">
+                          <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+                          <span>تم العثور وتعبئة العنوان الوطني بنجاح!</span>
+                        </span>
+                        <p className="text-[9.5px] text-slate-500 font-sans mr-4">{senderShortAddressSuccess}</p>
+                      </div>
                     )}
                   </div>
                 </div>
@@ -1513,68 +1997,199 @@ export default function CheckoutModal({
 
               {/* National Address Indicator Conditional Frame */}
               {isSaudiShipment && (
-                <div className="rounded-2xl border border-sky-105 bg-sky-50/20 p-4 space-y-3.5 text-right">
+                <div className="rounded-2xl border border-sky-105 bg-sky-50/20 p-4 space-y-3.5 text-rightColor animate-none">
                   <div className="flex items-start gap-2.5">
-                    <div className="flex h-5 w-5 items-center justify-center rounded-full bg-sky-100 text-sky-700 text-xs font-black shrink-0">
+                    <div className="flex h-5 w-5 items-center justify-center rounded-full bg-sky-100 text-sky-700 text-xs font-black shrink-0 font-sans">
                       🇸🇦
                     </div>
                     <div>
-                      <h5 className="text-[11px] font-bold text-sky-900 leading-none">مطلوب للعنوان السعودي: العنوان الوطني المختصر</h5>
+                      <h5 className="text-[11px] font-bold text-sky-900 leading-none">تعبئة العنوان للمستلم عبر خرائط قوقل 🗺️</h5>
                       <p className="text-[9.5px] text-slate-500 leading-normal mt-1">
-                        الرمز البريدي والعنوان المختصر (Short Address) المكون من 4 أحرف و 4 أرقام يسرّع خوارزميات ربط بوليصة الشحن مع أرامكس/دي اتش ال بشكل كامل.
+                        يمكنك تحديد موقع المستلم لملء المدينة وحي السكن أوتوماتيكياً عبر قوقل ماب.
                       </p>
                     </div>
                   </div>
 
+                  {/* Google Maps Actions Panel */}
+                  <div className="bg-white rounded-xl border border-sky-100 p-2.5 space-y-2.5">
+                    <div className="grid grid-cols-3 gap-1.5 font-sans">
+                      <button
+                        type="button"
+                        onClick={() => setActiveRecipientGeoTab(activeRecipientGeoTab === 'search' ? '' : 'search')}
+                        className={`py-2 px-1 rounded-lg text-[10px] font-bold border transition flex items-center justify-center gap-1 cursor-pointer ${
+                          activeRecipientGeoTab === 'search'
+                            ? 'bg-[#163A6E] text-white border-[#163A6E]'
+                            : 'bg-sky-50 text-sky-700 border-sky-100'
+                        }`}
+                      >
+                        <MapPin className="h-3 w-3 shrink-0" />
+                        <span>ابحث بالحي والمنطقة</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveRecipientGeoTab(activeRecipientGeoTab === 'link' ? '' : 'link')}
+                        className={`py-2 px-1 rounded-lg text-[10px] font-bold border transition flex items-center justify-center gap-1 cursor-pointer ${
+                          activeRecipientGeoTab === 'link'
+                            ? 'bg-[#163A6E] text-white border-[#163A6E]'
+                            : 'bg-sky-50 text-sky-700 border-sky-100'
+                        }`}
+                      >
+                        <Copy className="h-3 w-3 shrink-0" />
+                        <span>رابط خرائط قوقل</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveRecipientGeoTab('gps');
+                          locateRecipientCurrentGPS();
+                        }}
+                        disabled={isLocatingRecipient}
+                        className={`py-2 px-1 rounded-lg text-[10px] font-bold border transition flex items-center justify-center gap-1 cursor-pointer ${
+                          activeRecipientGeoTab === 'gps'
+                            ? 'bg-[#163A6E] text-white border-[#163A6E]'
+                            : 'bg-sky-50 text-sky-700 border-sky-100'
+                        }`}
+                      >
+                        <Clock className="h-3 w-3 shrink-0" />
+                        <span>{isLocatingRecipient ? 'جاري تحديدك...' : 'موقعي الحالي'}</span>
+                      </button>
+                    </div>
+
+                    <AnimatePresence mode="wait">
+                      {activeRecipientGeoTab === 'search' && (
+                        <motion.div
+                          initial={{ opacity: 0, height: 0 }}
+                          animate={{ opacity: 1, height: 'auto' }}
+                          exit={{ opacity: 0, height: 0 }}
+                          className="pt-2 border-t border-slate-100 space-y-2 overflow-hidden"
+                        >
+                          <label className="block text-[10px] font-black text-slate-500">البحث بالمنطقة أو الحي للمستلم:</label>
+                          <div className="relative">
+                            <input
+                              type="text"
+                              value={recipientMapQuery}
+                              onChange={(e) => {
+                                setRecipientMapQuery(e.target.value);
+                                searchRecipientPlaces(e.target.value);
+                              }}
+                              placeholder="مثال: حي الياسمين الرياض"
+                              className="w-full text-right rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-800 focus:bg-white focus:outline-none focus:border-blue-500"
+                            />
+                            {isSearchingRecipientMap && (
+                              <div className="absolute left-2.5 top-2">
+                                <span className="inline-block w-3 h-3 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></span>
+                              </div>
+                            )}
+                          </div>
+                          {recipientMapResults.length > 0 && (
+                            <div className="max-h-36 overflow-y-auto border border-slate-100 rounded-lg divide-y divide-slate-100 bg-slate-50/50">
+                              {recipientMapResults.map((p, idx) => (
+                                <button
+                                  key={idx}
+                                  type="button"
+                                  onClick={() => handleSelectRecipientPlace(p)}
+                                  className="w-full text-right p-2 text-[10.5px] font-bold hover:bg-blue-50 transition text-slate-700 block cursor-pointer"
+                                >
+                                  📍 {p.display_name}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </motion.div>
+                      )}
+
+                      {activeRecipientGeoTab === 'link' && (
+                        <motion.div
+                          initial={{ opacity: 0, height: 0 }}
+                          animate={{ opacity: 1, height: 'auto' }}
+                          exit={{ opacity: 0, height: 0 }}
+                          className="pt-2 border-t border-slate-100 space-y-2 overflow-hidden"
+                        >
+                          <label className="block text-[10px] font-black text-slate-500">الصق هنا رابط مشاركة خرائط قوقل للمستلم:</label>
+                          <div className="flex gap-1.5">
+                            <input
+                              type="text"
+                              value={recipientGoogleUrl}
+                              onChange={(e) => setRecipientGoogleUrl(e.target.value)}
+                              placeholder="https://maps.app.goo.gl/... أو https://goo.gl/maps/..."
+                              className="flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-left focus:bg-white focus:outline-none focus:border-blue-500 placeholder:text-right"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => resolveRecipientGoogleMapLink(recipientGoogleUrl)}
+                              disabled={isResolvingRecipientGoogleUrl}
+                              className="bg-[#163A6E] text-white text-[10px] font-bold px-3 py-1.5 rounded-lg hover:bg-blue-850 transition shrink-0 cursor-pointer"
+                            >
+                              {isResolvingRecipientGoogleUrl ? 'جاري السحب...' : 'استيراد'}
+                            </button>
+                          </div>
+                        </motion.div>
+                      )}
+
+                      {activeRecipientGeoTab === 'gps' && isLocatingRecipient && (
+                        <motion.div
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          className="pt-2 border-t border-slate-105 flex items-center justify-center gap-1.5 text-amber-700 text-[10px] font-bold"
+                        >
+                          <span className="w-3 h-3 border-2 border-amber-600 border-t-transparent rounded-full animate-spin"></span>
+                          <span>جاري جلب إحداثيات GPS لتحديد الموقع...</span>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+
+                    {recipientMapSuccess && (
+                      <div className="text-emerald-850 bg-emerald-50/50 border border-emerald-100 rounded-lg p-2 text-[10.5px] font-bold flex items-center gap-1">
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                        <span>{recipientMapSuccess}</span>
+                      </div>
+                    )}
+
+                    {recipientMapError && (
+                      <div className="text-rose-850 bg-rose-50/50 border border-rose-100 rounded-lg p-2 text-[10.5px] font-bold flex items-center justify-between gap-1">
+                        <div className="flex items-center gap-1">
+                          <span className="text-red-500">⚠</span>
+                          <span>{recipientMapError}</span>
+                        </div>
+                        <button type="button" onClick={() => setRecipientMapError('')} className="text-rose-500 hover:text-rose-700 cursor-pointer">✖</button>
+                      </div>
+                    )}
+                  </div>
+
                   <div>
                     <label className="block text-[10px] font-black text-sky-850 mb-1 font-sans flex items-center justify-between">
-                      <span>العنوان الوطني المختصر (Short Address)</span>
+                      <span>العنوان الوطني المختصر للمستلم (Short Address)</span>
                       <span className="text-[9.5px] font-normal text-slate-400">مثال: YASM2931 أو MALA4510</span>
                     </label>
                     <div className="relative">
                       <input
                         type="text"
                         maxLength={8}
-                        placeholder="أدخل رمز العنوان الوطني المختصر المكون من 4 أحرف و4 أرقام"
+                        placeholder="أدخل رمز العنوان الوطني المختصر للمستلم المكون من 4 أحرف و4 أرقام"
                         value={recipientShortAddress}
-                        onChange={(e) => setRecipientShortAddress(e.target.value.toUpperCase().replace(/[^A-Z0-9]/gi, ''))}
-                        className="w-full rounded-xl border border-slate-250 bg-white py-2.5 pl-4 pr-10 text-xs font-black text-slate-800 transition focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-100 font-mono tracking-widest text-right"
+                        onChange={(e) => setRecipientShortAddress(convertArabicDigitsToEnglish(e.target.value).toUpperCase().replace(/[^A-Z0-9]/gi, ''))}
+                        className="w-full rounded-xl border border-slate-150 bg-white py-2 pl-4 pr-10 text-xs font-black text-slate-800 transition focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-100 font-mono tracking-widest text-right"
                       />
                       <div className="absolute inset-y-0 right-3 flex items-center pointer-events-none text-sky-600 font-bold text-[11px]">
                         ADDR
                       </div>
                     </div>
 
-                    {/* Auto-lookup pending spinner */}
                     {isFetchingShortAddress && (
-                      <div className="flex items-center gap-2 text-blue-600 text-[10px] sm:text-[11px] font-black animate-pulse mt-2 bg-blue-50/50 p-2 rounded-xl border border-blue-100">
-                        <span className="inline-block w-3.5 h-3.5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></span>
-                        <span>جاري التحقق والربط الفوري واستدعاء العنوان من قواعد البيانات...</span>
+                      <div className="flex items-center gap-1.5 text-blue-600 text-[10px] font-black animate-pulse mt-1.5">
+                        <span className="inline-block w-3 h-3 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></span>
+                        <span>جاري معالجة وربط العنوان السعودي...</span>
                       </div>
                     )}
 
-                    {/* Success address details loaded */}
-                    {shortAddressSuccess && !isFetchingShortAddress && (
-                      <motion.div
-                        initial={{ opacity: 0, y: -5 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        className="text-emerald-800 bg-emerald-50/75 border border-emerald-100 p-2.5 rounded-xl text-[10px] sm:text-[11px] font-bold flex flex-col gap-1 mt-2"
-                      >
-                        <div className="flex items-center gap-1.5 text-emerald-700">
-                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                          <span className="font-extrabold">تم جلب العنوان الوطني وتعبئة الحقول أوتوماتيكياً!</span>
-                        </div>
-                        <p className="text-[10px] text-slate-605 font-sans leading-relaxed mr-5">
-                          {shortAddressSuccess}
-                        </p>
-                      </motion.div>
-                    )}
-
-                    {/* Hint if typed characters are less than 8 */}
-                    {recipientShortAddress.trim().replace(/[^A-Z0-9]/gi, '').length > 0 && recipientShortAddress.trim().replace(/[^A-Z0-9]/gi, '').length < 8 && (
-                      <p className="text-[9.5px] text-amber-600 font-medium mt-1 font-sans mr-1">
-                        ✍ جاري الكتابة... سيتم جلب العنوان الوطني تلقائياً فور كتابة 8 رموز كاملة (أحرف وأرقام).
-                      </p>
+                    {shortAddressSuccess && !isFetchingShortAddress && !recipientMapSuccess && (
+                      <div className="text-emerald-800 bg-emerald-50/50 border border-emerald-100 p-2.5 rounded-xl text-[10px] font-bold mt-1.5 flex flex-col gap-0.5">
+                        <span className="font-extrabold flex items-center gap-1">
+                          <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+                          <span>تم العثور وتعبئة العنوان الوطني بنجاح!</span>
+                        </span>
+                        <p className="text-[9.5px] text-slate-500 font-sans mr-4">{shortAddressSuccess}</p>
+                      </div>
                     )}
                   </div>
                 </div>

@@ -198,6 +198,9 @@ export default function App() {
   });
 
   const [isDbConnected, setIsDbConnected] = useState(false);
+  const [isFirestoreQuotaExceeded, setIsFirestoreQuotaExceeded] = useState(() => {
+    return localStorage.getItem('shipgate_firestore_quota_exceeded') === 'true';
+  });
   const [isSyncDiagnosticsOpen, setIsSyncDiagnosticsOpen] = useState(false);
 
   // Initialize direct client-side Firestore for direct cross-device real-time sync (e.g. on GitHub Pages)
@@ -261,6 +264,9 @@ export default function App() {
         if (data.shipgate_oto_api_key !== undefined) {
           setOtoApiKey(data.shipgate_oto_api_key);
         }
+        if (data.shipgate_spl_national_address_api_key !== undefined) {
+          setSplNationalAddressApiKey(data.shipgate_spl_national_address_api_key);
+        }
         if (data.shipgate_oto_enabled !== undefined) {
           setOtoEnabled(data.shipgate_oto_enabled === 'true' || data.shipgate_oto_enabled === true);
         }
@@ -286,6 +292,10 @@ export default function App() {
         if (data.shipgate_hero_feature_1) setHeroFeature1(data.shipgate_hero_feature_1);
         if (data.shipgate_hero_feature_2) setHeroFeature2(data.shipgate_hero_feature_2);
         if (data.shipgate_hero_feature_3) setHeroFeature3(data.shipgate_hero_feature_3);
+        if (data.shipgate_hero_stat_1_number) setHeroStat1Number(data.shipgate_hero_stat_1_number);
+        if (data.shipgate_hero_stat_1_label) setHeroStat1Label(data.shipgate_hero_stat_1_label);
+        if (data.shipgate_hero_stat_2_number) setHeroStat2Number(data.shipgate_hero_stat_2_number);
+        if (data.shipgate_hero_stat_2_label) setHeroStat2Label(data.shipgate_hero_stat_2_label);
 
         if (data.shipgate_footer_col1_title) setFooterCol1Title(data.shipgate_footer_col1_title);
         if (data.shipgate_footer_col1_desc) setFooterCol1Desc(data.shipgate_footer_col1_desc);
@@ -431,6 +441,7 @@ export default function App() {
           shipgate_card_payment_enabled: isCardPaymentEnabled,
           shipgate_wallet_payment_enabled: isWalletPaymentEnabled,
           shipgate_oto_api_key: otoApiKey,
+          shipgate_spl_national_address_api_key: splNationalAddressApiKey,
           shipgate_oto_enabled: otoEnabled,
           shipgate_oto_markup_type: otoMarkupType,
           shipgate_oto_markup_value: otoMarkupValue,
@@ -517,14 +528,20 @@ export default function App() {
       // and static deployments (like GitHub Pages/Vercel) without any Node.js proxy needed!
       // We directly use setDoc with { merge: true } which merges properties on the field level,
       // avoiding duplicate Firestore reads, decreasing write latency, and bypassing read permission checks.
-      if (clientDbRef.current) {
+      if (clientDbRef.current && !isFirestoreQuotaExceeded) {
         const clientDb = clientDbRef.current;
         setDoc(doc(clientDb, "config", "sharedStore"), payload, { merge: true })
           .then(() => {
             console.log("Direct client-side Firestore sync updated successfully with keys:", Object.keys(payload));
           })
-          .catch((fsErr) => {
+          .catch((fsErr: any) => {
             console.error("Direct client-side Firestore merge write failed:", fsErr);
+            const errStr = String(fsErr).toLowerCase();
+            if (errStr.includes("resource_exhausted") || errStr.includes("quota") || errStr.includes("limit") || fsErr?.code === "resource-exhausted" || fsErr?.code === 8) {
+              console.warn("Firestore Quota writing Limit reached today. Disabling further client-side Firestore requests and operating in high-performance Express memory backup mode.");
+              setIsFirestoreQuotaExceeded(true);
+              localStorage.setItem('shipgate_firestore_quota_exceeded', 'true');
+            }
           });
       }
       
@@ -586,6 +603,25 @@ export default function App() {
   useEffect(() => {
     let unsubscribe: () => void = () => {};
 
+    if (isFirestoreQuotaExceeded) {
+      console.log("[ShipGate Secure] Firestore Quota Exceeded flag is active. Operating in maximum performance memory mode and loading config via secure Express endpoint.");
+      setIsDbConnected(false);
+      fetch('/api/data')
+        .then((res) => {
+          if (!res.ok) throw new Error('Express API returned status 500/404');
+          return res.json();
+        })
+        .then((data) => {
+          applyServerData(data);
+          setServerDataLoaded(true);
+        })
+        .catch((err) => {
+          console.error("Express check fallback failed:", err);
+          setServerDataLoaded(true);
+        });
+      return;
+    }
+
     if (clientDbRef.current) {
       console.log("Setting up real-time onSnapshot listener on Google Cloud Firestore (config/sharedStore)...");
       const clientDb = clientDbRef.current;
@@ -598,9 +634,15 @@ export default function App() {
           console.log("Firestore real-time listener connected, but document config/sharedStore is currently empty.");
         }
         setServerDataLoaded(true);
-      }, (error) => {
+      }, (error: any) => {
         console.error("Real-time onSnapshot failed:", error);
         setIsDbConnected(false);
+        const errStr = String(error).toLowerCase();
+        if (errStr.includes("resource_exhausted") || errStr.includes("quota") || errStr.includes("limit") || error?.code === "resource-exhausted" || error?.code === 8) {
+          console.warn("Firestore snapshot listener failed due to quota limit. Falling back to Express API.");
+          setIsFirestoreQuotaExceeded(true);
+          localStorage.setItem('shipgate_firestore_quota_exceeded', 'true');
+        }
         // Fallback to Express retrieve
         fetch('/api/data')
           .then(res => res.json())
@@ -634,7 +676,7 @@ export default function App() {
     return () => {
       unsubscribe();
     };
-  }, []);
+  }, [isFirestoreQuotaExceeded]);
 
   // Persists notification options
   useEffect(() => {
@@ -673,6 +715,10 @@ export default function App() {
     return localStorage.getItem('shipgate_oto_api_key') || '';
   });
 
+  const [splNationalAddressApiKey, setSplNationalAddressApiKey] = useState<string>(() => {
+    return localStorage.getItem('shipgate_spl_national_address_api_key') || '';
+  });
+
   const [otoEnabled, setOtoEnabled] = useState<boolean>(() => {
     const saved = localStorage.getItem('shipgate_oto_enabled');
     return saved !== null ? saved === 'true' : false;
@@ -691,6 +737,11 @@ export default function App() {
     localStorage.setItem('shipgate_oto_api_key', otoApiKey);
     if (serverDataLoaded) saveKeyToServer('shipgate_oto_api_key', otoApiKey);
   }, [otoApiKey, serverDataLoaded]);
+
+  useEffect(() => {
+    localStorage.setItem('shipgate_spl_national_address_api_key', splNationalAddressApiKey);
+    if (serverDataLoaded) saveKeyToServer('shipgate_spl_national_address_api_key', splNationalAddressApiKey);
+  }, [splNationalAddressApiKey, serverDataLoaded]);
 
   useEffect(() => {
     localStorage.setItem('shipgate_oto_enabled', String(otoEnabled));
@@ -879,109 +930,35 @@ export default function App() {
       return processed;
     };
 
-    if (!otoApiKey || !otoApiKey.trim()) {
-      console.log("OTO API key is empty inside App.tsx. Calling backend proxy for simulated rates.");
-      try {
-        const responseList = await fetch('/api/oto/rates', {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({
-            sender_city: englishOrigin,
-            delivery_city: englishDestination,
-            weight: Number(params.weight || 1),
-            length: Number(params.length || 10),
-            width: Number(params.width || 10),
-            height: Number(params.height || 10),
-            sender_country: params.sender_country || "SA",
-            delivery_country: params.delivery_country || "SA",
-            apiKey: ""
-          })
-        });
-
-        if (responseList.ok) {
-          const proxyData = await responseList.json();
-          if (proxyData.success && Array.isArray(proxyData.results)) {
-            return processSubCarrierRates(proxyData.results);
-          }
-        }
-      } catch (proxyErr) {
-        console.error("Express proxy OTO fallback query also failed:", proxyErr);
-      }
-      return [];
-    }
-
-    const payload = {
-      sender_city: englishOrigin,
-      sender_country: params.sender_country || "SA",
-      delivery_city: englishDestination,
-      delivery_country: params.delivery_country || "SA",
-      weight: Number(params.weight || 1),
-      payment_method: "paid",
-      amount: 100,
-      dimensions: {
-        length: Number(params.length || 10),
-        width: Number(params.width || 10),
-        height: Number(params.height || 10)
-      }
-    };
-
     try {
-      console.log(`[App.tsx/fetchOTORates] Sending direct API request to TryOTO.com`);
-      const response = await fetch('https://api.tryoto.com/rest/v2/checkOTODeliveryFee', {
+      console.log("Calling secure backend proxy for OTO rates.");
+      const responseList = await fetch('/api/oto/rates', {
         method: "POST",
         headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${otoApiKey.trim()}`
+          "Content-Type": "application/json"
         },
-        body: JSON.stringify(payload)
+        body: JSON.stringify({
+          sender_city: englishOrigin,
+          delivery_city: englishDestination,
+          weight: Number(params.weight || 1),
+          length: Number(params.length || 10),
+          width: Number(params.width || 10),
+          height: Number(params.height || 10),
+          sender_country: params.sender_country || "SA",
+          delivery_country: params.delivery_country || "SA"
+        })
       });
 
-      if (!response.ok) {
-        throw new Error(`Direct OTO API error with status ${response.status}`);
-      }
-
-      const data = await response.json();
-      let ratesList: any[] = [];
-      if (data && data.results && Array.isArray(data.results)) {
-        ratesList = data.results;
-      } else if (data && data.rates && Array.isArray(data.rates)) {
-        ratesList = data.rates;
-      }
-
-      return processSubCarrierRates(ratesList);
-
-    } catch (err: any) {
-      console.warn("Direct TryOTO API query failed or CORS blocked. Utilizing local express proxy as fallback route:", err.message);
-      try {
-        const responseList = await fetch('/api/oto/rates', {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({
-            sender_city: englishOrigin,
-            delivery_city: englishDestination,
-            weight: Number(params.weight || 1),
-            length: Number(params.length || 10),
-            width: Number(params.width || 10),
-            height: Number(params.height || 10),
-            apiKey: otoApiKey.trim()
-          })
-        });
-
-        if (responseList.ok) {
-          const proxyData = await responseList.json();
-          if (proxyData.success && Array.isArray(proxyData.results)) {
-            return processSubCarrierRates(proxyData.results);
-          }
+      if (responseList.ok) {
+        const proxyData = await responseList.json();
+        if (proxyData.success && Array.isArray(proxyData.results)) {
+          return processSubCarrierRates(proxyData.results);
         }
-      } catch (proxyErr) {
-        console.error("Express proxy OTO fallback query also failed:", proxyErr);
       }
-      return [];
+    } catch (proxyErr) {
+      console.error("Express proxy OTO fallback query failed:", proxyErr);
     }
+    return [];
   };
 
   // 7. Store Promo Banner & Interactive Brochure configuration states
@@ -1173,6 +1150,22 @@ export default function App() {
     return localStorage.getItem('shipgate_hero_feature_3') || 'تحديث فوري ومباشر للأسعار';
   });
 
+  const [heroStat1Number, setHeroStat1Number] = useState<string>(() => {
+    return localStorage.getItem('shipgate_hero_stat_1_number') || '12';
+  });
+
+  const [heroStat1Label, setHeroStat1Label] = useState<string>(() => {
+    return localStorage.getItem('shipgate_hero_stat_1_label') || 'وجهات ودول تخديمية';
+  });
+
+  const [heroStat2Number, setHeroStat2Number] = useState<string>(() => {
+    return localStorage.getItem('shipgate_hero_stat_2_number') || '3';
+  });
+
+  const [heroStat2Label, setHeroStat2Label] = useState<string>(() => {
+    return localStorage.getItem('shipgate_hero_stat_2_label') || 'شركات لوجستية رائدة';
+  });
+
   useEffect(() => {
     localStorage.setItem('shipgate_hero_badge_text', heroBadgeText);
     if (serverDataLoaded) saveKeyToServer('shipgate_hero_badge_text', heroBadgeText);
@@ -1208,6 +1201,26 @@ export default function App() {
     if (serverDataLoaded) saveKeyToServer('shipgate_hero_feature_3', heroFeature3);
   }, [heroFeature3, serverDataLoaded]);
 
+  useEffect(() => {
+    localStorage.setItem('shipgate_hero_stat_1_number', heroStat1Number);
+    if (serverDataLoaded) saveKeyToServer('shipgate_hero_stat_1_number', heroStat1Number);
+  }, [heroStat1Number, serverDataLoaded]);
+
+  useEffect(() => {
+    localStorage.setItem('shipgate_hero_stat_1_label', heroStat1Label);
+    if (serverDataLoaded) saveKeyToServer('shipgate_hero_stat_1_label', heroStat1Label);
+  }, [heroStat1Label, serverDataLoaded]);
+
+  useEffect(() => {
+    localStorage.setItem('shipgate_hero_stat_2_number', heroStat2Number);
+    if (serverDataLoaded) saveKeyToServer('shipgate_hero_stat_2_number', heroStat2Number);
+  }, [heroStat2Number, serverDataLoaded]);
+
+  useEffect(() => {
+    localStorage.setItem('shipgate_hero_stat_2_label', heroStat2Label);
+    if (serverDataLoaded) saveKeyToServer('shipgate_hero_stat_2_label', heroStat2Label);
+  }, [heroStat2Label, serverDataLoaded]);
+
   // Newly booked order reference for displaying success details and routing to WhatsApp
   const [lastCreatedOrder, setLastCreatedOrder] = useState<ShippingOrder | null>(null);
 
@@ -1215,6 +1228,21 @@ export default function App() {
   const [portalSubTab, setPortalSubTab] = useState<'orders' | 'addresses'>('orders');
   const [portalOrderSearch, setPortalOrderSearch] = useState<string>('');
   const [portalOrderFilter, setPortalOrderFilter] = useState<'all' | 'pending' | 'confirmed' | 'cancelled'>('all');
+  
+  // Calendar-based order selector
+  const [calendarYear, setCalendarYear] = useState<number>(() => new Date().getFullYear());
+  const [calendarMonth, setCalendarMonth] = useState<number>(() => new Date().getMonth()); // 0-11
+  const [calendarSelectedDate, setCalendarSelectedDate] = useState<string | null>(null); // YYYY-MM-DD
+  
+  // Custom Live Tracking States
+  const [manualCarrier, setManualCarrier] = useState<string>('aramex');
+  const [manualWaybill, setManualWaybill] = useState<string>('');
+  const [manualTrackingData, setManualTrackingData] = useState<any | null>(null);
+  const [manualTrackingLoading, setManualTrackingLoading] = useState<boolean>(false);
+  const [manualTrackingError, setManualTrackingError] = useState<string>('');
+  
+  // Auto-Tracking Store for individual Orders
+  const [ordersLiveTracking, setOrdersLiveTracking] = useState<Record<string, { loading: boolean; error: string; data: any | null }>>({});
   
   // Save Address form states
   const [showAddAddressForm, setShowAddAddressForm] = useState<boolean>(false);
@@ -1229,6 +1257,101 @@ export default function App() {
   const [googleAnalyticsId, setGoogleAnalyticsId] = useState<string>(() => {
     return localStorage.getItem('shipgate_google_analytics_id') || '';
   });
+
+  const handleManualTrack = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!manualWaybill.trim()) {
+      setManualTrackingError('الرجاء إدخال رقم البوليصة الاستعلامي أولاً');
+      return;
+    }
+    setManualTrackingError('');
+    setManualTrackingLoading(true);
+    setManualTrackingData(null);
+    try {
+      const res = await fetch(`/api/track-carrier?carrier=${manualCarrier}&waybill=${encodeURIComponent(manualWaybill.trim())}`);
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'تعذر التواصل مع الموزع اللوجستي حالياً');
+      }
+      setManualTrackingData(data);
+    } catch (err: any) {
+      setManualTrackingError(err.message || 'حدث خطأ غير متوقع أثناء تتبع الطرد');
+    } finally {
+      setManualTrackingLoading(false);
+    }
+  };
+
+  // Centralized Track Orders View States
+  const [centralWaybill, setCentralWaybill] = useState<string>('');
+  const [centralTrackingResults, setCentralTrackingResults] = useState<Record<string, { loading: boolean; error: string; data: any | null }>>({
+    aramex: { loading: false, error: '', data: null },
+    fedex: { loading: false, error: '', data: null },
+    dhl: { loading: false, error: '', data: null }
+  });
+  const [centralActiveCarrierTab, setCentralActiveCarrierTab] = useState<'aramex' | 'fedex' | 'dhl'>('aramex');
+  const [centralHasSearched, setCentralHasSearched] = useState<boolean>(false);
+
+  const handleCentralTrack = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanWaybill = centralWaybill.trim();
+    if (!cleanWaybill) {
+      return;
+    }
+    setCentralHasSearched(true);
+    
+    // Set loading for all 3 carriers
+    setCentralTrackingResults({
+      aramex: { loading: true, error: '', data: null },
+      fedex: { loading: true, error: '', data: null },
+      dhl: { loading: true, error: '', data: null }
+    });
+
+    const carriers = ['aramex', 'fedex', 'dhl'] as const;
+    
+    await Promise.all(
+      carriers.map(async (carrier) => {
+        try {
+          const res = await fetch(`/api/track-carrier?carrier=${carrier}&waybill=${encodeURIComponent(cleanWaybill)}`);
+          const data = await res.json();
+          if (!res.ok) {
+            throw new Error(data.error || 'تعذر التواصل مع الخادم');
+          }
+          setCentralTrackingResults(prev => ({
+            ...prev,
+            [carrier]: { loading: false, error: '', data: data }
+          }));
+        } catch (err: any) {
+          setCentralTrackingResults(prev => ({
+            ...prev,
+            [carrier]: { loading: false, error: err.message || 'فشل التتبع من سرفرات التوجيه', data: null }
+          }));
+        }
+      })
+    );
+  };
+
+  const fetchOrderLiveTracking = async (orderId: string, carrier: string, waybill: string) => {
+    setOrdersLiveTracking(prev => ({
+      ...prev,
+      [orderId]: { loading: true, error: '', data: null }
+    }));
+    try {
+      const res = await fetch(`/api/track-carrier?carrier=${encodeURIComponent(carrier)}&waybill=${encodeURIComponent(waybill)}`);
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'تعذر جلب التحديث المباشر للبوليصة');
+      }
+      setOrdersLiveTracking(prev => ({
+        ...prev,
+        [orderId]: { loading: false, error: '', data: data }
+      }));
+    } catch (err: any) {
+      setOrdersLiveTracking(prev => ({
+        ...prev,
+        [orderId]: { loading: false, error: err.message || 'فشل التتبع المباشر', data: null }
+      }));
+    }
+  };
 
   const [currentTab, setCurrentTab] = useState<'calculator' | 'local-shipping' | 'how-it-works' | 'about' | 'faq' | 'contact' | 'my-portal'>('calculator');
   const [activeAdSlide, setActiveAdSlide] = useState<number>(0);
@@ -1509,11 +1632,11 @@ export default function App() {
         return JSON.parse(saved);
       } catch (e) {}
     }
-    // Pre-seed default admin and customer accounts
+    // Pre-seed default admin and customer accounts with SHA-256 secure password hashes
     return [
       {
         email: 'shipgate2020@gmail.com',
-        password: 'shipgate2020',
+        password: '0ef4ed1e813fbfcd008c90382b6be00bf466a98165cc632b719463990664b4c4', // SHA-256 hash of 'shipgate2020'
         fullName: 'المدير العام الرئيسي',
         phone: '0500000000',
         registeredAt: new Date().toISOString(),
@@ -1522,7 +1645,7 @@ export default function App() {
       },
       {
         email: 'mazenphone@gmail.com',
-        password: '123456',
+        password: '8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92', // SHA-256 hash of '123456'
         fullName: 'مازن الشريفي (صاحب الحساب)',
         phone: '0508381155',
         registeredAt: new Date().toISOString(),
@@ -1769,6 +1892,7 @@ export default function App() {
         setShowAdminPanel={setShowAdminPanel}
         isDbConnected={isDbConnected}
         onOpenSyncDiagnostics={() => setIsSyncDiagnosticsOpen(true)}
+        isFirestoreQuotaExceeded={isFirestoreQuotaExceeded}
       />
 
       <main className="mx-auto max-w-7xl px-4 pt-8 sm:px-6 lg:px-8">
@@ -1887,11 +2011,21 @@ export default function App() {
                 setHeroFeature2={setHeroFeature2}
                 heroFeature3={heroFeature3}
                 setHeroFeature3={setHeroFeature3}
+                heroStat1Number={heroStat1Number}
+                setHeroStat1Number={setHeroStat1Number}
+                heroStat1Label={heroStat1Label}
+                setHeroStat1Label={setHeroStat1Label}
+                heroStat2Number={heroStat2Number}
+                setHeroStat2Number={setHeroStat2Number}
+                heroStat2Label={heroStat2Label}
+                setHeroStat2Label={setHeroStat2Label}
                 couponsList={couponsList}
                 setCouponsList={setCouponsList}
                 fetchOTORates={fetchOTORates}
                 otoApiKey={otoApiKey}
                 setOtoApiKey={setOtoApiKey}
+                splNationalAddressApiKey={splNationalAddressApiKey}
+                setSplNationalAddressApiKey={setSplNationalAddressApiKey}
                 otoEnabled={otoEnabled}
                 setOtoEnabled={setOtoEnabled}
                 otoMarkupType={otoMarkupType}
@@ -2149,13 +2283,13 @@ export default function App() {
 
                       <div className="grid grid-cols-2 gap-4">
                         <div className="bg-white/5 rounded-xl p-3 text-center border border-white/5">
-                          <div className="text-2xl font-black font-mono text-white">12</div>
-                          <div className="text-[10px] text-slate-400 mt-1">وجهات ودول تخديمية</div>
+                          <div className="text-2xl font-black font-mono text-white">{heroStat1Number}</div>
+                          <div className="text-[10px] text-slate-400 mt-1">{heroStat1Label}</div>
                         </div>
 
                         <div className="bg-white/5 rounded-xl p-3 text-center border border-white/5">
-                          <div className="text-2xl font-black font-mono text-white">3</div>
-                          <div className="text-[10px] text-slate-400 mt-1">شركات لوجستية رائدة</div>
+                          <div className="text-2xl font-black font-mono text-white">{heroStat2Number}</div>
+                          <div className="text-[10px] text-slate-400 mt-1">{heroStat2Label}</div>
                         </div>
                       </div>
 
@@ -2294,7 +2428,14 @@ export default function App() {
               </div>
 
               {currentTab === 'calculator' && (
-                <div key="calculator-tab-view" className="space-y-8 w-full flex flex-col">
+                <motion.div
+                  key="tab-calculator-view"
+                  initial={{ opacity: 0, y: 15 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -15 }}
+                  transition={{ duration: 0.3 }}
+                  className="space-y-8 w-full flex flex-col"
+                >
                   {/* Customer Orders Tracking Section */}
               {user && orders.filter(o => o.userEmail === user.email).length > 0 && (
                 <div className="rounded-3xl border border-slate-150 bg-white p-6 shadow-sm space-y-4" dir="rtl">
@@ -2889,33 +3030,33 @@ export default function App() {
                       );
                     })()}
                   </div>
-
-                  {/* Summary rates of countries matching selection */}
-                  <div className="bg-white p-5 rounded-xl border border-slate-100/60 shadow-sm" dir="rtl">
-                    <h4 className="text-xs font-bold text-slate-700 mb-2">المسار النشط للاستعلام</h4>
-                    <div className="flex items-center gap-3 bg-slate-50 p-3 rounded-lg border border-slate-100/50 font-sans">
-                      <div className="text-sm font-bold text-slate-800">
-                        {(() => {
-                          const c = COUNTRIES.find((x) => x.code === estimate.fromCountry);
-                          return c ? `${c.flag} ${c.nameAr}` : estimate.fromCountry;
-                        })()}
-                      </div>
-                      
-                      <div className="text-slate-400">←</div>
-
-                      <div className="text-sm font-bold text-slate-800">
-                        {(() => {
-                          const c = COUNTRIES.find((x) => x.code === estimate.toCountry);
-                          return c ? `${c.flag} ${c.nameAr}` : estimate.toCountry;
-                        })()}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Dynamic Route Map simulation */}
-                  <RouteMap fromCountry={estimate.fromCountry} toCountry={estimate.toCountry} />
                 </div>
               </div>
+
+              {/* Summary rates of countries matching selection */}
+              <div className="bg-white p-5 rounded-xl border border-slate-100/60 shadow-sm animate-fade-in" dir="rtl font-sans">
+                <h4 className="text-xs font-bold text-slate-700 mb-2">المسار النشط للاستعلام</h4>
+                <div className="flex items-center gap-3 bg-slate-50 p-3 rounded-lg border border-slate-100/50 font-sans">
+                  <div className="text-sm font-bold text-slate-800">
+                    {(() => {
+                      const c = COUNTRIES.find((x) => x.code === estimate.fromCountry);
+                      return c ? `${c.flag} ${c.nameAr}` : estimate.fromCountry;
+                    })()}
+                  </div>
+                  
+                  <div className="text-slate-400 font-bold">←</div>
+
+                  <div className="text-sm font-bold text-slate-800">
+                    {(() => {
+                      const c = COUNTRIES.find((x) => x.code === estimate.toCountry);
+                      return c ? `${c.flag} ${c.nameAr}` : estimate.toCountry;
+                    })()}
+                  </div>
+                </div>
+              </div>
+
+              {/* Dynamic Route Map simulation */}
+              <RouteMap fromCountry={estimate.fromCountry} toCountry={estimate.toCountry} />
 
               {/* Dynamic Rates results side-by-side / complete calculation module */}
               <RateCalculator
@@ -2942,7 +3083,7 @@ export default function App() {
                 otoMarkupType={otoMarkupType}
                 otoMarkupValue={otoMarkupValue}
               />
-            </div>
+            </motion.div>
           )}
 
           {/* Local Shipping Calculator / الشحن الداخلي لمدن المملكة */}
@@ -3073,21 +3214,21 @@ export default function App() {
                     سواء كنت تشحن هدية عائلية بسيطة، أو تدير سلة لوجستية لمتجر إلكتروني، فإن مهمتنا هي تسهيل مقارنة العروض المتوفرة تحت سقف واحد واحتساب الوزن الحجمي بدقة متناهية، لنضمن لك اقتناص العرض الأوفر وتفادي أي تكاليف مباغتة بمصداقية لامتناهية وشفافية كاملة.
                   </p>
 
-                  <div className="grid grid-cols-2 gap-4 pt-4 select-none">
+                  <div className="grid grid-cols-2 gap-4 pt-4 select-none font-sans">
                     <div className="border border-slate-100 rounded-2xl p-4 bg-slate-50/35">
                       <span className="text-2xl font-black font-mono text-blue-600 block leading-none mb-1">100%</span>
-                      <span className="text-[10px] font-bold text-slate-600">شفافية بالتسعير والرسوم الصفرية ومقاومة الوزن الحجمي</span>
+                      <span className="text-[10px] font-bold text-slate-600 font-sans animate-fade-in">شفافية بالتسعير والرسوم الصفرية ومقاومة الوزن الحجمي</span>
                     </div>
                     <div className="border border-slate-100 rounded-2xl p-4 bg-slate-50/35">
                       <span className="text-2xl font-black font-mono text-emerald-600 block leading-none mb-1">+٥٠,٠٠٠</span>
-                      <span className="text-[10px] font-bold text-slate-600">بوليصة شحن تم توليدها وتسليمها بأمان</span>
+                      <span className="text-[10px] font-bold text-slate-600 font-sans animate-fade-in">بوليصة شحن تم توليدها وتسليمها بأمان</span>
                     </div>
                   </div>
                 </div>
 
                 <div className="lg:col-span-5 space-y-4 bg-slate-900 border border-slate-800 text-white rounded-3xl p-6 sm:p-8 relative overflow-hidden shadow-xl w-full">
                   {/* Elegant trust badge container */}
-                  <div className="absolute -top-12 -left-12 h-44 w-44 bg-white/5 rounded-full blur-xl pointer-events-none"></div>
+                  <div className="absolute -top-12 -left-12 h-44 w-14 bg-white/5 rounded-full blur-xl pointer-events-none"></div>
                   <h3 className="text-sm font-black border-b border-white/15 pb-3 font-sans">ركائز ثقتنا وخدمتنا المستمرة:</h3>
                   <ul className="space-y-4 pt-1 text-xs font-sans">
                     <li className="flex gap-2 items-start">
@@ -3112,6 +3253,76 @@ export default function App() {
                       </div>
                     </li>
                   </ul>
+                </div>
+              </div>
+            </motion.div>
+          )}
+
+          {/* Contact Page / اتصل بنا */}
+          {currentTab === 'contact' && (
+            <motion.div
+              key="tab-contact-view"
+              initial={{ opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -15 }}
+              transition={{ duration: 0.3 }}
+              className="space-y-8 text-right bg-white border border-slate-100 rounded-3xl p-6 sm:p-10 shadow-sm w-full font-sans"
+              dir="rtl"
+            >
+              <div className="max-w-2xl mx-auto text-center space-y-3 mb-6">
+                <span className="bg-blue-50 text-blue-700 text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full border border-blue-100 inline-block font-sans">
+                  قنوات الدعم والمساندة
+                </span>
+                <h2 className="text-2xl font-black text-slate-800 font-sans">نحن بجانبك دائماً لأي استفسار أو مساعدة</h2>
+                <p className="text-xs text-slate-500 leading-relaxed font-sans">
+                  يسعدنا تواصلكم معنا عبر كافة القنوات الرسمية المعززة للحصول على الدعم الفني الفوري وتيسير عمليات تأكيد الدفع والبيكاب.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto items-stretch font-sans">
+                {/* Whatsapp Card */}
+                <div className="border border-slate-100 bg-emerald-50/15 rounded-3xl p-6 flex flex-col justify-between font-sans">
+                  <div className="flex gap-4 items-start mb-4">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600 shadow-sm">
+                      <MessageSquare className="h-6 w-6" />
+                    </div>
+                    <div className="space-y-1.5 font-sans">
+                      <h3 className="text-base font-black text-slate-900 font-sans">محادثة الدعم الفوري (WhatsApp)</h3>
+                      <p className="text-xs text-slate-650 leading-relaxed font-sans">
+                        للاستفسارات والخدمة الحية لتأكيد التحويلات وحجز موعد استلام المندوب للطرود بشكل مباشر وسريع.
+                      </p>
+                    </div>
+                  </div>
+                  <a
+                    href="https://wa.me/966500000000"
+                    target="_blank"
+                    referrerPolicy="no-referrer"
+                    rel="noopener noreferrer"
+                    className="w-full rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white py-3 font-extrabold transition text-xs flex items-center justify-center gap-2 cursor-pointer font-sans shadow-sm"
+                  >
+                    <span>تحدث معنا عبر الواتساب الفوري</span>
+                  </a>
+                </div>
+
+                {/* Email Card */}
+                <div className="border border-slate-100 bg-blue-50/10 rounded-3xl p-6 flex flex-col justify-between font-sans">
+                  <div className="flex gap-4 items-start mb-4">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-[#163A6E] shadow-sm">
+                      <FileText className="h-6 w-6" />
+                    </div>
+                    <div className="space-y-1.5 font-sans">
+                      <h3 className="text-base font-black text-slate-900 font-sans">مراسلة البريد الإلكتروني الرسمي (Email)</h3>
+                      <p className="text-xs text-slate-650 leading-relaxed font-sans font-sans">
+                        نستقبل مقترحات أعمال الربط اللوجستي المتكامل، وعقود المتاجر، وعروض الأسعار المخصصة والكميات على بريدنا المعتمد على مدار الساعة.
+                      </p>
+                    </div>
+                  </div>
+                  <a
+                    href={`mailto:${adminEmail}`}
+                    className="w-full rounded-2xl bg-[#163A6E] hover:bg-slate-800 text-white py-3 font-extrabold transition text-xs flex items-center justify-center gap-2 cursor-pointer font-sans shadow-sm"
+                  >
+                    <span>مراسلة البريد الإلكتروني: {adminEmail}</span>
+                  </a>
                 </div>
               </div>
             </motion.div>
@@ -3168,109 +3379,12 @@ export default function App() {
                   },
                   {
                     q: "ما هي وسائل الدفع المدعومة في شوب قيت؟",
-                    a: "في الوقت الحالي، نقبل الدفع عبر التحويل البنكي لحساباتنا المصرفية المعتمدة والمبينة عند إتمام الطلب، وقريباً جداً سيتم إتاحة وتفعيل الدفع الإلكتروني المباشر بالبطاقة (مدى، فيزا، ماستركارد) لتسهيل المعاملات اللوجستية لكم.",
-                    key: "ما هي وسائل الدفع المدعومة في شوب قيت تحويل بنكي حسابات قريبا بطاقات مدى فيزا"
-                  },
-                  {
-                    q: "كيف يقاس ويحتسب الوزن الحجمي بدقة لتفادي الفروقات؟",
-                    a: "الوزن الحجمي يحتسب بمعادلة ضرب أبعاد الكرتون بالسم (الطول × العرض × الارتفاع) ثم قسمتها على معامل الكثافة 505 لإنش أو 5000 لسم. يتم مقارنته مع الوزن الفعلي على الميزان ويسعّر الناقل تلقائياً على الوزن الأثقل لحجز مسار الطائرة.",
-                    key: "كيف يقاس ويحتسب الوزن الحجمي بدقة ابعاد كشكول ميزان"
-                  },
-                  {
-                    q: "هل توجد رسوم إضافية للكرتون أو الأجحام العملاقة الكرتونية؟",
-                    a: "نعم، شركات الشحن تفرض رسوم إضافية للأوزان الكبيرة جداً وتسمى (Oversize Dimension Surcharge) إذا تجاوز أحد الأبعاد العتبة المحددة (Threshold). المحرك يقوم باحتسابها وإدخالها تلقائياً بالريال بالفاتورة لضمان تطابق الفاتورة الحقيقية.",
-                    key: "هل توجد رسوم اضافية للكرتون عتبة وزن ثقيل حجم كبير"
-                  },
-                  {
-                    q: "كيف يتم استلام الشحنة من مكتبي أو منزلي؟",
-                    a: "عند اكتمال حجز بوليصتك، يمكنك تسليم الكرتونة مع البوليصة الملصقة لأقرب فرع للشركة المختارة، أو النقر على جدولة بيكاب ليقوم مندوب الشركة (أرامكس، DHL أو فيدكس) بزيارة مقركم المسجل واستلام طرودكم مباشرة.",
-                    key: "كيف يتم استلام الشحنة من مكتبي بيكاب مندوب تسليم فروع"
-                  }
-                ].map((faq, index) => {
-                  return (
-                    <div 
-                      key={index} 
-                      className="faq-item-card border border-slate-150 rounded-2xl overflow-hidden hover:border-slate-300 transition duration-300 bg-slate-50/30 w-full"
-                      data-search-text={faq.key.toLowerCase()}
-                    >
-                      <details className="group w-full">
-                        <summary className="flex items-center justify-between p-5 font-black text-slate-800 text-xs sm:text-sm list-none cursor-pointer focus:outline-none w-full font-sans">
-                          <span>{faq.q}</span>
-                          <span className="transition duration-300 group-open:rotate-180 text-blue-600">
-                            ▼
-                          </span>
-                        </summary>
-                        <div className="px-5 pb-5 pt-1 text-xs text-slate-500 leading-relaxed border-t border-slate-100 bg-white font-sans">
-                          {faq.a}
-                        </div>
-                      </details>
-                    </div>
-                  );
-                })}
-              </div>
-            </motion.div>
-          )}
-
-          {/* Contact Page / اتصل بنا */}
-          {currentTab === 'contact' && (
-            <motion.div
-              key="tab-contact-view"
-              initial={{ opacity: 0, y: 15 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -15 }}
-              transition={{ duration: 0.3 }}
-              className="max-w-4xl mx-auto space-y-8 text-center w-full"
-              dir="rtl"
-            >
-              {/* Main Greeting / Call to Action */}
-              <div className="bg-white border border-slate-100 p-8 sm:p-10 rounded-3xl shadow-sm space-y-4 w-full">
-                <span className="bg-blue-50 text-blue-700 text-[10px] font-black uppercase tracking-wider px-4 py-1.5 rounded-full border border-blue-100 inline-block font-sans">
-                  قنوات التواصل المباشرة والآمنة
-                </span>
-                <h2 className="text-2xl font-black text-slate-800 font-sans leading-snug">يسعدنا تواصلكم المباشر معنا دائماً 👋</h2>
-                <p className="text-xs sm:text-sm text-slate-500 leading-relaxed font-sans max-w-2xl mx-auto">
-                  لديك استفسار لوجستي، أو تبحث عن تسعيرة مخصصة وخصومات للمتاجر الإلكترونية والكميات الضخمة؟ قمنا بتسهيل التواصل وتمرير استفساراتكم مباشرة إلى فريق المبيعات والخدمة المختص عبر القنوات المباشرة التالية لخدمتكم بأسرع وقت ممكن وبدون تعقيد النماذج.
-                </p>
-              </div>
-
-              {/* Direct Channels Cards Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 w-full text-right">
-                {/* WhatsApp Direct card */}
-                <div className="bg-emerald-50/40 border border-emerald-100 p-8 rounded-3xl space-y-4 transform hover:scale-[1.01] transition duration-200 flex flex-col justify-between w-full shadow-sm">
-                  <div className="space-y-4">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-500 text-white shadow-md shadow-emerald-500/20">
-                      <Send className="h-6 w-6" />
-                    </div>
-                    <div className="space-y-1.5">
-                      <h3 className="text-base font-black text-emerald-950 font-sans">محادثة فورية عبر الواتساب (WhatsApp)</h3>
-                      <p className="text-xs text-slate-600 leading-relaxed font-sans">
-                        للحصول على استجابة فورية، تنسيق الحوالات وتأكيد حجز بوليصتك، تواصل مع فريق الدعم الفني والمبيعات عبر فتح دردشة آمنة وبنقرة زر واحدة.
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const cleanPhone = adminWhatsApp.replace(/[\s\+\-]/g, '');
-                      const defaultMsg = 'مرحباً بوابة شوب قيت، لدي استفسار بخصوص شحنة أو تسعيرة لوجستية مخصصة.';
-                      window.open(`https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(defaultMsg)}`, '_blank', 'noreferrer,noopener');
-                    }}
-                    className="w-full rounded-2xl bg-[#25D366] hover:bg-[#20ba59] text-white py-3 font-extrabold transition text-xs flex items-center justify-center gap-2 cursor-pointer shadow-sm font-sans mt-4"
-                  >
-                    <Send className="h-4 w-4 text-white" />
-                    <span>تحدث معنا عبر الواتساب الآن 🌸</span>
-                  </button>
-                </div>
-
-                {/* Email Direct Card */}
-                <div className="bg-blue-50/20 border border-blue-100 p-8 rounded-3xl space-y-4 transform hover:scale-[1.01] transition duration-200 flex flex-col justify-between w-full shadow-sm">
-                  <div className="space-y-4">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#163A6E] text-white shadow-md shadow-[#163A6E]/20">
+                    a: "في الوقت الحالي، نقبل الدفع عبر التحويل البنكي لحساباتنا المصرفية المعتمدة والمبينة عند إتمام الطلب، وقريباً جداً سيتم إتاحة وتفعيل الدفع الإلكتروني المباشر بالبطاقة (�                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#163A6E] text-white shadow-md shadow-[#163A6E]/20">
                       <MessageSquare className="h-6 w-6" />
                     </div>
                     <div className="space-y-1.5">
                       <h3 className="text-base font-black text-slate-900 font-sans">مراسلة البريد الإلكتروني الرسمي (Email)</h3>
-                      <p className="text-xs text-slate-600 leading-relaxed font-sans">
+                      <p className="text-xs text-slate-650 leading-relaxed font-sans">
                         نستقبل مقترحات أعمال الربط اللوجستي المتكامل، وعقود المتاجر، وعروض الأسعار المخصصة والكميات على بريدنا المعتمد على مدار الساعة.
                       </p>
                     </div>
@@ -3310,11 +3424,11 @@ export default function App() {
                     </h2>
                     {user ? (
                       <p className="text-xs text-slate-300 font-sans mt-1">
-                        أهلاً بك، <span className="font-mono text-white font-extrabold">{user.email}</span>. يمكنك متابعة شحناتك الصادرة، تتبع حركة الطرود الفورية، وإدارة دفتر عناوينك لتسريع مقارنة الأسعار وحجز خدمات الشحن من باب موقعك.
+                        أهلاً بك، <span className="font-mono text-white font-extrabold">{user.email}</span>. يمكنك تصفية طلباتك السابقة وجدولة شحناتك الصادرات وجدولتها في تقويم شهري ذكي.
                       </p>
                     ) : (
                       <p className="text-xs text-slate-300 font-sans mt-1">
-                        مرحباً بك عزيزنا الزائر في بوابة العميل. يرجى تسجيل الدخول أو إنشاء حساب للوصول لطلباتك السابقة، تتبع حالة بوليصتك الفورية، وإدارة دفتر عناوينك الخاص لسهولة وسرعة حجز الشحنات.
+                        مرحباً بك عزيزنا الزائر في بوابة العميل. يرجى تسجيل الدخول أو إنشاء حساب للوصول لطلباتك السابقة، وإدارة دفتر عناوينك الخاص لسهولة وسرعة حجز الشحنات.
                       </p>
                     )}
                   </div>
@@ -3322,7 +3436,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setIsAuthOpen(true)}
-                      className="rounded-2xl bg-white hover:bg-slate-50 text-[#163A6E] font-black px-6 py-3 text-xs shadow-md transition-all duration-200 cursor-pointer text-center whitespace-nowrap"
+                      className="rounded-2xl bg-white hover:bg-slate-50 text-[#163A6E] font-black px-6 py-3 text-xs shadow-md transition-all duration-200 cursor-pointer text-center whitespace-nowrap font-sans"
                     >
                       تسجيل الدخول / إنشاء حساب جديد
                     </button>
@@ -3344,7 +3458,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => setPortalSubTab('orders')}
-                        className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-black transition cursor-pointer ${
+                        className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-black transition cursor-pointer font-sans ${
                           portalSubTab === 'orders'
                             ? 'bg-blue-50 text-[#163A6E] border-r-4 border-blue-600'
                             : 'text-slate-600 hover:bg-slate-50'
@@ -3352,7 +3466,7 @@ export default function App() {
                       >
                         <div className="flex items-center gap-2">
                           <Package className="h-4 w-4" />
-                          <span>📋 طلباتي وتتبع الشحنات</span>
+                          <span>📋 طلباتي وجدول التقويم اليومي</span>
                         </div>
                         <span className="text-[10px] font-mono bg-slate-150 text-slate-705 px-1.5 py-0.5 rounded-md font-bold">
                           {orders.filter(o => o.userEmail === user.email).length}
@@ -3362,7 +3476,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => setPortalSubTab('addresses')}
-                        className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-black transition cursor-pointer ${
+                        className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-black transition cursor-pointer font-sans ${
                           portalSubTab === 'addresses'
                             ? 'bg-blue-50 text-[#163A6E] border-r-4 border-blue-600'
                             : 'text-slate-600 hover:bg-slate-50'
@@ -3380,16 +3494,16 @@ export default function App() {
 
                     {/* Quick Statistics details */}
                     <div className="bg-slate-50 rounded-2xl p-3 border space-y-2 mt-4">
-                      <div className="text-[10px] font-bold text-[#163A6E] border-b pb-1">📊 إحصائيات سريعة للحساب</div>
+                      <div className="text-[10px] font-bold text-[#163A6E] border-b pb-1 font-sans">📊 إحصائيات سريعة للحساب</div>
                       <div className="grid grid-cols-2 gap-2 text-center text-[10px] font-mono">
                         <div className="bg-white border rounded-lg p-2">
-                          <div className="text-slate-400">قيد التدقيق</div>
+                          <div className="text-slate-400 font-sans">قيد التدقيق</div>
                           <div className="text-xs font-bold text-amber-600">
                             {orders.filter(o => o.userEmail === user.email && o.status !== 'confirmed' && o.status !== 'cancelled').length}
                           </div>
                         </div>
                         <div className="bg-white border rounded-lg p-2">
-                          <div className="text-slate-400">شحنات معتمدة</div>
+                          <div className="text-slate-400 font-sans">شحنات معتمدة</div>
                           <div className="text-xs font-bold text-emerald-600">
                             {orders.filter(o => o.userEmail === user.email && o.status === 'confirmed').length}
                           </div>
@@ -3401,9 +3515,466 @@ export default function App() {
                   {/* Left Column / Portal Tab Content (3 columns layout) */}
                   <div className="lg:col-span-3 space-y-6">
                     
-                    {/* SUB-TAB 1: ORDERS & TRACKING */}
+                    {/* SUB-TAB 1: ORDERS & CALENDAR */}
                     {portalSubTab === 'orders' && (
                       <div className="space-y-6">
+
+                        {/* 🗓️ تقويم فرز وتحليل الطلبات اليومية والشهرية */}
+                        {(() => {
+                          const ARABIC_MONTHS = [
+                            'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+                            'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'
+                          ];
+                          const WEEKDAYS = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+
+                          const userOrders = orders.filter(o => o.userEmail === user.email);
+
+                          // safe order year-month-day parser
+                          const getOrderYearMonthDayHelper = (orderCreatedAt: string) => {
+                            try {
+                              const d = new Date(orderCreatedAt);
+                              if (!isNaN(d.getTime())) {
+                                return {
+                                  year: d.getFullYear(),
+                                  month: d.getMonth(), // 0-11
+                                  day: d.getDate(),    // 1-31
+                                  dateStr: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` // YYYY-MM-DD
+                                };
+                              }
+                            } catch (e) {
+                              try {
+                                const match = orderCreatedAt.match(/^(\d{4})-(\d{2})-(\d{2})/);
+                                if (match) {
+                                  return {
+                                    year: parseInt(match[1]),
+                                    month: parseInt(match[2]) - 1,
+                                    day: parseInt(match[3]),
+                                    dateStr: `${match[1]}-${match[2]}-${match[3]}`
+                                  };
+                                }
+                              } catch (_) {}
+                            }
+                            return null;
+                          };
+
+                          // Get month details
+                          const firstDayIndex = new Date(calendarYear, calendarMonth, 1).getDay();
+                          const totalDays = new Date(calendarYear, calendarMonth + 1, 0).getDate();
+
+                          // Generate grid list of days
+                          const dayCells = [];
+                          for (let i = 0; i < firstDayIndex; i++) {
+                            dayCells.push(null);
+                          }
+                          for (let d = 1; d <= totalDays; d++) {
+                            dayCells.push(d);
+                          }
+
+                          // Navigate months safely
+                          const handlePrevMonth = () => {
+                            if (calendarMonth === 0) {
+                              setCalendarMonth(11);
+                              setCalendarYear(prev => prev - 1);
+                            } else {
+                              setCalendarMonth(prev => prev - 1);
+                            }
+                            setCalendarSelectedDate(null);
+                          };
+
+                          const handleNextMonth = () => {
+                            if (calendarMonth === 11) {
+                              setCalendarMonth(0);
+                              setCalendarYear(prev => prev + 1);
+                            } else {
+                              setCalendarMonth(prev => prev + 1);
+                            }
+                            setCalendarSelectedDate(null);
+                          };
+
+                          return (
+                            <div className="bg-white border border-slate-150 rounded-3xl p-5 md:p-6 shadow-xs text-right space-y-4">
+                              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b pb-3.5 gap-3">
+                                <div>
+                                  <span className="bg-gradient-to-l from-indigo-500 to-blue-600 text-white text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full inline-block font-sans mb-1.5 shadow-sm">
+                                    🗓️ الفرز الذكي وجدول التقويم اليومي
+                                  </span>
+                                  <h3 className="text-sm font-black text-slate-850 font-sans">تصفية طلبات الشحن والمهام اليومية</h3>
+                                  <p className="text-[10px] text-slate-400 font-sans">اختر الشهر واليوم لمراجعة بوالص الشحن وحالة الطرود المصدرة.</p>
+                                </div>
+
+                                {/* Year and Month Select Dropdowns with navigation */}
+                                <div className="flex items-center gap-2 font-sans self-stretch sm:self-auto justify-end">
+                                  <button
+                                    type="button"
+                                    onClick={handlePrevMonth}
+                                    className="p-2 border rounded-xl hover:bg-slate-50 transition cursor-pointer text-slate-650 text-xs"
+                                    title="الشهر السابق"
+                                  >
+                                    ◀
+                                  </button>
+
+                                  <select
+                                    value={calendarMonth}
+                                    onChange={(e) => {
+                                      setCalendarMonth(parseInt(e.target.value));
+                                      setCalendarSelectedDate(null);
+                                    }}
+                                    className="rounded-xl border border-slate-205 bg-white py-1.5 px-3 text-xs font-sans text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-600 cursor-pointer text-right min-w-[90px]"
+                                  >
+                                    {ARABIC_MONTHS.map((m, idx) => (
+                                      <option key={idx} value={idx}>{m}</option>
+                                    ))}
+                                  </select>
+
+                                  <select
+                                    value={calendarYear}
+                                    onChange={(e) => {
+                                      setCalendarYear(parseInt(e.target.value));
+                                      setCalendarSelectedDate(null);
+                                    }}
+                                    className="rounded-xl border border-slate-205 bg-white py-1.5 px-2 text-xs font-mono text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-600 cursor-pointer text-right"
+                                  >
+                                    {[2024, 2025, 2026, 2027, 2028].map((y) => (
+                                      <option key={y} value={y}>{y}</option>
+                                    ))}
+                                  </select>
+
+                                  <button
+                                    type="button"
+                                    onClick={handleNextMonth}
+                                    className="p-2 border rounded-xl hover:bg-slate-50 transition cursor-pointer text-slate-650 text-xs"
+                                    title="الشهر التالي"
+                                  >
+                                    ▶
+                                  </button>
+                                </div>
+                              </div>
+
+                              {/* Calendar Grid Container */}
+                              <div className="space-y-4">
+                                {/* Weekdays headers */}
+                                <div className="grid grid-cols-7 gap-1 text-center font-bold text-[10px] text-slate-400 select-none">
+                                  {WEEKDAYS.map((day, idx) => (
+                                    <div key={idx} className="font-sans py-1">
+                                      {day}
+                                    </div>
+                                  ))}
+                                </div>
+
+                                {/* Calendar Day Cells */}
+                                <div className="grid grid-cols-7 gap-1">
+                                  {dayCells.map((dayNum, cellIdx) => {
+                                    if (dayNum === null) {
+                                      return (
+                                        <div
+                                          key={`empty-${cellIdx}`}
+                                          className="aspect-square bg-slate-50/30 rounded-xl border border-transparent select-none"
+                                        />
+                                      );
+                                    }
+
+                                    const currentDateKey = `${calendarYear}-${String(calendarMonth + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
+                                    const dayOrders = userOrders.filter(o => {
+                                      const dt = getOrderYearMonthDayHelper(o.createdAt);
+                                      return dt && dt.dateStr === currentDateKey;
+                                    });
+
+                                    // Check dots requirements:
+                                    // نقطه حمراء على الطلبات الملغاء
+                                    // نقطه خضراء على الطلبات المنفذه
+                                    // ونقطه رماديه على الطلبات جديده
+                                    const hasCancelled = dayOrders.some(o => o.status === 'cancelled');
+                                    const hasConfirmed = dayOrders.some(o => o.status === 'confirmed');
+                                    const hasPending = dayOrders.some(o => o.status === 'pending');
+
+                                    const isSelected = calendarSelectedDate === currentDateKey;
+                                    const hasOrdersOnDay = dayOrders.length > 0;
+
+                                    return (
+                                      <button
+                                        key={`day-${dayNum}`}
+                                        type="button"
+                                        onClick={() => {
+                                          if (isSelected) {
+                                            setCalendarSelectedDate(null);
+                                          } else {
+                                            setCalendarSelectedDate(currentDateKey);
+                                          }
+                                        }}
+                                        className={`aspect-square flex flex-col justify-between p-1 rounded-xl border text-right transition-all cursor-pointer relative ${
+                                          isSelected
+                                            ? 'border-blue-600 bg-blue-50/80 text-[#163A6E] font-black scale-105 shadow-xs'
+                                            : hasOrdersOnDay
+                                            ? 'border-slate-205 bg-slate-50 hover:bg-slate-100 hover:border-slate-350 text-slate-800 font-bold'
+                                            : 'border-slate-100/70 hover:bg-slate-50/50 text-slate-400'
+                                        }`}
+                                      >
+                                        <span className="text-[10px] font-mono select-none block text-right font-bold">
+                                          {dayNum}
+                                        </span>
+
+                                        {/* Status dots row container as requested */}
+                                        <div className="flex gap-1 justify-center w-full min-h-[6px] select-none pb-0.5">
+                                          {hasCancelled && (
+                                            <span
+                                              className="h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse"
+                                              title="يوجد طلب ملغي"
+                                            />
+                                          )}
+                                          {hasConfirmed && (
+                                            <span
+                                              className="h-1.5 w-1.5 rounded-full bg-emerald-500"
+                                              title="يوجد طلب منفذ ومكتمل"
+                                            />
+                                          )}
+                                          {hasPending && (
+                                            <span
+                                              className="h-1.5 w-1.5 rounded-full bg-slate-400"
+                                              title="يوجد طلب جديد مالي"
+                                            />
+                                          )}
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+
+                                {/* Color Legend */}
+                                <div className="flex flex-wrap gap-4 justify-start items-center bg-slate-50/60 p-2.5 rounded-2xl border border-slate-100 text-[10px] font-sans font-bold select-none">
+                                  <span className="text-slate-500">🎨 مفتاح ألوان بوالص التقويم:</span>
+                                  <div className="flex items-center gap-1">
+                                    <span className="h-2 w-2 rounded-full bg-slate-400 block" />
+                                    <span className="text-slate-650">طلب جديد قيد التدقيق (رمادي)</span>
+                                  </div>
+                                  <div className="flex items-center gap-1">
+                                    <span className="h-2 w-2 rounded-full bg-emerald-500 block" />
+                                    <span className="text-emerald-700">طلب منفذ ومعتمد (أخضر)</span>
+                                  </div>
+                                  <div className="flex items-center gap-1">
+                                    <span className="h-2 w-2 rounded-full bg-red-500 block animate-pulse" />
+                                    <span className="text-red-700">طلب ملغي/مرفوض (أحمر)</span>
+                                  </div>
+                                </div>
+
+                              </div>
+                            </div>
+                          );
+                        })()}erOrders.filter(o => {
+                                      const dt = getOrderYearMonthDayHelper(o.createdAt);
+                                      return dt && dt.dateStr === currentDateKey;
+                                    });
+
+                                    // Check dots requirements:
+                                    // نقطه حمراء على الطلبات الملغاء
+                                    // نقطه خضراء على الطلبات المنفذه
+                                    // ونقطه رماديه على الطلبات جديده
+                                    const hasCancelled = dayOrders.some(o => o.status === 'cancelled');
+                                    const hasConfirmed = dayOrders.some(o => o.status === 'confirmed');
+                                    const hasPending = dayOrders.some(o => o.status === 'pending');
+
+                                    const isSelected = calendarSelectedDate === currentDateKey;
+                                    const hasOrdersOnDay = dayOrders.length > 0;
+
+                                    return (
+                                      <button
+                                        key={`day-${dayNum}`}
+                                        type="button"
+                                        onClick={() => {
+                                          if (isSelected) {
+                                            setCalendarSelectedDate(null);
+                                          } else {
+                                            setCalendarSelectedDate(currentDateKey);
+                                          }
+                                        }}
+                                        className={`aspect-square flex flex-col justify-between p-1 rounded-xl border text-right transition-all cursor-pointer relative ${
+                                          isSelected
+                                            ? 'border-blue-600 bg-blue-50/80 text-[#163A6E] font-black scale-105 shadow-xs'
+                                            : hasOrdersOnDay
+                                            ? 'border-slate-205 bg-slate-50 hover:bg-slate-100 hover:border-slate-350 text-slate-800 font-bold'
+                                            : 'border-slate-100/70 hover:bg-slate-50/50 text-slate-400'
+                                        }`}
+                                      >
+                                        <span className="text-[10px] font-mono select-none block text-right">
+                                          {dayNum}
+                                        </span>
+
+                                        {/* Status dots row container as requested */}
+                                        <div className="flex gap-1 justify-center w-full min-h-[6px] select-none">
+                                          {hasCancelled && (
+                                            <span
+                                              className="h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse"
+                                              title="يوجد طلب ملغي"
+                                            />
+                                          )}
+                                          {hasConfirmed && (
+                                            <span
+                                              className="h-1.5 w-1.5 rounded-full bg-emerald-500"
+                                              title="يوجد طلب منفذ ومكتمل"
+                                            />
+                                          )}
+                                          {hasPending && (
+                                            <span
+                                              className="h-1.5 w-1.5 rounded-full bg-slate-400"
+                                              title="يوجد طلب جديد مالي"
+                                            />
+                                          )}
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+
+                                {/* Color Legend */}
+                                <div className="flex flex-wrap gap-4 justify-start items-center bg-slate-50/60 p-2.5 rounded-2xl border border-slate-100 text-[10px] font-sans font-bold select-none">
+                                  <span className="text-slate-500">🎨 مفتاح ألوان بوالص التقويم:</span>
+                                  <div className="flex items-center gap-1">
+                                    <span className="h-2 w-2 rounded-full bg-slate-400 block" />
+                                    <span className="text-slate-650">طلب جديد قيد التدقيق (رمادي)</span>
+                                  </div>
+                                  <div className="flex items-center gap-1">
+                                    <span className="h-2 w-2 rounded-full bg-emerald-500 block" />
+                                    <span className="text-emerald-700">طلب منفذ ومعتمد (أخضر)</span>
+                                  </div>
+                                  <div className="flex items-center gap-1">
+                                    <span className="h-2 w-2 rounded-full bg-red-500 block animate-pulse" />
+                                    <span className="text-red-700">طلب ملغي/مرفوض (أحمر)</span>
+                                  </div>
+                                </div>
+
+                              </div>
+                            </div>
+                          );
+                        })()}               {/* Try Demo/Quick-Fill Buttons for testing the dynamic live-tracking */}
+                          <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-blue-105">
+                            <span className="text-[10px] font-bold text-slate-500 font-sans">💡 بوالص تتبع تجريبية للتجربة السريعة:</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setManualCarrier('aramex');
+                                setManualWaybill('ARM2026880');
+                                setManualTrackingData(null);
+                                setManualTrackingError('');
+                              }}
+                              className="text-[10px] bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 px-2.5 py-1 rounded-lg font-mono font-bold cursor-pointer transition shadow-xs"
+                            >
+                              Aramex (منتهي)
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setManualCarrier('fedex');
+                                setManualWaybill('FDX3031021');
+                                setManualTrackingData(null);
+                                setManualTrackingError('');
+                              }}
+                              className="text-[10px] bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 px-2.5 py-1 rounded-lg font-mono font-bold cursor-pointer transition shadow-xs"
+                            >
+                              FedEx (مندوب التوزيع)
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setManualCarrier('dhl');
+                                setManualWaybill('DHL7741690');
+                                setManualTrackingData(null);
+                                setManualTrackingError('');
+                              }}
+                              className="text-[10px] bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 px-2.5 py-1 rounded-lg font-mono font-bold cursor-pointer transition shadow-xs"
+                            >
+                              DHL Express (ترانزيت)
+                            </button>
+                          </div>
+
+                          {/* Error block */}
+                          {manualTrackingError && (
+                            <div className="bg-red-50 border border-red-150 rounded-2xl p-3 text-red-800 text-xs text-right font-semibold font-sans">
+                              ⚠️ {manualTrackingError}
+                            </div>
+                          )}
+
+                          {/* Manual Tracking Results Box */}
+                          {manualTrackingData && (
+                            <div className="bg-white border border-blue-200 rounded-3xl p-5 shadow-sm space-y-4">
+                              
+                              {/* Header of results */}
+                              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-slate-105 pb-3 gap-2">
+                                <div className="space-y-0.5">
+                                  <div className="flex items-center gap-2">
+                                    <span className="font-mono font-black text-blue-900 bg-blue-50 px-2.5 py-1 rounded-xl text-xs uppercase select-all">
+                                      {manualTrackingData.waybillNumber}
+                                    </span>
+                                    <span className="text-[10px] font-sans font-extrabold bg-[#163A6E] text-white px-2 py-0.5 rounded-lg uppercase">
+                                      {manualTrackingData.carrier}
+                                    </span>
+                                  </div>
+                                  <p className="text-[10px] text-slate-400 font-sans">
+                                    استعلام بوابي ذكي: <span className="font-mono text-slate-500 font-bold">{manualTrackingData.source === 'AI_LIVE_API' ? 'Live API الربط الذكي للناقل' : 'لوجستيات ومحاكاة الربط البريدي'}</span>
+                                  </p>
+                                </div>
+
+                                <div className="text-right sm:text-left space-y-1">
+                                  <div className="text-[10px] text-slate-550 font-sans font-bold">الموعد التقديري للتوصيل:</div>
+                                  <div className="text-xs font-black text-emerald-700 bg-emerald-50 border border-emerald-150 px-2.5 py-0.5 rounded-lg inline-block">
+                                    📅 {manualTrackingData.estimatedDelivery}
+                                  </div>
+                                </div>
+                              </div>
+
+                              {/* Overall Status Bar Banner */}
+                              <div className="bg-slate-50 border border-slate-150 rounded-2xl p-3 flex flex-col sm:flex-row justify-between items-center gap-3">
+                                <div className="flex items-center gap-2.5">
+                                  <span className="text-lg">📢</span>
+                                  <div className="text-xs font-black text-slate-850 font-sans">الحالة الحالية للشحنة اللحظية:</div>
+                                </div>
+                                <div className="text-xs font-black text-[#163A6E] font-sans block bg-blue-50 border border-blue-150 px-3 py-1 rounded-xl">
+                                  {manualTrackingData.statusAr}
+                                </div>
+                              </div>
+
+                              {/* Live Timeline Display (The major highlight requested by user!) */}
+                              <div className="space-y-4 pt-2">
+                                <div className="text-xs font-bold text-slate-800">📋 السجل التاريخي ومحطات التتبع المباشر:</div>
+                                
+                                <div className="relative border-r-2 border-slate-200 pr-5 mr-3 space-y-6">
+                                  {manualTrackingData.checkpoints?.map((cp: any, idx: number) => {
+                                    const isDelivered = cp.status === 'delivered';
+                                    const isOut = cp.status === 'out_for_delivery';
+                                    
+                                    return (
+                                      <div key={idx} className="relative">
+                                        <div className={`absolute -right-[27px] top-1 h-3.5 w-3.5 rounded-full border bg-white flex items-center justify-center ${
+                                          isDelivered 
+                                            ? 'border-emerald-600 bg-emerald-100 text-emerald-800 font-extrabold text-[8px]' 
+                                            : isOut
+                                            ? 'border-blue-600 bg-blue-100 text-blue-800 font-bold text-[8px]'
+                                            : 'border-slate-400'
+                                        }`}>
+                                          {isDelivered ? '✓' : ''}
+                                        </div>
+
+                                        <div className="space-y-1 text-right">
+                                          <div className="flex flex-wrap items-center gap-2">
+                                            <span className="text-[9px] font-mono font-bold text-slate-400 bg-slate-50 border border-slate-200 px-1.5 py-0.5 rounded">
+                                              {cp.date}
+                                            </span>
+                                            <span className="text-[10.5px] font-black text-[#163A6E] font-sans">
+                                              📍 {cp.location}
+                                            </span>
+                                          </div>
+                                          <p className="text-xs text-slate-650 leading-relaxed font-sans font-medium">
+                                            {cp.description}
+                                          </p>
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+
+                            </div>
+                          )}
+
+                        </div>
                         
                         {/* Search & Filter bar for orders */}
                         <div className="bg-white border border-slate-150 rounded-3xl p-4 shadow-xs space-y-3 text-right">
@@ -3573,14 +4144,14 @@ export default function App() {
                                       <div className="border border-emerald-100 rounded-2xl p-4 bg-emerald-50/10 space-y-3">
                                         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-emerald-100/50 pb-2 gap-2 text-xs">
                                           <div className="flex items-center gap-2">
-                                            <span className="font-bold text-slate-800">بيانات التتبع اللوجستي المخصص:</span>
+                                            <span className="font-bold text-slate-800 font-sans">بيانات التتبع اللوجستي المخصص:</span>
                                             <span className="font-mono font-black text-blue-900 bg-white border border-slate-200 px-2 py-0.5 rounded shadow-xs select-all">
                                               {order.waybillNumber || 'SG-WAY-NUMBER'}
                                             </span>
                                           </div>
                                           
                                           {/* Action Buttons for Shipped Package */}
-                                          <div className="flex gap-1.5">
+                                          <div className="flex gap-1.25">
                                             {/* Copy Tracking code */}
                                             <button
                                               type="button"
@@ -3595,6 +4166,28 @@ export default function App() {
                                               <span>نسخ</span>
                                             </button>
 
+                                            {/* Live API tracking on demand */}
+                                            {order.waybillNumber && (
+                                              <button
+                                                type="button"
+                                                onClick={() => fetchOrderLiveTracking(order.id, order.carrier, order.waybillNumber!)}
+                                                disabled={ordersLiveTracking[order.id]?.loading}
+                                                className="bg-emerald-600 hover:bg-emerald-700 text-white p-1 rounded transition flex items-center gap-1 text-[10px] font-sans font-extrabold shadow-sm px-2.5 cursor-pointer disabled:opacity-50"
+                                                title="الاستعلام الفوري المباشر عن حالة الطرد من شركة الشحن"
+                                              >
+                                                {ordersLiveTracking[order.id]?.loading ? (
+                                                  <>
+                                                    <span className="animate-spin h-2.5 w-2.5 border-2 border-white border-t-transparent rounded-full inline-block"></span>
+                                                    <span>تحديث...</span>
+                                                  </>
+                                                ) : (
+                                                  <>
+                                                    <span>📡 تحديث حي للناقل</span>
+                                                  </>
+                                                )}
+                                              </button>
+                                            )}
+
                                             {/* External Carrier Site Track */}
                                             {order.waybillNumber && (
                                               <a
@@ -3607,7 +4200,7 @@ export default function App() {
                                                 }
                                                 target="_blank"
                                                 rel="noreferrer noopener"
-                                                className="bg-blue-605 bg-[#163A6E] hover:bg-blue-800 text-white p-1 rounded transition flex items-center gap-1 text-[10px] font-sans font-extrabold shadow-sm px-2.5"
+                                                className="bg-[#163A6E] hover:bg-blue-800 text-white p-1 rounded transition flex items-center gap-1 text-[10px] font-sans font-extrabold shadow-sm px-2.5"
                                               >
                                                 <ExternalLink className="h-3 w-3" />
                                                 <span>تتبع مباشر 🌐</span>
@@ -3616,71 +4209,118 @@ export default function App() {
                                           </div>
                                         </div>
 
-                                        {/* Horizontal Timeline steps indicator */}
+                                        {/* Horizontal Timeline / Live Timeline container */}
                                         <div className="pt-2">
-                                          <div className="text-[10px] text-slate-800 block font-bold mb-3">📍 مسار تتبع الشحنة المباشر:</div>
-                                          
-                                          {/* Stepper pipeline visuals */}
-                                          <div className="relative pl-2 font-sans text-xs flex flex-col md:flex-row md:items-start justify-between gap-4 md:gap-2">
-                                            
-                                            {/* Step 1: Received */}
-                                            <div className="flex md:flex-col items-center text-right md:text-center flex-1 gap-2.5">
-                                              <div className="h-6 w-6 rounded-full bg-emerald-500 text-white text-[10px] flex items-center justify-center font-bold">✓</div>
-                                              <div>
-                                                <div className="font-extrabold text-[#163A6E] text-[11px]">تم استلام ودفع الطلب</div>
-                                                <span className="text-[9px] text-slate-400 block font-mono">خطوتنا الأولى</span>
+                                          {ordersLiveTracking[order.id]?.data ? (
+                                            <div className="space-y-3 bg-white p-3.5 rounded-2xl border border-emerald-100/50">
+                                              <div className="flex flex-col sm:flex-row justify-between sm:items-center text-[10px] md:text-[11px] border-b pb-2 gap-2">
+                                                <div className="text-slate-800 font-bold flex items-center gap-1 font-sans">
+                                                  <span>📡 تتبع حي متكامل عبر الناقل:</span>
+                                                  <span className="text-[10px] text-emerald-700 bg-emerald-50 border border-emerald-150 px-2 py-0.5 rounded font-black font-sans">
+                                                    {ordersLiveTracking[order.id].data.statusAr}
+                                                  </span>
+                                                </div>
+                                                <div className="text-[10px] font-sans font-extrabold text-slate-500 text-right">
+                                                  موعد التوصيل المتوقع: <span className="text-[#163A6E] font-black">{ordersLiveTracking[order.id].data.estimatedDelivery}</span>
+                                                </div>
+                                              </div>
+
+                                              <div className="relative border-r border-slate-200 pr-5 mr-3 py-1 space-y-4">
+                                                {ordersLiveTracking[order.id].data.checkpoints?.map((cp: any, idx: number) => {
+                                                  const isDelivered = cp.status === 'delivered';
+                                                  const isOut = cp.status === 'out_for_delivery';
+                                                  return (
+                                                    <div key={idx} className="relative text-right">
+                                                      <div className={`absolute -right-[23.5px] top-1.5 h-2.5 w-2.5 rounded-full border bg-white ${
+                                                        isDelivered ? 'border-emerald-500 bg-emerald-500' : isOut ? 'border-blue-500 bg-blue-500' : 'border-slate-300'
+                                                      }`} />
+                                                      <div className="space-y-0.5">
+                                                        <div className="flex flex-wrap items-center gap-2">
+                                                          <span className="text-[9px] font-mono font-bold text-slate-400 bg-slate-50 border px-1 rounded">
+                                                            {cp.date}
+                                                          </span>
+                                                          <span className="text-[10px] font-black text-[#163A6E] font-sans">
+                                                            📍 {cp.location}
+                                                          </span>
+                                                        </div>
+                                                        <p className="text-[11px] text-slate-600 font-medium font-sans">
+                                                          {cp.description}
+                                                        </p>
+                                                      </div>
+                                                    </div>
+                                                  );
+                                                })}
                                               </div>
                                             </div>
-
-                                            {/* Timeline separator line */}
-                                            <div className="hidden md:block h-0.5 bg-emerald-400 flex-1 mt-3"></div>
-
-                                            {/* Step 2: Waybill generated */}
-                                            <div className="flex md:flex-col items-center text-right md:text-center flex-1 gap-2.5">
-                                              <div className="h-6 w-6 rounded-full bg-emerald-500 text-white text-[10px] flex items-center justify-center font-bold">✓</div>
-                                              <div>
-                                                <div className="font-extrabold text-[#163A6E] text-[11px]">توليد البوليصة الرسمية</div>
-                                                <span className="text-[9px] text-slate-400 block font-mono">طقم التراسل جاهز</span>
+                                          ) : (
+                                            <>
+                                              <div className="text-[10px] text-slate-800 block font-bold mb-3 font-sans">
+                                                📍 مسار تتبع الشحنة المباشر (انقر على "تحديث حي للناقل" للربط الفوري بالخوادم):
                                               </div>
-                                            </div>
+                                              
+                                              {/* Stepper pipeline visuals */}
+                                              <div className="relative pl-2 font-sans text-xs flex flex-col md:flex-row md:items-start justify-between gap-4 md:gap-2">
+                                                
+                                                {/* Step 1: Received */}
+                                                <div className="flex md:flex-col items-center text-right md:text-center flex-1 gap-2.5">
+                                                  <div className="h-6 w-6 rounded-full bg-emerald-500 text-white text-[10px] flex items-center justify-center font-bold">✓</div>
+                                                  <div>
+                                                    <div className="font-extrabold text-[#163A6E] text-[11px]">تم استلام ودفع الطلب</div>
+                                                    <span className="text-[9px] text-slate-400 block font-mono">خطوتنا الأولى</span>
+                                                  </div>
+                                                </div>
 
-                                            {/* Timeline separator line */}
-                                            <div className="hidden md:block h-0.5 bg-blue-300 flex-1 mt-3"></div>
+                                                {/* Timeline separator line */}
+                                                <div className="hidden md:block h-0.5 bg-emerald-400 flex-1 mt-3"></div>
 
-                                            {/* Step 3: Handed over */}
-                                            <div className="flex md:flex-col items-center text-right md:text-center flex-1 gap-2.5">
-                                              <div className="h-6 w-6 rounded-full bg-blue-600 text-white text-[10px] flex items-center justify-center font-bold animate-pulse">🚚</div>
-                                              <div>
-                                                <div className="font-extrabold text-[#163A6E] text-[11px]">قيد التسليم للناقل اللوجستي</div>
-                                                <span className="text-[9px] text-blue-600 font-bold block bg-blue-50 border border-blue-105 rounded px-1 max-w-fit mx-auto animate-pulse">جاري الاستدعاء ⏳</span>
+                                                {/* Step 2: Waybill generated */}
+                                                <div className="flex md:flex-col items-center text-right md:text-center flex-1 gap-2.5">
+                                                  <div className="h-6 w-6 rounded-full bg-emerald-500 text-white text-[10px] flex items-center justify-center font-bold">✓</div>
+                                                  <div>
+                                                    <div className="font-extrabold text-[#163A6E] text-[11px]">توليد البوليصة الرسمية</div>
+                                                    <span className="text-[9px] text-slate-400 block font-mono">طقم التراسل جاهز</span>
+                                                  </div>
+                                                </div>
+
+                                                {/* Timeline separator line */}
+                                                <div className="hidden md:block h-0.5 bg-blue-300 flex-1 mt-3"></div>
+
+                                                {/* Step 3: Handed over */}
+                                                <div className="flex md:flex-col items-center text-right md:text-center flex-1 gap-2.5">
+                                                  <div className="h-6 w-6 rounded-full bg-blue-600 text-white text-[10px] flex items-center justify-center font-bold animate-pulse">🚚</div>
+                                                  <div>
+                                                    <div className="font-extrabold text-[#163A6E] text-[11px]">قيد التسليم للناقل اللوجستي</div>
+                                                    <span className="text-[9px] text-blue-600 font-bold block bg-blue-50 border border-blue-105 rounded px-1 max-w-fit mx-auto animate-pulse">جاري الاستدعاء ⏳</span>
+                                                  </div>
+                                                </div>
+
+                                                {/* Timeline separator line */}
+                                                <div className="hidden md:block h-0.5 bg-slate-200 flex-1 mt-3"></div>
+
+                                                {/* Step 4: Transit */}
+                                                <div className="flex md:flex-col items-center text-right md:text-center flex-1 gap-2.5">
+                                                  <div className="h-6 w-6 rounded-full bg-slate-200 text-slate-400 text-[10px] flex items-center justify-center font-bold">4</div>
+                                                  <div>
+                                                    <div className="font-semibold text-slate-450 text-[11px]">قيد الشحن والترانزيت</div>
+                                                    <span className="text-[9px] text-slate-400 block font-mono">في الطريق للمستودع</span>
+                                                  </div>
+                                                </div>
+
+                                                {/* Timeline separator line */}
+                                                <div className="hidden md:block h-0.5 bg-slate-200 flex-1 mt-3"></div>
+
+                                                {/* Step 5: Delivered */}
+                                                <div className="flex md:flex-col items-center text-right md:text-center flex-1 gap-2.5">
+                                                  <div className="h-6 w-6 rounded-full bg-slate-200 text-slate-400 text-[10px] flex items-center justify-center font-bold">5</div>
+                                                  <div>
+                                                    <div className="font-semibold text-slate-450 text-[11px]">تم التوصيل للعميل</div>
+                                                    <span className="text-[9px] text-slate-400 block font-mono">الانتهاء اللوجستي</span>
+                                                  </div>
+                                                </div>
+
                                               </div>
-                                            </div>
-
-                                            {/* Timeline separator line */}
-                                            <div className="hidden md:block h-0.5 bg-slate-200 flex-1 mt-3"></div>
-
-                                            {/* Step 4: Transit */}
-                                            <div className="flex md:flex-col items-center text-right md:text-center flex-1 gap-2.5">
-                                              <div className="h-6 w-6 rounded-full bg-slate-200 text-slate-400 text-[10px] flex items-center justify-center font-bold">4</div>
-                                              <div>
-                                                <div className="font-semibold text-slate-450 text-[11px]">قيد الشحن والترانزيت</div>
-                                                <span className="text-[9px] text-slate-400 block font-mono">في الطريق للمستودع</span>
-                                              </div>
-                                            </div>
-
-                                            {/* Timeline separator line */}
-                                            <div className="hidden md:block h-0.5 bg-slate-200 flex-1 mt-3"></div>
-
-                                            {/* Step 5: Delivered */}
-                                            <div className="flex md:flex-col items-center text-right md:text-center flex-1 gap-2.5">
-                                              <div className="h-6 w-6 rounded-full bg-slate-200 text-slate-400 text-[10px] flex items-center justify-center font-bold">5</div>
-                                              <div>
-                                                <div className="font-semibold text-slate-450 text-[11px]">تم التوصيل للعميل</div>
-                                                <span className="text-[9px] text-slate-400 block font-mono">الانتهاء اللوجستي</span>
-                                              </div>
-                                            </div>
-
-                                          </div>
+                                            </>
+                                          )}
                                         </div>
 
                                         {/* Download/Preview waybill file document in browser if uploaded */}
@@ -3925,6 +4565,290 @@ export default function App() {
                           );
                         })()}
                         
+                      </div>
+                    )}
+
+                    {/* SUB-TAB 3: CENTRALIZED TRACK ORDERS VIEW */}
+                    {portalSubTab === 'track' && (
+                      <div className="space-y-6 text-right">
+                        
+                        {/* Header card with information */}
+                        <div className="bg-white border border-slate-150 rounded-3xl p-5 shadow-xs">
+                          <span className="bg-blue-600/10 text-blue-800 text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full border border-blue-500/15 inline-block font-sans mb-2">
+                            📡 نظام التتبع اللوجستي الموحد
+                          </span>
+                          <h3 className="text-sm font-black text-slate-850 font-sans">الاستعلام المباشر وتتبع أي شحنة</h3>
+                          <p className="text-xs text-slate-500 mt-1 max-w-2xl leading-relaxed font-sans">
+                            أدخل رقم البوليصة الصادرة مرة واحدة فقط للاستعلام وتتبع حالة الطرد في محطات النقل والفرز اللحظية لشركات الشحن العالمية والمحلية في نفس الوقت (أرامكس، فيدكس، دي إتش إل).
+                          </p>
+                        </div>
+
+                        {/* Interactive Waybill Input Card */}
+                        <div className="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-150 rounded-3xl p-5 md:p-6 shadow-sm space-y-4">
+                          <form onSubmit={handleCentralTrack} className="flex flex-col sm:flex-row gap-3 items-end">
+                            {/* Waybill / Tracking Number Input */}
+                            <div className="flex-1 space-y-1 w-full text-right">
+                              <label className="block text-[11px] font-bold text-slate-700 font-sans">
+                                أدخل رقم البوليصة الاستعلامي (Waybill Number):
+                              </label>
+                              <div className="relative">
+                                <input
+                                  type="text"
+                                  value={centralWaybill}
+                                  onChange={(e) => setCentralWaybill(e.target.value)}
+                                  placeholder="مثال: ARM2026880 أو FDX3031021 أو DHL7741690"
+                                  className="w-full rounded-2xl border border-slate-250 bg-white py-3 px-4 text-xs font-mono text-left focus:outline-none focus:ring-2 focus:ring-blue-600 transition pl-10"
+                                  dir="ltr"
+                                />
+                                {centralWaybill && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setCentralWaybill('')}
+                                    className="absolute left-3 top-3.5 text-slate-400 hover:text-slate-600 font-bold text-xs"
+                                  >
+                                    ✕
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Track Button */}
+                            <div className="w-full sm:w-auto">
+                              <button
+                                type="submit"
+                                disabled={Object.values(centralTrackingResults).some((r: any) => r.loading)}
+                                className="w-full sm:w-auto rounded-2xl bg-[#163A6E] hover:bg-slate-800 text-white py-3 px-6 font-black transition text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-md disabled:opacity-50"
+                              >
+                                {Object.values(centralTrackingResults).some((r: any) => r.loading) ? (
+                                  <>
+                                    <span className="animate-spin h-3.5 w-3.5 border-2 border-white border-t-transparent rounded-full inline-block"></span>
+                                    <span>جاري تتبع الأنظمة...</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <span>تتبع المسارات فورا ⚡</span>
+                                  </>
+                                )}
+                              </button>
+                            </div>
+                          </form>
+
+                          {/* Try Demo/Quick-Fill Buttons for testing */}
+                          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-blue-105">
+                            <span className="text-[10px] font-bold text-slate-500 font-sans">💡 بوالص تتبع تجريبية للتجربة المباشرة:</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCentralWaybill('ARM2026880');
+                                setTimeout(() => {
+                                  setCentralTrackingResults({
+                                    aramex: { loading: false, error: '', data: null },
+                                    fedex: { loading: false, error: '', data: null },
+                                    dhl: { loading: false, error: '', data: null }
+                                  });
+                                  setCentralHasSearched(false);
+                                }, 10);
+                              }}
+                              className="text-[10px] bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 px-2.5 py-1 rounded-lg font-mono font-bold cursor-pointer transition shadow-xs"
+                            >
+                              ARM2026880 (Aramex)
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCentralWaybill('FDX3031021');
+                                setTimeout(() => {
+                                  setCentralTrackingResults({
+                                    aramex: { loading: false, error: '', data: null },
+                                    fedex: { loading: false, error: '', data: null },
+                                    dhl: { loading: false, error: '', data: null }
+                                  });
+                                  setCentralHasSearched(false);
+                                }, 10);
+                              }}
+                              className="text-[10px] bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 px-2.5 py-1 rounded-lg font-mono font-bold cursor-pointer transition shadow-xs"
+                            >
+                              FDX3031021 (FedEx)
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCentralWaybill('DHL7741690');
+                                setTimeout(() => {
+                                  setCentralTrackingResults({
+                                    aramex: { loading: false, error: '', data: null },
+                                    fedex: { loading: false, error: '', data: null },
+                                    dhl: { loading: false, error: '', data: null }
+                                  });
+                                  setCentralHasSearched(false);
+                                }, 10);
+                              }}
+                              className="text-[10px] bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 px-2.5 py-1 rounded-lg font-mono font-bold cursor-pointer transition shadow-xs"
+                            >
+                              DHL7741690 (DHL)
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Multi-Carrier Results Section */}
+                        {centralHasSearched && (
+                          <div className="bg-white border border-slate-150 rounded-3xl p-5 shadow-xs space-y-4">
+                            
+                            {/* Tracking tabs for carriers */}
+                            <div className="flex border-b border-slate-105 pb-1 gap-2 overflow-x-auto text-right">
+                              {(['aramex', 'fedex', 'dhl'] as const).map((carrier) => {
+                                const carrierStatus = centralTrackingResults[carrier];
+                                const hasData = !!carrierStatus.data;
+                                const hasError = !!carrierStatus.error;
+                                return (
+                                  <button
+                                    key={carrier}
+                                    type="button"
+                                    onClick={() => setCentralActiveCarrierTab(carrier)}
+                                    className={`px-4 py-2 text-xs font-black rounded-t-xl transition cursor-pointer shrink-0 border-b-2 font-sans ${
+                                      centralActiveCarrierTab === carrier
+                                        ? 'border-blue-600 text-blue-900 bg-blue-50/50'
+                                        : 'border-transparent text-slate-500 hover:text-slate-800'
+                                    }`}
+                                  >
+                                    <div className="flex items-center gap-1.5 uppercase">
+                                      <span>{carrier}</span>
+                                      {carrierStatus.loading && (
+                                        <span className="w-2 h-2 rounded-full bg-blue-500 animate-ping inline-block"></span>
+                                      )}
+                                      {!carrierStatus.loading && hasData && (
+                                        <span className="text-[9px] bg-emerald-500 text-white px-1.5 py-0.5 rounded font-bold font-sans">نشط</span>
+                                      )}
+                                      {!carrierStatus.loading && hasError && (
+                                        <span className="text-[9px] bg-red-100 text-red-700 px-1.5 py-0.5 rounded font-bold">غير مطابق</span>
+                                      )}
+                                    </div>
+                                  </button>
+                                );
+                              })}
+                            </div>
+
+                            {/* Active Tab Screen Details */}
+                            <div>
+                              {(() => {
+                                const activeResult = centralTrackingResults[centralActiveCarrierTab];
+                                
+                                if (activeResult.loading) {
+                                  return (
+                                    <div className="text-center py-12 space-y-3 font-sans">
+                                      <div className="animate-spin h-8 w-8 border-3 border-blue-600 border-t-transparent rounded-full mx-auto"></div>
+                                      <p className="text-xs text-slate-500 font-bold">جاري الاستعلام المتزامن من خواديم التوجيه المباشرة للناقل...</p>
+                                    </div>
+                                  );
+                                }
+
+                                if (activeResult.error) {
+                                  return (
+                                    <div className="bg-slate-50 border rounded-2xl p-6 text-center space-y-2">
+                                      <p className="text-xs text-slate-550 font-bold leading-relaxed font-sans">
+                                        ⚠️ {activeResult.error}
+                                      </p>
+                                      <p className="text-[10px] text-slate-400 font-sans">
+                                        قد لا يكون رقم البوليصة مسجلاً تحت هذا الناقل حالياً أو الطرد مخزن كمسودة.
+                                      </p>
+                                    </div>
+                                  );
+                                }
+
+                                if (activeResult.data) {
+                                  const payload = activeResult.data;
+                                  return (
+                                    <div className="space-y-5 text-right">
+                                      
+                                      {/* Horizontal Status Header */}
+                                      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-slate-50 border rounded-2xl p-4 gap-3">
+                                        <div className="space-y-1 text-right">
+                                          <div className="flex items-center gap-2">
+                                            <span className="font-mono text-xs font-black text-blue-900 bg-white border border-slate-200 px-2.5 py-1 rounded-xl shadow-xs select-all">
+                                              {payload.waybillNumber}
+                                            </span>
+                                            <span className="text-[10px] font-sans font-black bg-[#163A6E] text-white px-2 py-0.5 rounded uppercase font-sans">
+                                              {payload.carrier}
+                                            </span>
+                                          </div>
+                                          <p className="text-[9px] text-slate-400 font-sans font-medium">
+                                            مصدر الربط: <span className="font-sans font-bold text-slate-500">خادم الموزع المعتمد ({payload.source === 'AI_LIVE_API' ? 'Live API الذكي' : 'محاكي لوجستي'})</span>
+                                          </p>
+                                        </div>
+
+                                        <div className="text-right space-y-1">
+                                          <div className="text-[10px] text-slate-500 font-bold font-sans">الحالة الإجمالية:</div>
+                                          <span className="text-xs font-black text-emerald-700 bg-emerald-50 border border-emerald-150 px-2.5 py-0.5 rounded-lg inline-block font-sans">
+                                            {payload.statusAr}
+                                          </span>
+                                        </div>
+
+                                        <div className="text-right space-y-1">
+                                          <div className="text-[10px] text-slate-500 font-bold font-sans">التوصيل المتوقع:</div>
+                                          <span className="text-xs font-black text-blue-700 bg-blue-50 border border-blue-150 px-2.5 py-0.5 rounded-lg inline-block font-sans">
+                                            {payload.estimatedDelivery}
+                                          </span>
+                                        </div>
+                                      </div>
+
+                                      {/* Detailed Vertical Checkpoint Timeline */}
+                                      <div className="space-y-4 pt-1">
+                                        <h4 className="text-xs font-black text-slate-800 font-sans">📋 المحطات التفصيلية وسجل الحركة:</h4>
+                                        <div className="relative border-r border-slate-200 pr-5 mr-3 py-1 space-y-5">
+                                          {payload.checkpoints?.map((cp: any, idx: number) => {
+                                            const isDelivered = cp.status === 'delivered';
+                                            const isOut = cp.status === 'out_for_delivery';
+                                            return (
+                                              <div key={idx} className="relative text-right">
+                                                <div className={`absolute -right-[23.5px] top-1.5 h-2.5 w-2.5 rounded-full border bg-white ${
+                                                  isDelivered ? 'border-emerald-500 bg-emerald-500' : isOut ? 'border-blue-500 bg-blue-500' : 'border-slate-300'
+                                                }`} />
+                                                
+                                                <div className="space-y-0.5 mt-0.5">
+                                                  <div className="flex flex-wrap items-center gap-2">
+                                                    <span className="text-[9px] font-mono font-bold text-slate-400 bg-slate-50 border px-1.5 py-0.5 rounded">
+                                                      {cp.date}
+                                                    </span>
+                                                    <span className="text-[10px] font-black text-[#163A6E] font-sans">
+                                                      📌 {cp.location}
+                                                    </span>
+                                                  </div>
+                                                  <p className="text-[11px] text-slate-650 leading-relaxed font-sans font-medium">
+                                                    {cp.description}
+                                                  </p>
+                                                </div>
+                                              </div>
+                                            );
+                                          })}
+                                        </div>
+                                      </div>
+
+                                    </div>
+                                  );
+                                }
+
+                                return (
+                                  <div className="text-center py-6 text-slate-400 text-xs font-sans">
+                                    انقر على أحد التبويبات أعلاه لعرض مسار الناقل المقابل.
+                                  </div>
+                                );
+                              })()}
+                            </div>
+
+                          </div>
+                        )}
+
+                        {/* Informational Helpful Box */}
+                        <div className="bg-slate-50 border border-slate-150 rounded-3xl p-4 flex gap-3 text-right">
+                          <span className="text-sm">💡</span>
+                          <div className="space-y-0.5">
+                            <h4 className="text-[11px] font-black text-slate-800 font-sans">كيف يعمل نظام الربط اللوجستي المتعدد؟</h4>
+                            <p className="text-[10px] text-slate-500 leading-relaxed font-sans">
+                              تقوم بوابة شيب جيت (Shipgate) بإرسال استعلام موجه لحظي في نفس الوقت لخواديم كل ومزودي النقل المختارين ومقارنة مسارات الحزم للحصول على التفاصيل بدون الحاجة للتحديث اليدوي في كل موقع بمفرده.
+                            </p>
+                          </div>
+                        </div>
+
                       </div>
                     )}
 
@@ -4247,6 +5171,7 @@ export default function App() {
         userAccounts={userAccounts}
         rates={rates}
         orders={orders}
+        isFirestoreQuotaExceeded={isFirestoreQuotaExceeded}
       />
     </div>
   );

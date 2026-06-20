@@ -7,6 +7,7 @@ import React, { useState, useEffect } from 'react';
 import { COUNTRIES } from '../data';
 import { Scale, Box, HelpCircle, Plus, Trash2 } from 'lucide-react';
 import { PackageBox } from '../types';
+import { motion, AnimatePresence } from 'motion/react';
 
 interface ShippingFormProps {
   onCalculate: (data: {
@@ -221,11 +222,16 @@ export default function ShippingForm({ onCalculate }: ShippingFormProps) {
 
         {/* List of packages */}
         <div className="space-y-4">
-          {boxesCalculated.map((b, index) => (
-            <div
-              key={b.id}
-              className="relative rounded-2xl border border-slate-200/80 bg-slate-50/20 p-5 space-y-4 hover:border-slate-300 transition-colors"
-            >
+          <AnimatePresence initial={false}>
+            {boxesCalculated.map((b, index) => (
+              <motion.div
+                key={b.id}
+                initial={{ opacity: 0, height: 0, y: 15 }}
+                animate={{ opacity: 1, height: 'auto', y: 0 }}
+                exit={{ opacity: 0, height: 0, y: -15 }}
+                transition={{ type: 'spring', stiffness: 350, damping: 30 }}
+                className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-slate-50/20 p-5 space-y-4 hover:border-blue-500/30 hover:bg-slate-50/40 transition-all duration-250"
+              >
               {/* Carton Number Header */}
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5">
@@ -343,8 +349,9 @@ export default function ShippingForm({ onCalculate }: ShippingFormProps) {
                   سعر بوزنه المعتمد: {b.ratedWeight} كجم {b.volumetricWeight > b.weight ? '(الحوزن الحجمي أكبر)' : '(الوزن الفعلي أكبر)'}
                 </span>
               </div>
-            </div>
+            </motion.div>
           ))}
+          </AnimatePresence>
         </div>
 
         {/* Real-time Volumetric Weight Indicator Summary */}

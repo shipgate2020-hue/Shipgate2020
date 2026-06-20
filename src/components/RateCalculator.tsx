@@ -522,8 +522,9 @@ export default function RateCalculator({
                 key={carrier.id}
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.1 }}
-                className="relative flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-100 bg-white p-5 shadow-sm hover:shadow-md transition-all duration-300"
+                whileHover={{ y: -4, scale: 1.015 }}
+                transition={{ type: "spring", stiffness: 300, damping: 25 }}
+                className="relative flex flex-col justify-between overflow-hidden rounded-3xl border border-slate-150/90 bg-gradient-to-b from-white to-slate-50/20 p-6 shadow-xs hover:shadow-xl hover:border-blue-500/25 duration-300"
               >
               {/* Card Tag decoration indicator */}
               {carrier.isOtoRate ? (
@@ -743,7 +744,7 @@ export default function RateCalculator({
                     id={`order-${carrier.id}-btn`}
                     type="button"
                     onClick={() => onCheckoutInitiated && onCheckoutInitiated(carrier.isOtoRate ? `oto-${carrier.originalOtoDetail?.carrier_code}` : carrier.id, s.finalPrice)}
-                    className="w-full rounded-xl bg-[#163A6E] hover:bg-blue-700 text-white font-extrabold py-2.5 text-[10.5px] transition-all flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
+                    className="w-full rounded-xl bg-[#163A6E] hover:bg-blue-700 text-white font-extrabold py-2.5 text-[10.5px] transition-all duration-200 hover:scale-[1.015] active:scale-[0.985] flex items-center justify-center gap-1.5 shadow-sm hover:shadow-md cursor-pointer"
                   >
                     <Receipt className="h-3.5 w-3.5 text-blue-200 shrink-0" />
                     <span>طلب شحن فوري وبوليصة</span>
