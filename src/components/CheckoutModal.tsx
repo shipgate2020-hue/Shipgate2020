@@ -449,10 +449,7 @@ export default function CheckoutModal({
       if (res.ok && data.success) {
         setSenderCity(data.city);
         setSenderAddressDetail(data.addressDetail);
-        if (data.shortAddress) {
-          setSenderShortAddress(data.shortAddress);
-          setSenderShortAddressSuccess(`✓ العنوان المكتشف (قوقل ماب): ${data.city}، ${data.addressDetail}`);
-        }
+        setSenderShortAddress('');
         setSenderMapSuccess(`✓ تم استيراد العنوان بنجاح: ${data.city}، ${data.addressDetail}`);
         setSenderGoogleUrl('');
       } else {
@@ -486,10 +483,7 @@ export default function CheckoutModal({
       if (res.ok && data.success) {
         setRecipientCity(data.city);
         setRecipientAddressDetail(data.addressDetail);
-        if (data.shortAddress) {
-          setRecipientShortAddress(data.shortAddress);
-          setShortAddressSuccess(`✓ العنوان المكتشف (قوقل ماب): ${data.city}، ${data.addressDetail}`);
-        }
+        setRecipientShortAddress('');
         setRecipientMapSuccess(`✓ تم استيراد العنوان بنجاح: ${data.city}، ${data.addressDetail}`);
         setRecipientGoogleUrl('');
       } else {
@@ -513,10 +507,7 @@ export default function CheckoutModal({
       if (res.ok && data.success) {
         setSenderCity(data.city);
         setSenderAddressDetail(data.addressDetail);
-        if (data.shortAddress) {
-          setSenderShortAddress(data.shortAddress);
-          setSenderShortAddressSuccess(`✓ العنوان المكتشف (قوقل ماب): ${data.city}، ${data.addressDetail}`);
-        }
+        setSenderShortAddress('');
         setSenderMapSuccess(`✓ تم تحديد الموقع: ${data.city}، ${data.addressDetail}`);
         setSenderMapResults([]);
         setSenderMapQuery('');
@@ -538,10 +529,7 @@ export default function CheckoutModal({
       if (res.ok && data.success) {
         setRecipientCity(data.city);
         setRecipientAddressDetail(data.addressDetail);
-        if (data.shortAddress) {
-          setRecipientShortAddress(data.shortAddress);
-          setShortAddressSuccess(`✓ العنوان المكتشف (قوقل ماب): ${data.city}، ${data.addressDetail}`);
-        }
+        setRecipientShortAddress('');
         setRecipientMapSuccess(`✓ تم تحديد الموقع: ${data.city}، ${data.addressDetail}`);
         setRecipientMapResults([]);
         setRecipientMapQuery('');
@@ -572,10 +560,7 @@ export default function CheckoutModal({
           if (res.ok && data.success) {
             setSenderCity(data.city);
             setSenderAddressDetail(data.addressDetail);
-            if (data.shortAddress) {
-              setSenderShortAddress(data.shortAddress);
-              setSenderShortAddressSuccess(`✓ العنوان المكتشف (التموضع الجغرافي): ${data.city}، ${data.addressDetail}`);
-            }
+            setSenderShortAddress('');
             setSenderMapSuccess(`✓ تم تحديد موقعك الحالي بنجاح: ${data.city}، ${data.addressDetail}`);
           } else {
             setSenderMapError('تعذر ترجمة إحداثيات موقعك الحالي لعنوان مقروء.');
@@ -613,10 +598,7 @@ export default function CheckoutModal({
           if (res.ok && data.success) {
             setRecipientCity(data.city);
             setRecipientAddressDetail(data.addressDetail);
-            if (data.shortAddress) {
-              setRecipientShortAddress(data.shortAddress);
-              setShortAddressSuccess(`✓ العنوان المكتشف (التموضع الجغرافي): ${data.city}...`);
-            }
+            setRecipientShortAddress('');
             setRecipientMapSuccess(`✓ تم تحديد الموقع المختار بنجاح: ${data.city}، ${data.addressDetail}`);
           } else {
             setRecipientMapError('تعذر ترجمة إحداثيات الموقع المختار لعنوان مقروء.');
@@ -1087,20 +1069,17 @@ export default function CheckoutModal({
     
     // Saudi short address validation if SA is destination/origin
     const isSaudiShipment = estimate.toCountry === 'SA' || estimate.fromCountry === 'SA';
-    const isDomesticSA = estimate.fromCountry === 'SA' && estimate.toCountry === 'SA';
-
-    if (isDomesticSA) {
-      if (!senderShortAddress.trim()) {
-        setError('الرجاء إدخال العنوان الوطني المختصر للمرسل لتأكيد الشحن الداخلي (يتطلب 8 رموز).');
-        return;
-      }
-      if (!recipientShortAddress.trim()) {
-        setError('الرجاء إدخال العنوان الوطني المختصر للمستقبل لتأكيد الشحن الداخلي (يتطلب 8 رموز).');
-        return;
-      }
-    }
 
     if (isSaudiShipment) {
+      if (estimate.fromCountry === 'SA' && !senderShortAddress.trim()) {
+        setError('الرجاء إدخال العنوان الوطني المختصر للمرسل لتأكيد الشحن (يتطلب 8 رموز، مثل: KAFD1030).');
+        return;
+      }
+      if (estimate.toCountry === 'SA' && !recipientShortAddress.trim()) {
+        setError('الرجاء إدخال العنوان الوطني المختصر للمستقبل لتأكيد الشحن (يتطلب 8 رموز، مثل: KAFD1030).');
+        return;
+      }
+
       if (recipientShortAddress.trim()) {
         const cleanedShort = recipientShortAddress.trim();
         if (cleanedShort.length !== 8) {
@@ -1823,7 +1802,7 @@ export default function CheckoutModal({
 
                   <div>
                     <label className="block text-[10px] font-black text-sky-850 mb-1 font-sans flex items-center justify-between">
-                      <span>العنوان الوطني المختصر للمرسل (Short Address)</span>
+                      <span>العنوان الوطني المختصر للمرسل (Short Address) <span className="text-rose-500 font-bold">*</span></span>
                       <span className="text-[9.5px] font-normal text-slate-400">مثال: YASM2931 أو MALA4510</span>
                     </label>
                     <div className="relative">
@@ -2158,7 +2137,7 @@ export default function CheckoutModal({
 
                   <div>
                     <label className="block text-[10px] font-black text-sky-850 mb-1 font-sans flex items-center justify-between">
-                      <span>العنوان الوطني المختصر للمستلم (Short Address)</span>
+                      <span>العنوان الوطني المختصر للمستلم (Short Address) <span className="text-rose-500 font-bold">*</span></span>
                       <span className="text-[9.5px] font-normal text-slate-400">مثال: YASM2931 أو MALA4510</span>
                     </label>
                     <div className="relative">

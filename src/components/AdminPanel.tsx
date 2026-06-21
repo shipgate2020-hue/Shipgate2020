@@ -55,6 +55,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import GoogleDriveBackup from './GoogleDriveBackup';
+import OrdersCalendar from './OrdersCalendar';
 
 interface AdminPanelProps {
   userAccounts: SavedUserRecord[];
@@ -377,6 +378,7 @@ export default function AdminPanel({
   const [orderSearchText, setOrderSearchText] = useState('');
   const [orderFilterStatus, setOrderFilterStatus] = useState<string>('');
   const [orderFilterCarrier, setOrderFilterCarrier] = useState<string>('');
+  const [orderFilterDate, setOrderFilterDate] = useState<Date | null>(null);
   
   // Image Lightbox Overlay State
   const [lightboxImageUrl, setLightboxImageUrl] = useState<string | null>(null);
@@ -1194,7 +1196,16 @@ export default function AdminPanel({
     const matchStatus = !orderFilterStatus || order.status === orderFilterStatus;
     const matchCarrier = !orderFilterCarrier || order.carrier === orderFilterCarrier;
     
-    return matchQuery && matchStatus && matchCarrier;
+    let matchDate = true;
+    if (orderFilterDate && order.createdAt) {
+      const orderDate = new Date(order.createdAt);
+      matchDate = 
+        orderDate.getFullYear() === orderFilterDate.getFullYear() &&
+        orderDate.getMonth() === orderFilterDate.getMonth() &&
+        orderDate.getDate() === orderFilterDate.getDate();
+    }
+    
+    return matchQuery && matchStatus && matchCarrier && matchDate;
   });
 
 
@@ -2599,6 +2610,13 @@ export default function AdminPanel({
               قائمة طلبات الشحن المصرفية المقدمة من العملاء. يمكنك التحقق من صورة الإيصال وإصدار بوليصة شحن أو تعديل معلومات الشحنة والأسعار بما تقتضيه المصلحة التشغيلية واللوجستية.
             </span>
           </div>
+
+          {/* التقويم التفاعلي لمتابعة وتصفية شحنات اليوم */}
+          <OrdersCalendar
+            orders={orders}
+            selectedDate={orderFilterDate}
+            onSelectDate={setOrderFilterDate}
+          />
 
           {/* Filters Bar */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-slate-50 p-4 rounded-xl border border-slate-100 select-none">

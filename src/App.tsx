@@ -2617,14 +2617,14 @@ export default function App() {
                       const unit = estimate.unit === 'inch' ? 'إنش' : 'سم';
 
                       // Dynamic visual scaling factors for a much bigger, grander, and gorgeous box representation
-                      const scale = 1.5;
-                      const L = Math.min(125, Math.max(50, lVal * scale));
-                      const W = Math.min(125, Math.max(50, wVal * scale));
-                      const H = Math.min(110, Math.max(40, hVal * scale));
+                      const scale = 3.2;
+                      const L = Math.min(200, Math.max(90, lVal * scale));
+                      const W = Math.min(200, Math.max(90, wVal * scale));
+                      const H = Math.min(160, Math.max(70, hVal * scale));
 
-                      // Isometric anchor center points in 460x320 Canvas Space to maximize screen usage
-                      const cx = 230;
-                      const cy = 155;
+                      // Isometric anchor center points in 560x380 Canvas Space to maximize screen usage
+                      const cx = 280;
+                      const cy = 200;
 
                       // Isometric points calculations
                       // Bottom points
@@ -2659,93 +2659,69 @@ export default function App() {
                       const hgtGuideXOffset = 30;
 
                       // Soft Ground Shadow scaling
-                      const shadowWidth = Math.min(240, Math.max(100, (L + W) * 1.3));
-                      const shadowHeight = Math.min(75, Math.max(30, (L + W) * 0.45));
+                      const shadowWidth = Math.min(380, Math.max(160, (L + W) * 1.3));
+                      const shadowHeight = Math.min(115, Math.max(50, (L + W) * 0.45));
 
                       return (
-                        <div id="shipgate-cardboard-box-view" className="relative w-full bg-slate-50 rounded-2xl border border-slate-100 p-4 flex flex-col items-center justify-center overflow-hidden transition-all duration-300">
-                          {/* Main Dynamic Vector SVG - Enlarged & Detailed */}
-                          <svg viewBox="0 0 460 320" className="w-full max-w-[420px] h-auto drop-shadow-md select-none transition-all duration-300">
+                        <div id="shipgate-cardboard-box-view" className="relative w-full bg-[#f8fafc] rounded-2xl border border-slate-200/80 p-5 flex flex-col items-center justify-center overflow-hidden transition-all duration-300">
+                          {/* Main Dynamic Vector SVG - Professional Schematic Edition */}
+                          <svg viewBox="0 0 560 380" className="w-full max-w-[530px] h-auto drop-shadow-sm select-none transition-all duration-300">
                             <defs>
                               {/* Arrow Markers for Measurement Guidelines */}
                               <marker id="arrow-blue" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                                <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb" />
+                                <path d="M 0 1 L 10 5 L 0 9 z" fill="#1e40af" />
                               </marker>
                               <marker id="arrow-emerald" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                                <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" />
+                                <path d="M 0 1 L 10 5 L 0 9 z" fill="#065f46" />
                               </marker>
                               <marker id="arrow-indigo" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                                <path d="M 0 1 L 10 5 L 0 9 z" fill="#4f46e5" />
+                                <path d="M 0 1 L 10 5 L 0 9 z" fill="#3730a3" />
                               </marker>
                               
-                              {/* Carton Premium Textures and Gradients */}
+                              {/* Premium Carton Industrial Textures */}
                               <linearGradient id="lid-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-                                <stop offset="0%" stopColor="#fbbf24" />
-                                <stop offset="50%" stopColor="#f59e0b" />
-                                <stop offset="100%" stopColor="#d97706" />
+                                <stop offset="0%" stopColor="#f59e0b" />
+                                <stop offset="60%" stopColor="#d97706" />
+                                <stop offset="100%" stopColor="#b45309" />
                               </linearGradient>
-                              <linearGradient id="left-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-                                <stop offset="0%" stopColor="#ba8903" />
+                              <linearGradient id="left-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+                                <stop offset="0%" stopColor="#b45309" />
                                 <stop offset="100%" stopColor="#78350f" />
                               </linearGradient>
-                              <linearGradient id="right-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-                                <stop offset="0%" stopColor="#fbbf24" />
-                                <stop offset="100%" stopColor="#d97706" />
+                              <linearGradient id="right-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+                                <stop offset="0%" stopColor="#d97706" />
+                                <stop offset="100%" stopColor="#92400e" />
                               </linearGradient>
+                              
+                              {/* Soft Shadow for technical blueprint feel */}
                               <radialGradient id="shadow-grad" cx="50%" cy="50%" r="50%">
-                                <stop offset="0%" stopColor="rgba(33,18,6,0.35)" />
-                                <stop offset="100%" stopColor="rgba(33,18,6,0)" />
+                                <stop offset="0%" stopColor="rgba(15,23,42,0.18)" />
+                                <stop offset="100%" stopColor="rgba(15,23,42,0)" />
                               </radialGradient>
                             </defs>
 
-                            {/* 1. Ground shadow showing depth */}
+                            {/* 1. Realistic Dynamic Ground radial shadow */}
                             <ellipse 
                               cx={cx} 
-                              cy={cy + H/2 + 5} 
+                              cy={cy + H/2 + 2} 
                               rx={shadowWidth / 2} 
                               ry={shadowHeight / 2} 
                               fill="url(#shadow-grad)" 
                             />
 
-                            {/* Cute cartoon feet & legs standing on ground */}
-                            <g>
-                              {/* Left Leg */}
-                              <path 
-                                d={`M ${x0 - L * 0.3} ${y0} L ${x0 - L * 0.3 - 4} ${y0 + 16}`} 
-                                stroke="#2d1607" 
-                                strokeWidth="4.5" 
-                                strokeLinecap="round" 
-                              />
-                              <ellipse 
-                                cx={x0 - L * 0.3 - 8} 
-                                cy={y0 + 15} 
-                                rx="9" 
-                                ry="5" 
-                                fill="#2d1607" 
-                              />
-
-                              {/* Right Leg */}
-                              <path 
-                                d={`M ${x0 + W * 0.3} ${y0 - 2} L ${x0 + W * 0.3 + 4} ${y0 + 14}`} 
-                                stroke="#2d1607" 
-                                strokeWidth="4.5" 
-                                strokeLinecap="round" 
-                              />
-                              <ellipse 
-                                cx={x0 + W * 0.3 + 8} 
-                                cy={y0 + 13} 
-                                rx="9" 
-                                ry="5" 
-                                fill="#2d1607" 
-                              />
+                            {/* Grid floor lines for architectural/engineering look */}
+                            <g opacity="0.3" stroke="#cbd5e1" strokeWidth="1">
+                              <line x1={cx - 150} y1={cy + H/2 + 10} x2={cx + 150} y2={cy + H/2 + 10} />
+                              <line x1={cx - 120} y1={cy + H/2 + 20} x2={cx + 120} y2={cy + H/2 + 20} />
+                              <line x1={cx - 180} y1={cy + H/2} x2={cx + 180} y2={cy + H/2} />
                             </g>
 
                             {/* 2. LEFT FACE (Length × Height) */}
                             <polygon 
                               points={`${x1},${y1} ${x0},${y0} ${x3},${y3} ${x4},${y4}`} 
                               fill="url(#left-grad)"
-                              stroke="#2d1607"
-                              strokeWidth="3.5"
+                              stroke="#5c2d0c"
+                              strokeWidth="2"
                               strokeLinejoin="round"
                             />
 
@@ -2753,8 +2729,8 @@ export default function App() {
                             <polygon 
                               points={`${x0},${y0} ${x2},${y2} ${x5},${y5} ${x3},${y3}`} 
                               fill="url(#right-grad)"
-                              stroke="#2d1607"
-                              strokeWidth="3.5"
+                              stroke="#5c2d0c"
+                              strokeWidth="2"
                               strokeLinejoin="round"
                             />
 
@@ -2762,155 +2738,84 @@ export default function App() {
                             <polygon 
                               points={`${x4},${y4} ${x3},${y3} ${x5},${y5} ${x6},${y6}`} 
                               fill="url(#lid-grad)"
-                              stroke="#2d1607"
-                              strokeWidth="3.5"
+                              stroke="#5c2d0c"
+                              strokeWidth="2"
                               strokeLinejoin="round"
                             />
 
-                            {/* Flaps / joint seam lines styled like cartoon lines */}
-                            <line x1={(x4+x3)/2} y1={(y4+y3)/2} x2={(x6+x5)/2} y2={(y6+y5)/2} stroke="#2d1607" strokeWidth="2.5" />
-                            <line x1={(x4+x6)/2} y1={(y4+y6)/2} x2={(x3+x5)/2} y2={(y3+y5)/2} stroke="#2d1607" strokeWidth="2.5" />
+                            {/* Industrial Joint Seam Lines */}
+                            <line x1={(x4+x3)/2} y1={(y4+y3)/2} x2={(x6+x5)/2} y2={(y6+y5)/2} stroke="#451a03" strokeWidth="1.5" />
+                            <line x1={(x4+x6)/2} y1={(y4+y6)/2} x2={(x3+x5)/2} y2={(y3+y5)/2} stroke="#451a03" strokeWidth="1.5" />
 
-                            {/* Stylized Purple Adhesive Tape across center seam */}
+                            {/* Industrial Packaging Sealing Tape (Heavy Duty Brown/Transparent effect) */}
                             <polygon 
-                              points={`${(x4+x3)/2 - 8},${(y4+y3)/2 - 1.5} ${(x4+x3)/2 + 8},${(y4+y3)/2 + 1.5} ${(x6+x5)/2 + 8},${(y6+y5)/2 + 1.5} ${(x6+x5)/2 - 8},${(y6+y5)/2 - 1.5}`}
-                              fill="#6b21a8" 
-                              opacity="0.85"
+                              points={`${(x4+x3)/2 - 12},${(y4+y3)/2 - 2} ${(x4+x3)/2 + 12},${(y4+y3)/2 + 2} ${(x6+x5)/2 + 12},${(y6+y5)/2 + 2} ${(x6+x5)/2 - 12},${(y6+y5)/2 - 2}`}
+                              fill="#78350f" 
+                              opacity="0.9"
+                              stroke="#451a03"
+                              strokeWidth="0.8"
                             />
-                            
-                            {/* Stylized Red Love/Fragile sticker in cartoon style */}
-                            <g transform={`translate(${x1 + L * 0.35}, ${y4 + H * 0.45}) skewY(18.5)`} opacity="0.95">
-                              <rect x="-4" y="-4" width="16" height="16" rx="2" fill="#ef4444" stroke="#2d1607" strokeWidth="2" />
-                              <path d="M4,-1 C4,-1 2.5,-2.5 1,-2.5 C-0.5,-2.5 -1.2,-1.2 -1.2,0.4 C-1.2,1.8 1,3.2 4,4.5 C7,3.2 9.2,1.8 9.2,0.4 C9.2,-1.2 8.5,-2.5 7,-2.5 C5.5,-2.5 4,-1 4,-1 Z" fill="#ffffff" transform="scale(0.8) translate(1, 1)" />
-                            </g>
 
-                            {/* Waving Playful Arms */}
-                            <g>
-                              {/* Left Arm waving down */}
-                              <path 
-                                d={`M ${x1} ${y1 - H*0.45} Q ${x1 - 18} ${y1 - H*0.45 - 2} ${x1 - 25} ${y1 - H*0.45 + 10}`} 
-                                stroke="#2d1607" 
-                                strokeWidth="4" 
-                                strokeLinecap="round" 
-                                fill="none"
-                              />
+                            {/* Official-looking Industrial Cargo shipping label on the right side */}
+                            <g transform={`translate(${x0 + W * 0.25}, ${y3 + H * 0.35}) skewY(-16.5)`} className="font-sans">
+                              {/* Label Paper white badge */}
+                              <rect x="0" y="0" width="46" height="32" rx="2" fill="#ffffff" stroke="#78350f" strokeWidth="1" shadow="sm" opacity="0.95" />
                               
-                              {/* Right Arm waving high in the air */}
-                              <path 
-                                d={`M ${x2} ${y2 - H*0.45} Q ${x2 + 20} ${y2 - H*0.45 - 18} ${x2 + 26} ${y2 - H*0.45 - 30}`} 
-                                stroke="#2d1607" 
-                                strokeWidth="4" 
-                                strokeLinecap="round" 
-                                fill="none"
-                              />
-                              <circle cx={x2 + 26} cy={y2 - H*0.45 - 31} r="3" fill="#2d1607" />
+                              {/* Tiny QR Code / Barcode visualization inside label */}
+                              <rect x="4" y="4" width="8" height="8" fill="#1e293b" />
+                              <rect x="5" y="5" width="2" height="2" fill="#ffffff" />
+                              <rect x="9" y="9" width="2" height="2" fill="#ffffff" />
+
+                              {/* Tiny shipping text details mockups */}
+                              <line x1="16" y1="5" x2="42" y2="5" stroke="#475569" strokeWidth="1.5" />
+                              <line x1="16" y1="9" x2="36" y2="9" stroke="#475569" strokeWidth="1" />
+                              <line x1="16" y1="13" x2="40" y2="13" stroke="#475569" strokeWidth="1" />
+
+                              {/* Realistic barcode lines at the bottom of the label */}
+                              <line x1="4" y1="18" x2="4" y2="28" stroke="#1e293b" strokeWidth="1.5" />
+                              <line x1="7" y1="18" x2="7" y2="28" stroke="#1e293b" strokeWidth="0.5" />
+                              <line x1="9" y1="18" x2="9" y2="28" stroke="#1e293b" strokeWidth="1.8" />
+                              <line x1="12" y1="18" x2="12" y2="28" stroke="#1e293b" strokeWidth="0.5" />
+                              <line x1="14" y1="18" x2="14" y2="28" stroke="#1e293b" strokeWidth="1.8" />
+                              <line x1="17" y1="18" x2="17" y2="28" stroke="#1e293b" strokeWidth="0.8" />
+                              <line x1="19" y1="18" x2="19" y2="28" stroke="#1e293b" strokeWidth="1.2" />
+                              <line x1="22" y1="18" x2="22" y2="28" stroke="#1e293b" strokeWidth="0.5" />
+                              <line x1="24" y1="18" x2="24" y2="28" stroke="#1e293b" strokeWidth="2.2" />
+                              <line x1="28" y1="18" x2="28" y2="28" stroke="#1e293b" strokeWidth="0.8" />
+                              <line x1="31" y1="18" x2="31" y2="28" stroke="#1e293b" strokeWidth="1.5" />
+                              <line x1="34" y1="18" x2="34" y2="28" stroke="#1e293b" strokeWidth="0.5" />
+                              <line x1="37" y1="18" x2="37" y2="28" stroke="#1e293b" strokeWidth="1" />
+                              <line x1="40" y1="18" x2="40" y2="28" stroke="#1e293b" strokeWidth="1.5" />
                             </g>
 
-                            {/* Super Cute Anime Face on the front-right face */}
-                            {(() => {
-                              const faceX = (x0 + x5) / 2;
-                              const faceY = (y0 + y5) / 2;
-
-                              return (
-                                <g>
-                                  {/* Left Eye */}
-                                  <circle cx={faceX - 16} cy={faceY - 9} r="7.5" fill="#2d1607" />
-                                  <circle cx={faceX - 18.5} cy={faceY - 11.5} r="2.5" fill="#ffffff" />
-                                  <circle cx={faceX - 14.5} cy={faceY - 7.5} r="1" fill="#ffffff" />
-
-                                  {/* Right Eye */}
-                                  <circle cx={faceX + 11} cy={faceY - 13} r="7.5" fill="#2d1607" />
-                                  <circle cx={faceX + 8.5} cy={faceY - 15.5} r="2.5" fill="#ffffff" />
-                                  <circle cx={faceX + 12.5} cy={faceY - 11.5} r="1" fill="#ffffff" />
-
-                                  {/* Rosy blushing cheeks */}
-                                  <circle cx={faceX - 22} cy={faceY} r="5" fill="#f87171" opacity="0.65" />
-                                  <circle cx={faceX + 17} cy={faceY - 4} r="5" fill="#f87171" opacity="0.65" />
-
-                                  {/* Playful curved mouth */}
-                                  <path 
-                                    d={`M ${faceX - 5} ${faceY - 3} Q ${faceX + 2} ${faceY + 6} ${faceX + 9} ${faceY - 6}`} 
-                                    fill="#f43f5e" 
-                                    stroke="#2d1607" 
-                                    strokeWidth="3.2" 
-                                    strokeLinecap="round" 
-                                  />
-                                  <path 
-                                    d={`M ${faceX - 1.5} ${faceY + 1} Q ${faceX + 2} ${faceY + 6} ${faceX + 5.5} ${faceY + 0.5}`} 
-                                    fill="#fda4af" 
-                                    stroke="none" 
-                                  />
-
-                                  {/* Double playful eyebrows */}
-                                  <path 
-                                    d={`M ${faceX - 21} ${faceY - 17} Q ${faceX - 16} ${faceY - 21} ${faceX - 10} ${faceY - 16}`} 
-                                    fill="none" 
-                                    stroke="#2d1607" 
-                                    strokeWidth="2.2" 
-                                    strokeLinecap="round" 
-                                  />
-                                  <path 
-                                    d={`M ${faceX + 5} ${faceY - 20} Q ${faceX + 10} ${faceY - 24} ${faceX + 16} ${faceY - 19}`} 
-                                    fill="none" 
-                                    stroke="#2d1607" 
-                                    strokeWidth="2.2" 
-                                    strokeLinecap="round" 
-                                  />
-                                </g>
-                              );
-                            })()}
-
-                            {/* Dialogue balloon speaking bubble */}
-                            <g transform="translate(300, 42)">
-                              <rect x="-5" y="-12" width="125" height="25" rx="8" fill="#fef08a" stroke="#2d1607" strokeWidth="2.5" />
-                              <polygon points="12,13 3,22 19,13" fill="#fef08a" stroke="#2d1607" strokeWidth="2.5" />
-                              <polygon points="10,12 3,19 17,12" fill="#fef08a" />
-                              <text x="58" y="4" textAnchor="middle" fill="#7c2d12" fontSize="9" fontWeight="black" fontFamily="system-ui, sans-serif">
-                                احسب وزني الحجمي! 📦
-                              </text>
+                            {/* FRAGILE glass icon stamp on left side */}
+                            <g transform={`translate(${x1 + L * 0.3}, ${y4 + H * 0.45}) skewY(18.5)`} opacity="0.75" fill="none" stroke="#78350f" strokeWidth="1.2">
+                              {/* Fragile Glass Outline */}
+                              <path d="M4,1 L12,1 L12,8 Q12,12 8,12 Q4,12 4,8 Z" />
+                              <line x1="8" y1="12" x2="8" y2="15" strokeWidth="1.5" />
+                              <line x1="5" y1="15" x2="11" y2="15" strokeWidth="1.5" />
+                              {/* Crack line */}
+                              <path d="M8,1 L6,5 L9,6 L7,9" />
                             </g>
 
-                            {/* Barcode labels on the side to look like a real shipping carton */}
-                            <rect 
-                              x={x1 + L * 0.2} 
-                              y={y4 + H * 0.2 + (L * 0.05)} 
-                              width={Math.min(42, L * 0.55)} 
-                              height={Math.min(22, H * 0.45)} 
-                              fill="#ffffff" 
-                              rx="1.5" 
-                              transform={`skewY(18.5)`} 
-                              visibility={L > 35 && H > 30 ? 'visible' : 'hidden'}
-                              opacity="0.95"
-                              stroke="#9a6e36"
-                              strokeWidth="0.5"
-                            />
+                            {/* UPWARD direction arrows stamp on left side */}
+                            <g transform={`translate(${x1 + L * 0.55}, ${y4 + H * 0.42}) skewY(18.5)`} opacity="0.7" fill="none" stroke="#78350f" strokeWidth="1">
+                              <rect x="0" y="0" width="14" height="15" rx="1" />
+                              <path d="M7,12 L7,4 M7,4 L4,7 M7,4 L10,7" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+                              <line x1="3" y1="12" x2="11" y2="12" strokeWidth="1.3" />
+                            </g>
+
+                            {/* 5. MEASUREMENT GUIDE LINES & DIMENSIONS MAP with high precision */}
                             
-                            {/* Barcode lines inside label */}
-                            <g transform={`skewY(18.5)`} visibility={L > 35 && H > 30 ? 'visible' : 'hidden'}>
-                              <line x1={x1 + L * 0.2 + 4} y1={y4 + H * 0.2 + (L * 0.05) + 4} x2={x1 + L * 0.2 + 4} y2={y4 + H * 0.2 + (L * 0.05) + 14} stroke="#000" strokeWidth="1.5" />
-                              <line x1={x1 + L * 0.2 + 8} y1={y4 + H * 0.2 + (L * 0.05) + 4} x2={x1 + L * 0.2 + 8} y2={y4 + H * 0.2 + (L * 0.05) + 14} stroke="#000" strokeWidth="0.8" />
-                              <line x1={x1 + L * 0.2 + 11} y1={y4 + H * 0.2 + (L * 0.05) + 4} x2={x1 + L * 0.2 + 11} y2={y4 + H * 0.2 + (L * 0.05) + 14} stroke="#000" strokeWidth="2.3" />
-                              <line x1={x1 + L * 0.2 + 16} y1={y4 + H * 0.2 + (L * 0.05) + 4} x2={x1 + L * 0.2 + 16} y2={y4 + H * 0.2 + (L * 0.05) + 14} stroke="#000" strokeWidth="0.6" />
-                              <line x1={x1 + L * 0.2 + 20} y1={y4 + H * 0.2 + (L * 0.05) + 4} x2={x1 + L * 0.2 + 20} y2={y4 + H * 0.2 + (L * 0.05) + 14} stroke="#000" strokeWidth="1.8" />
-                            </g>
-
-                            {/* Fragile & Upward arrows stamps on right side */}
-                            <g fill="none" stroke="#7e531e" strokeWidth="1" opacity="0.6" visibility={W > 35 && H > 30 ? 'visible' : 'hidden'}>
-                              <rect x={x0 + 8} y={y3 + H * 0.3} width="11" height="11" rx="1" />
-                              <path d={`M ${x0 + 13.5} ${y3 + H * 0.3 + 9} L ${x0 + 13.5} ${y3 + H * 0.3 + 2} M ${x0 + 13.5} ${y3 + H * 0.3 + 2} L ${x0 + 11} ${y3 + H * 0.3 + 4} M ${x0 + 13.5} ${y3 + H * 0.3 + 2} L ${x0 + 16} ${y3 + H * 0.3 + 4}`} strokeWidth="1.2" />
-                            </g>
-
-                            {/* 5. MEASUREMENT GUIDE LINES & DIMENSIONS MAP with gorgeous precision */}
-
                             {/* HEIGHT Guideline (الارتفاع) */}
                             <line 
                               x1={x2 + hgtGuideXOffset} 
                               y1={y2} 
                               x2={x5 + hgtGuideXOffset} 
                               y2={y5} 
-                              stroke="#4f46e5" 
+                              stroke="#4338ca" 
                               strokeWidth="1.5" 
-                              strokeDasharray="4 3"
+                              strokeDasharray="4 2.5"
                               markerStart="url(#arrow-indigo)"
                               markerEnd="url(#arrow-indigo)"
                             />
@@ -2921,9 +2826,9 @@ export default function App() {
                               y1={y1 + lenGuideYOffset * 0.5} 
                               x2={x0 - lenGuideYOffset * 0.6} 
                               y2={y0 + lenGuideYOffset * 0.5} 
-                              stroke="#2563eb" 
+                              stroke="#1d40af" 
                               strokeWidth="1.5" 
-                              strokeDasharray="4 3"
+                              strokeDasharray="4 2.5"
                               markerStart="url(#arrow-blue)"
                               markerEnd="url(#arrow-blue)"
                             />
@@ -2934,32 +2839,31 @@ export default function App() {
                               y1={y0 + widGuideYOffset * 0.5} 
                               x2={x2 + widGuideYOffset * 0.6} 
                               y2={y2 + widGuideYOffset * 0.5} 
-                              stroke="#059669" 
+                              stroke="#065f46" 
                               strokeWidth="1.5" 
-                              strokeDasharray="4 3"
+                              strokeDasharray="4 2.5"
                               markerStart="url(#arrow-emerald)"
                               markerEnd="url(#arrow-emerald)"
                             />
 
-                            {/* 6. VECTOR TEXT LABELS with solid background cards for readability */}
+                            {/* 6. VECTOR TEXT LABELS inside professional CSS-like boxes inside SVG */}
                             
-                            {/* Length Label */}
+                            {/* Length label box */}
                             <g>
                               <rect 
-                                x={(x1 + x0)/2 - 38} 
-                                y={(y1 + y0)/2 + lenGuideYOffset - 3} 
-                                width="68" 
-                                height="18" 
-                                rx="4" 
-                                fill="#2563eb" 
-                                filter="drop-shadow(0px 2px 4px rgba(37, 99, 235, 0.15))"
+                                x={(x1 + x0)/2 - 36} 
+                                y={(y1 + y0)/2 + lenGuideYOffset} 
+                                width="72" 
+                                height="17" 
+                                rx="4.5" 
+                                fill="#1e3a8a" 
                               />
                               <text 
-                                x={(x1 + x0)/2 - 4} 
-                                y={(y1 + y0)/2 + lenGuideYOffset + 9} 
+                                x={(x1 + x0)/2} 
+                                y={(y1 + y0)/2 + lenGuideYOffset + 11.5} 
                                 fill="#ffffff" 
                                 fontSize="9" 
-                                fontWeight="bold" 
+                                fontWeight="800" 
                                 textAnchor="middle"
                                 fontFamily="system-ui, sans-serif"
                               >
@@ -2967,23 +2871,22 @@ export default function App() {
                               </text>
                             </g>
 
-                            {/* Width Label */}
+                            {/* Width label box */}
                             <g>
                               <rect 
-                                x={(x0 + x2)/2 - 30} 
-                                y={(y0 + y2)/2 + widGuideYOffset - 3} 
-                                width="68" 
-                                height="18" 
-                                rx="4" 
-                                fill="#059669" 
-                                filter="drop-shadow(0px 2px 4px rgba(5, 150, 105, 0.15))"
+                                x={(x0 + x2)/2 - 36} 
+                                y={(y0 + y2)/2 + widGuideYOffset} 
+                                width="72" 
+                                height="17" 
+                                rx="4.5" 
+                                fill="#064e3b" 
                               />
                               <text 
-                                x={(x0 + x2)/2 + 4} 
-                                y={(y0 + y2)/2 + widGuideYOffset + 9} 
+                                x={(x0 + x2)/2} 
+                                y={(y0 + y2)/2 + widGuideYOffset + 11.5} 
                                 fill="#ffffff" 
                                 fontSize="9" 
-                                fontWeight="bold" 
+                                fontWeight="800" 
                                 textAnchor="middle"
                                 fontFamily="system-ui, sans-serif"
                               >
@@ -2991,23 +2894,22 @@ export default function App() {
                               </text>
                             </g>
 
-                            {/* Height Label */}
+                            {/* Height label box */}
                             <g>
                               <rect 
-                                x={x2 + hgtGuideXOffset - 5} 
-                                y={(y2 + y5)/2 - 9} 
-                                width="74" 
-                                height="18" 
-                                rx="4" 
-                                fill="#4f46e5" 
-                                filter="drop-shadow(0px 2px 4px rgba(79, 70, 229, 0.15))"
+                                x={x2 + hgtGuideXOffset - 6} 
+                                y={(y2 + y5)/2 - 8.5} 
+                                width="78" 
+                                height="17" 
+                                rx="4.5" 
+                                fill="#312e81" 
                               />
                               <text 
-                                x={x2 + hgtGuideXOffset + 32} 
+                                x={x2 + hgtGuideXOffset + 33} 
                                 y={(y2 + y5)/2 + 3} 
                                 fill="#ffffff" 
                                 fontSize="9" 
-                                fontWeight="bold" 
+                                fontWeight="800" 
                                 textAnchor="middle"
                                 fontFamily="system-ui, sans-serif"
                               >
@@ -3017,13 +2919,13 @@ export default function App() {
                           </svg>
 
                           {/* Quick summary stats sticker overlay */}
-                          <div className="w-full flex justify-between items-center text-[11px] font-sans text-slate-500 bg-white/95 px-3 py-1.5 rounded-lg border border-slate-100 shadow-xs mt-1">
-                            <span className="flex items-center gap-1.5 font-bold text-slate-700">
-                              <span className="w-2 h-2 rounded-full bg-indigo-500 animate-pulse"></span>
-                              الوزن الحجمي: {estimate.volumetricWeight} كجم
+                          <div className="w-full flex justify-between items-center text-[10.5px] font-sans text-slate-500 bg-white px-3 py-2 rounded-xl border border-slate-200 shadow-sm mt-3 select-none">
+                            <span className="flex items-center gap-1.5 font-black text-slate-800">
+                              <span className="w-2.5 h-2.5 rounded-full bg-indigo-600 animate-pulse"></span>
+                              الوزن الحجمي المعتمد: {estimate.volumetricWeight} كجم
                             </span>
-                            <span className="text-[9px] text-slate-400 font-mono">
-                              معامل الحجم: {estimate.unit === 'inch' ? 'W×L×H / 305' : 'W×L×H / 5000'}
+                            <span className="text-[9.5px] text-slate-400 font-extrabold font-mono bg-slate-50 border border-slate-100 px-2 py-0.5 rounded-md">
+                              {estimate.unit === 'inch' ? 'W × L × H / 305' : 'W × L × H / 5000'}
                             </span>
                           </div>
                         </div>
@@ -3031,161 +2933,6 @@ export default function App() {
                     })()}
                   </div>
                 </div>
-              </div>
-
-              {/* Summary rates of countries matching selection */}
-              <div className="bg-white p-5 rounded-xl border border-slate-100/60 shadow-sm animate-fade-in" dir="rtl font-sans">
-                <h4 className="text-xs font-bold text-slate-700 mb-2">المسار النشط للاستعلام</h4>
-                <div className="flex items-center gap-3 bg-slate-50 p-3 rounded-lg border border-slate-100/50 font-sans">
-                  <div className="text-sm font-bold text-slate-800">
-                    {(() => {
-                      const c = COUNTRIES.find((x) => x.code === estimate.fromCountry);
-                      return c ? `${c.flag} ${c.nameAr}` : estimate.fromCountry;
-                    })()}
-                  </div>
-                  
-                  <div className="text-slate-400 font-bold">←</div>
-
-                  <div className="text-sm font-bold text-slate-800">
-                    {(() => {
-                      const c = COUNTRIES.find((x) => x.code === estimate.toCountry);
-                      return c ? `${c.flag} ${c.nameAr}` : estimate.toCountry;
-                    })()}
-                  </div>
-                </div>
-              </div>
-
-              {/* Dynamic Route Map simulation */}
-              <RouteMap fromCountry={estimate.fromCountry} toCountry={estimate.toCountry} />
-
-              {/* Dynamic Rates results side-by-side / complete calculation module */}
-              <RateCalculator
-                fromCountry={estimate.fromCountry}
-                toCountry={estimate.toCountry}
-                weight={estimate.weight}
-                length={estimate.length}
-                width={estimate.width}
-                height={estimate.height}
-                volumetricWeight={estimate.volumetricWeight}
-                ratedWeight={estimate.ratedWeight}
-                rates={rates}
-                user={user}
-                onSaveEstimate={handleSaveEstimate}
-                onCheckoutInitiated={handleCheckoutInitiated}
-                carriers={carriers}
-                countryZones={countryZones}
-                zoneRates={zoneRates}
-                profitMargin={profitMargin}
-                packages={estimate.packages}
-                fetchOTORates={fetchOTORates}
-                otoApiKey={otoApiKey}
-                otoEnabled={otoEnabled}
-                otoMarkupType={otoMarkupType}
-                otoMarkupValue={otoMarkupValue}
-              />
-            </motion.div>
-          )}
-
-          {/* Local Shipping Calculator / الشحن الداخلي لمدن المملكة */}
-          {currentTab === 'local-shipping' && (
-            <motion.div
-              key="tab-local-shipping-view"
-              initial={{ opacity: 0, y: 15 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -15 }}
-              transition={{ duration: 0.3 }}
-              className="w-full"
-            >
-              <LocalShippingCalculator
-                carriers={carriers}
-                profitMargin={profitMargin}
-                otoApiKey={otoApiKey}
-                otoEnabled={otoEnabled}
-                otoMarkupType={otoMarkupType}
-                otoMarkupValue={otoMarkupValue}
-                fetchOTORates={fetchOTORates}
-                onCheckoutInitiated={handleCheckoutInitiated}
-                setEstimate={setEstimate}
-              />
-            </motion.div>
-          )}
-
-          {/* How It Works Pages / كيف تعمل الخدمة */}
-          {currentTab === 'how-it-works' && (
-            <motion.div
-              key="tab-how-it-works-view"
-              initial={{ opacity: 0, y: 15 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -15 }}
-              transition={{ duration: 0.3 }}
-              className="space-y-8 text-right bg-white border border-slate-100 rounded-3xl p-6 sm:p-10 shadow-sm w-full"
-              dir="rtl"
-            >
-              <div className="max-w-3xl mx-auto text-center space-y-3 mb-10">
-                <span className="bg-blue-50 text-blue-700 text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full border border-blue-100">
-                  سهولة الاستخدام مطلقة
-                </span>
-                <h2 className="text-2xl font-black text-slate-800 font-sans">كيف تعمل بوابة شوب قيت في 3 خطوات بسيطة؟</h2>
-                <p className="text-xs text-slate-500 leading-relaxed max-w-xl mx-auto font-sans">
-                  صممنا البوابة لتذليل عقبات التسعير والشحن اللوجستي وتزويدك ببيئة مقارنة لحظية متكاملة لربط كافة طرودك بالناقل المناسب بأعلى درجة من التوفير والذكاء.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-8 relative">
-                {/* Decorative connecting line for desktop flow */}
-                <div className="hidden md:block absolute top-1/2 left-16 right-16 h-0.5 bg-slate-100 -z-10 transform -translate-y-1/2"></div>
-                
-                {/* Step 1 */}
-                <div className="bg-slate-50/50 border border-slate-200 p-6 rounded-2xl relative space-y-4 shadow-2xs hover:bg-white transition duration-300">
-                  <div className="absolute -top-4 right-6 h-8 w-8 bg-blue-600 text-white rounded-full flex items-center justify-center font-black text-xs shadow-md shadow-blue-500/20">
-                    1
-                  </div>
-                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-                    <Package className="h-6 w-6" />
-                  </div>
-                  <h3 className="text-sm font-black text-slate-800">1. قارن الأسعار فورياً (Compare)</h3>
-                  <p className="text-xs text-slate-500 leading-relaxed font-sans">
-                    أدخل طول وعرض ووزن وارتفاع كرتون الشحنة في حاسبة الأسعار الرقمية. سيقوم المحرك الذكي بحساب الوزن الحجمي فورياً ومقارنة أسعار كبرى شركات الشحن (أرامكس، فيدكس، دي إتش إل) بجانب واحد وبأسعار الموزعين المخفضة.
-                  </p>
-                </div>
-
-                {/* Step 2 */}
-                <div className="bg-slate-50/50 border border-slate-200 p-6 rounded-2xl relative space-y-4 shadow-2xs hover:bg-white transition duration-300">
-                  <div className="absolute -top-4 right-6 h-8 w-8 bg-blue-600 text-white rounded-full flex items-center justify-center font-black text-xs shadow-md shadow-blue-500/20">
-                    2
-                  </div>
-                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-                    <FileText className="h-6 w-6" />
-                  </div>
-                  <h3 className="text-sm font-black text-slate-800">2. احجز واطلب الشحن (Order)</h3>
-                  <p className="text-xs text-slate-500 leading-relaxed font-sans">
-                    اختر العرض اللوجستي الأمثل لعملك، وقم بتعبئة تفاصيل المستلم ومحتويات الشحنة بمرونة. أكد حجزك إما بالدفع الإلكتروني أو برفع صورة التحويل البنكي لحساب شركة شوب قيت لتأكيد الحوالة إدارياً في ثوانٍ.
-                  </p>
-                </div>
-
-                {/* Step 3 */}
-                <div className="bg-slate-50/50 border border-slate-200 p-6 rounded-2xl relative space-y-4 shadow-2xs hover:bg-white transition duration-300">
-                  <div className="absolute -top-4 right-6 h-8 w-8 bg-blue-600 text-white rounded-full flex items-center justify-center font-black text-xs shadow-md shadow-blue-500/20">
-                    3
-                  </div>
-                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
-                    <ShieldCheck className="h-6 w-6" />
-                  </div>
-                  <h3 className="text-sm font-black text-slate-800">3. استلم واطبع البوليصة (Receive Label)</h3>
-                  <p className="text-xs text-slate-500 leading-relaxed font-sans">
-                    بمجرد التحقق، سيتم إصدار بوليصة الشحن والباركود الخاص بشحنتك خلال ساعة زمن وبشكل آمن، مع جدولة المندوب التلقائية للاستلام من باب بيتك لتوفير جهدك ووقتك بالكامل.
-                  </p>
-                </div>
-              </div>
-
-              <div className="pt-6 border-t border-slate-100 flex justify-center">
-                <button
-                  type="button"
-                  onClick={() => { setCurrentTab('calculator'); window.scrollTo({top: 0, behavior: 'smooth'}); }}
-                  className="px-6 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black transition shadow-lg shadow-blue-500/20 flex items-center gap-2 cursor-pointer"
-                >
-                  <span>جرب حاسبة المقارنة المباشرة الآن ⚡</span>
-                </button>
               </div>
             </motion.div>
           )}
@@ -3217,17 +2964,16 @@ export default function App() {
                   <div className="grid grid-cols-2 gap-4 pt-4 select-none font-sans">
                     <div className="border border-slate-100 rounded-2xl p-4 bg-slate-50/35">
                       <span className="text-2xl font-black font-mono text-blue-600 block leading-none mb-1">100%</span>
-                      <span className="text-[10px] font-bold text-slate-600 font-sans animate-fade-in">شفافية بالتسعير والرسوم الصفرية ومقاومة الوزن الحجمي</span>
+                      <span className="text-[10px] font-bold text-slate-650 font-sans">شفافية بالتسعير والرسوم الصفرية ومقاومة الوزن الحجمي</span>
                     </div>
                     <div className="border border-slate-100 rounded-2xl p-4 bg-slate-50/35">
                       <span className="text-2xl font-black font-mono text-emerald-600 block leading-none mb-1">+٥٠,٠٠٠</span>
-                      <span className="text-[10px] font-bold text-slate-600 font-sans animate-fade-in">بوليصة شحن تم توليدها وتسليمها بأمان</span>
+                      <span className="text-[10px] font-bold text-slate-650 font-sans">بوليصة شحن تم توليدها وتسليمها بأمان</span>
                     </div>
                   </div>
                 </div>
 
                 <div className="lg:col-span-5 space-y-4 bg-slate-900 border border-slate-800 text-white rounded-3xl p-6 sm:p-8 relative overflow-hidden shadow-xl w-full">
-                  {/* Elegant trust badge container */}
                   <div className="absolute -top-12 -left-12 h-44 w-14 bg-white/5 rounded-full blur-xl pointer-events-none"></div>
                   <h3 className="text-sm font-black border-b border-white/15 pb-3 font-sans">ركائز ثقتنا وخدمتنا المستمرة:</h3>
                   <ul className="space-y-4 pt-1 text-xs font-sans">
@@ -3288,7 +3034,7 @@ export default function App() {
                     </div>
                     <div className="space-y-1.5 font-sans">
                       <h3 className="text-base font-black text-slate-900 font-sans">محادثة الدعم الفوري (WhatsApp)</h3>
-                      <p className="text-xs text-slate-650 leading-relaxed font-sans">
+                      <p className="text-xs text-slate-650 leading-relaxed font-sans font-sans">
                         للاستفسارات والخدمة الحية لتأكيد التحويلات وحجز موعد استلام المندوب للطرود بشكل مباشر وسريع.
                       </p>
                     </div>
@@ -3336,11 +3082,11 @@ export default function App() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -15 }}
               transition={{ duration: 0.3 }}
-              className="space-y-6 text-right bg-white border border-slate-100 rounded-3xl p-6 sm:p-10 shadow-sm w-full"
+              className="space-y-6 text-right bg-white border border-slate-100 rounded-3xl p-6 sm:p-10 shadow-sm w-full font-sans"
               dir="rtl"
             >
               <div className="max-w-2xl mx-auto text-center space-y-3 mb-6">
-                <span className="bg-emerald-50 text-emerald-700 text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full border border-emerald-100">
+                <span className="bg-emerald-50 text-emerald-700 text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full border border-emerald-100 font-sans">
                   مستودع المعرفة والحلول
                 </span>
                 <h2 className="text-2xl font-black text-slate-800 font-sans">هل لديك استفسار؟ اطلع على الأجوبة الشائعة</h2>
@@ -3350,7 +3096,7 @@ export default function App() {
               </div>
 
               {/* Simple Client-side FAQ search box */}
-              <div className="max-w-md mx-auto mb-8 w-full">
+              <div className="max-w-md mx-auto mb-8 w-full font-sans">
                 <input
                   type="text"
                   placeholder="ابحث عن سؤالك هنا... (مثال: دفع، بوليصة، كرتون)"
@@ -3370,7 +3116,7 @@ export default function App() {
                 />
               </div>
 
-              <div className="space-y-4 max-w-3xl mx-auto w-full">
+              <div className="space-y-4 max-w-3xl mx-auto w-full font-sans">
                 {[
                   {
                     q: "كم يستغرق إصدار بوليصة الشحن الخاصة بي؟",
@@ -3379,24 +3125,27 @@ export default function App() {
                   },
                   {
                     q: "ما هي وسائل الدفع المدعومة في شوب قيت؟",
-                    a: "في الوقت الحالي، نقبل الدفع عبر التحويل البنكي لحساباتنا المصرفية المعتمدة والمبينة عند إتمام الطلب، وقريباً جداً سيتم إتاحة وتفعيل الدفع الإلكتروني المباشر بالبطاقة (�                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#163A6E] text-white shadow-md shadow-[#163A6E]/20">
-                      <MessageSquare className="h-6 w-6" />
-                    </div>
-                    <div className="space-y-1.5">
-                      <h3 className="text-base font-black text-slate-900 font-sans">مراسلة البريد الإلكتروني الرسمي (Email)</h3>
-                      <p className="text-xs text-slate-650 leading-relaxed font-sans">
-                        نستقبل مقترحات أعمال الربط اللوجستي المتكامل، وعقود المتاجر، وعروض الأسعار المخصصة والكميات على بريدنا المعتمد على مدار الساعة.
-                      </p>
-                    </div>
-                  </div>
-                  <a
-                    href={`mailto:${adminEmail}`}
-                    className="w-full rounded-2xl bg-[#163A6E] hover:bg-slate-800 text-white py-3 font-extrabold transition text-xs flex items-center justify-center gap-2 cursor-pointer font-sans mt-4 shadow-sm"
+                    a: "في الوقت الحالي، نقبل الدفع عبر التحويل البنكي لحساباتنا المصرفية المعتمدة والمبينة عند إتمام الطلب، وقريباً جداً سيتم إتاحة وتفعيل الدفع الإلكتروني المباشر بالبطاقة الائتمانية ومدى لتسريع طلبات الحجز الفوري.",
+                    key: "وسائل الدفع مدى فيزا كاش تحويل بنكي بنك"
+                  },
+                  {
+                    q: "كيف يتم استلام الطرود من موقع المشحن؟",
+                    a: "بمجرد اعتماد بوليصة الشحن وضبط الرسوم، يتم جدولة الشحنات مع الأنظمة اللوجستية للناقل المحدد (مثل أرامكس أو فيدكس)، حيث يقوم مندوب الاستلام بالزيارة لجمع الطرود من باب موقعكم المسجل مباشرة.",
+                    key: "استلام الطرود مندوب باب الموقع كرتون شحن"
+                  }
+                ].map((item, idx) => (
+                  <div
+                    key={idx}
+                    data-search-text={`${item.q.toLowerCase()} ${item.a.toLowerCase()} ${item.key}`}
+                    className="faq-item-card border border-slate-100 rounded-2xl p-4 bg-slate-50/40 text-right space-y-2 hover:bg-slate-50 transition"
                   >
-                    <FileText className="h-4 w-4 text-white" />
-                    <span>مراسلة البريد الإلكتروني: {adminEmail}</span>
-                  </a>
-                </div>
+                    <h3 className="font-black text-slate-800 text-xs font-sans flex items-center gap-1.5 justify-start select-none">
+                      <span className="text-blue-600 font-mono text-xs">Q.</span>
+                      {item.q}
+                    </h3>
+                    <p className="text-xs text-slate-650 leading-relaxed font-sans">{item.a}</p>
+                  </div>
+                ))}
               </div>
             </motion.div>
           )}
@@ -3592,22 +3341,24 @@ export default function App() {
                           };
 
                           return (
-                            <div className="bg-white border border-slate-150 rounded-3xl p-5 md:p-6 shadow-xs text-right space-y-4">
-                              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b pb-3.5 gap-3">
-                                <div>
-                                  <span className="bg-gradient-to-l from-indigo-500 to-blue-600 text-white text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full inline-block font-sans mb-1.5 shadow-sm">
-                                    🗓️ الفرز الذكي وجدول التقويم اليومي
-                                  </span>
-                                  <h3 className="text-sm font-black text-slate-850 font-sans">تصفية طلبات الشحن والمهام اليومية</h3>
-                                  <p className="text-[10px] text-slate-400 font-sans">اختر الشهر واليوم لمراجعة بوالص الشحن وحالة الطرود المصدرة.</p>
+                            <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-sm text-right space-y-3 max-w-sm sm:mr-0 sm:ml-auto w-full select-none">
+                              <div className="flex items-center justify-between border-b pb-2.5 gap-2">
+                                <div className="flex items-center gap-1.5">
+                                  <div className="p-1 px-1.5 bg-indigo-50 text-indigo-700 rounded-lg">
+                                    <span className="text-xs">🗓️</span>
+                                  </div>
+                                  <div>
+                                    <h4 className="text-[11px] font-black text-slate-850 font-sans leading-tight">الفرز السريع بالتقويم</h4>
+                                    <p className="text-[9px] text-slate-400 font-sans leading-none mt-0.5">اضغط على الأيام للتنقل وتصفية بوالصك.</p>
+                                  </div>
                                 </div>
 
                                 {/* Year and Month Select Dropdowns with navigation */}
-                                <div className="flex items-center gap-2 font-sans self-stretch sm:self-auto justify-end">
+                                <div className="flex items-center gap-1 font-sans">
                                   <button
                                     type="button"
                                     onClick={handlePrevMonth}
-                                    className="p-2 border rounded-xl hover:bg-slate-50 transition cursor-pointer text-slate-650 text-xs"
+                                    className="p-1 border border-slate-200 rounded-md hover:bg-slate-50 transition cursor-pointer text-slate-650 text-[10px]"
                                     title="الشهر السابق"
                                   >
                                     ◀
@@ -3619,7 +3370,7 @@ export default function App() {
                                       setCalendarMonth(parseInt(e.target.value));
                                       setCalendarSelectedDate(null);
                                     }}
-                                    className="rounded-xl border border-slate-205 bg-white py-1.5 px-3 text-xs font-sans text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-600 cursor-pointer text-right min-w-[90px]"
+                                    className="rounded-lg border border-slate-200 bg-white py-1 px-1.5 text-[10px] font-sans text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-600 cursor-pointer text-right min-w-[70px]"
                                   >
                                     {ARABIC_MONTHS.map((m, idx) => (
                                       <option key={idx} value={idx}>{m}</option>
@@ -3632,7 +3383,7 @@ export default function App() {
                                       setCalendarYear(parseInt(e.target.value));
                                       setCalendarSelectedDate(null);
                                     }}
-                                    className="rounded-xl border border-slate-205 bg-white py-1.5 px-2 text-xs font-mono text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-600 cursor-pointer text-right"
+                                    className="rounded-lg border border-slate-200 bg-white py-1 px-1 text-[10px] font-mono text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-600 cursor-pointer text-right"
                                   >
                                     {[2024, 2025, 2026, 2027, 2028].map((y) => (
                                       <option key={y} value={y}>{y}</option>
@@ -3642,7 +3393,7 @@ export default function App() {
                                   <button
                                     type="button"
                                     onClick={handleNextMonth}
-                                    className="p-2 border rounded-xl hover:bg-slate-50 transition cursor-pointer text-slate-650 text-xs"
+                                    className="p-1 border border-slate-200 rounded-md hover:bg-slate-50 transition cursor-pointer text-slate-650 text-[10px]"
                                     title="الشهر التالي"
                                   >
                                     ▶
@@ -3651,24 +3402,24 @@ export default function App() {
                               </div>
 
                               {/* Calendar Grid Container */}
-                              <div className="space-y-4">
+                              <div className="space-y-2">
                                 {/* Weekdays headers */}
-                                <div className="grid grid-cols-7 gap-1 text-center font-bold text-[10px] text-slate-400 select-none">
+                                <div className="grid grid-cols-7 gap-0.5 text-center font-extrabold text-[8.5px] text-slate-400 select-none">
                                   {WEEKDAYS.map((day, idx) => (
-                                    <div key={idx} className="font-sans py-1">
+                                    <div key={idx} className="font-sans py-0.5">
                                       {day}
                                     </div>
                                   ))}
                                 </div>
 
                                 {/* Calendar Day Cells */}
-                                <div className="grid grid-cols-7 gap-1">
+                                <div className="grid grid-cols-7 gap-0.5">
                                   {dayCells.map((dayNum, cellIdx) => {
                                     if (dayNum === null) {
                                       return (
                                         <div
                                           key={`empty-${cellIdx}`}
-                                          className="aspect-square bg-slate-50/30 rounded-xl border border-transparent select-none"
+                                          className="w-full h-8 bg-slate-50/20 rounded border border-transparent select-none"
                                         />
                                       );
                                     }
@@ -3701,35 +3452,35 @@ export default function App() {
                                             setCalendarSelectedDate(currentDateKey);
                                           }
                                         }}
-                                        className={`aspect-square flex flex-col justify-between p-1 rounded-xl border text-right transition-all cursor-pointer relative ${
+                                        className={`h-8 w-full flex flex-col justify-between p-0.5 rounded border text-right transition-all cursor-pointer relative ${
                                           isSelected
-                                            ? 'border-blue-600 bg-blue-50/80 text-[#163A6E] font-black scale-105 shadow-xs'
+                                            ? 'border-blue-600 bg-blue-50 text-[#163A6E] font-black shadow-3xs'
                                             : hasOrdersOnDay
-                                            ? 'border-slate-205 bg-slate-50 hover:bg-slate-100 hover:border-slate-350 text-slate-800 font-bold'
-                                            : 'border-slate-100/70 hover:bg-slate-50/50 text-slate-400'
+                                            ? 'border-slate-200 bg-slate-50 hover:bg-slate-100 hover:border-slate-300 text-slate-800 font-extrabold shadow-3xs'
+                                            : 'border-slate-100/60 hover:bg-slate-50 text-slate-450'
                                         }`}
                                       >
-                                        <span className="text-[10px] font-mono select-none block text-right font-bold">
+                                        <span className={`text-[9.5px] font-mono select-none block text-right leading-none ${isSelected ? 'font-black text-blue-800' : ''}`}>
                                           {dayNum}
                                         </span>
 
-                                        {/* Status dots row container as requested */}
-                                        <div className="flex gap-1 justify-center w-full min-h-[6px] select-none pb-0.5">
+                                        {/* Status dots row container */}
+                                        <div className="flex gap-0.5 justify-center w-full min-h-[4px] select-none pb-0.5">
                                           {hasCancelled && (
                                             <span
-                                              className="h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse"
+                                              className="h-1 w-1 rounded-full bg-red-500 animate-pulse"
                                               title="يوجد طلب ملغي"
                                             />
                                           )}
                                           {hasConfirmed && (
                                             <span
-                                              className="h-1.5 w-1.5 rounded-full bg-emerald-500"
+                                              className="h-1 w-1 rounded-full bg-emerald-500"
                                               title="يوجد طلب منفذ ومكتمل"
                                             />
                                           )}
                                           {hasPending && (
                                             <span
-                                              className="h-1.5 w-1.5 rounded-full bg-slate-400"
+                                              className="h-1 w-1 rounded-full bg-slate-400"
                                               title="يوجد طلب جديد مالي"
                                             />
                                           )}
@@ -3739,106 +3490,32 @@ export default function App() {
                                   })}
                                 </div>
 
-                                {/* Color Legend */}
-                                <div className="flex flex-wrap gap-4 justify-start items-center bg-slate-50/60 p-2.5 rounded-2xl border border-slate-100 text-[10px] font-sans font-bold select-none">
-                                  <span className="text-slate-500">🎨 مفتاح ألوان بوالص التقويم:</span>
-                                  <div className="flex items-center gap-1">
-                                    <span className="h-2 w-2 rounded-full bg-slate-400 block" />
-                                    <span className="text-slate-650">طلب جديد قيد التدقيق (رمادي)</span>
+                                {/* Color Legend in Denser format */}
+                                <div className="flex flex-wrap gap-2 justify-between items-center bg-slate-50 p-2 rounded-xl border border-slate-150 text-[8px] font-sans font-bold select-none mt-1.5">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <div className="flex items-center gap-0.5">
+                                      <span className="h-1.5 w-1.5 rounded-full bg-slate-400 block" />
+                                      <span className="text-slate-500">جديد</span>
+                                    </div>
+                                    <div className="flex items-center gap-0.5">
+                                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 block" />
+                                      <span className="text-slate-500">منفذ</span>
+                                    </div>
+                                    <div className="flex items-center gap-0.5">
+                                      <span className="h-1.5 w-1.5 rounded-full bg-red-500 block animate-pulse" />
+                                      <span className="text-slate-500">ملغي</span>
+                                    </div>
                                   </div>
-                                  <div className="flex items-center gap-1">
-                                    <span className="h-2 w-2 rounded-full bg-emerald-500 block" />
-                                    <span className="text-emerald-700">طلب منفذ ومعتمد (أخضر)</span>
-                                  </div>
-                                  <div className="flex items-center gap-1">
-                                    <span className="h-2 w-2 rounded-full bg-red-500 block animate-pulse" />
-                                    <span className="text-red-700">طلب ملغي/مرفوض (أحمر)</span>
-                                  </div>
-                                </div>
 
-                              </div>
-                            </div>
-                          );
-                        })()}erOrders.filter(o => {
-                                      const dt = getOrderYearMonthDayHelper(o.createdAt);
-                                      return dt && dt.dateStr === currentDateKey;
-                                    });
-
-                                    // Check dots requirements:
-                                    // نقطه حمراء على الطلبات الملغاء
-                                    // نقطه خضراء على الطلبات المنفذه
-                                    // ونقطه رماديه على الطلبات جديده
-                                    const hasCancelled = dayOrders.some(o => o.status === 'cancelled');
-                                    const hasConfirmed = dayOrders.some(o => o.status === 'confirmed');
-                                    const hasPending = dayOrders.some(o => o.status === 'pending');
-
-                                    const isSelected = calendarSelectedDate === currentDateKey;
-                                    const hasOrdersOnDay = dayOrders.length > 0;
-
-                                    return (
-                                      <button
-                                        key={`day-${dayNum}`}
-                                        type="button"
-                                        onClick={() => {
-                                          if (isSelected) {
-                                            setCalendarSelectedDate(null);
-                                          } else {
-                                            setCalendarSelectedDate(currentDateKey);
-                                          }
-                                        }}
-                                        className={`aspect-square flex flex-col justify-between p-1 rounded-xl border text-right transition-all cursor-pointer relative ${
-                                          isSelected
-                                            ? 'border-blue-600 bg-blue-50/80 text-[#163A6E] font-black scale-105 shadow-xs'
-                                            : hasOrdersOnDay
-                                            ? 'border-slate-205 bg-slate-50 hover:bg-slate-100 hover:border-slate-350 text-slate-800 font-bold'
-                                            : 'border-slate-100/70 hover:bg-slate-50/50 text-slate-400'
-                                        }`}
-                                      >
-                                        <span className="text-[10px] font-mono select-none block text-right">
-                                          {dayNum}
-                                        </span>
-
-                                        {/* Status dots row container as requested */}
-                                        <div className="flex gap-1 justify-center w-full min-h-[6px] select-none">
-                                          {hasCancelled && (
-                                            <span
-                                              className="h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse"
-                                              title="يوجد طلب ملغي"
-                                            />
-                                          )}
-                                          {hasConfirmed && (
-                                            <span
-                                              className="h-1.5 w-1.5 rounded-full bg-emerald-500"
-                                              title="يوجد طلب منفذ ومكتمل"
-                                            />
-                                          )}
-                                          {hasPending && (
-                                            <span
-                                              className="h-1.5 w-1.5 rounded-full bg-slate-400"
-                                              title="يوجد طلب جديد مالي"
-                                            />
-                                          )}
-                                        </div>
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-
-                                {/* Color Legend */}
-                                <div className="flex flex-wrap gap-4 justify-start items-center bg-slate-50/60 p-2.5 rounded-2xl border border-slate-100 text-[10px] font-sans font-bold select-none">
-                                  <span className="text-slate-500">🎨 مفتاح ألوان بوالص التقويم:</span>
-                                  <div className="flex items-center gap-1">
-                                    <span className="h-2 w-2 rounded-full bg-slate-400 block" />
-                                    <span className="text-slate-650">طلب جديد قيد التدقيق (رمادي)</span>
-                                  </div>
-                                  <div className="flex items-center gap-1">
-                                    <span className="h-2 w-2 rounded-full bg-emerald-500 block" />
-                                    <span className="text-emerald-700">طلب منفذ ومعتمد (أخضر)</span>
-                                  </div>
-                                  <div className="flex items-center gap-1">
-                                    <span className="h-2 w-2 rounded-full bg-red-500 block animate-pulse" />
-                                    <span className="text-red-700">طلب ملغي/مرفوض (أحمر)</span>
-                                  </div>
+                                  {calendarSelectedDate && (
+                                    <button
+                                      type="button"
+                                      onClick={() => setCalendarSelectedDate(null)}
+                                      className="text-red-500 hover:text-red-650 hover:underline font-black cursor-pointer transition text-[7.5px]"
+                                    >
+                                      إلغاء التصفية ✕
+                                    </button>
+                                  )}
                                 </div>
 
                               </div>
@@ -3973,8 +3650,6 @@ export default function App() {
 
                             </div>
                           )}
-
-                        </div>
                         
                         {/* Search & Filter bar for orders */}
                         <div className="bg-white border border-slate-150 rounded-3xl p-4 shadow-xs space-y-3 text-right">
