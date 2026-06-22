@@ -50,7 +50,8 @@ import {
   Clipboard,
   Calendar,
   AlertCircle,
-  Truck
+  Truck,
+  User as UserIcon
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -2326,59 +2327,68 @@ export default function App() {
               </div>
 
               {/* Premium Interactive Portal Tabs Dashboard */}
-              <div id="shipgate-portal-tabs" dir="rtl" className="w-full space-y-4 my-8">
+              <div id="shipgate-portal-tabs" dir="rtl" className="w-full space-y-6 my-8">
                 {/* LARGE HERO CARDS: International vs Domestic */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 lg:gap-6">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                   {/* Option 1: International Shipping - Large Card */}
                   <button
                     type="button"
                     id="tab-calculator-nav-btn"
                     onClick={() => setCurrentTab('calculator')}
-                    className={`relative overflow-hidden flex flex-col justify-between p-6 sm:p-8 rounded-3xl text-right transition-all duration-300 select-none cursor-pointer border group transform active:scale-98 ${
+                    className={`relative overflow-hidden flex flex-col justify-between p-8 sm:p-10 min-h-[260px] rounded-[32px] text-right transition-all duration-300 select-none cursor-pointer border group transform hover:scale-[1.01] active:scale-98 ${
                       currentTab === 'calculator'
-                        ? 'bg-gradient-to-br from-[#122b54] via-[#1a365d] to-[#0f172a] text-white ring-4 ring-blue-500/30 border-transparent shadow-xl shadow-blue-900/20'
-                        : 'bg-white hover:bg-slate-50/80 text-slate-800 hover:text-slate-900 border-slate-100/90 hover:border-blue-200 shadow-sm'
+                        ? 'bg-gradient-to-br from-[#122b54] via-[#1a365d] to-[#0b0f19] text-white ring-4 ring-blue-500/30 border-transparent shadow-2xl shadow-blue-900/35'
+                        : 'bg-white hover:bg-slate-50/90 text-slate-800 hover:text-slate-900 border-slate-100 hover:border-blue-300/80 shadow-md'
                     }`}
                   >
                     {/* Background glow styling */}
-                    <div className="absolute top-0 right-0 w-36 h-36 bg-blue-500/10 rounded-full blur-3xl -mr-10 -mt-10 group-hover:scale-125 transition-transform duration-500" />
+                    <div className="absolute top-0 right-0 w-48 h-48 bg-blue-500/10 rounded-full blur-3xl -mr-12 -mt-12 group-hover:scale-125 transition-transform duration-500" />
                     
-                    <div className="relative z-10 flex items-start gap-4 sm:gap-5 w-full">
-                      <div className={`p-4 rounded-2xl transition-all duration-300 flex items-center justify-center shrink-0 ${
+                    <div className="relative z-10 flex flex-col sm:flex-row items-center sm:items-start gap-6 w-full text-center sm:text-right">
+                      {/* Enriched Icon Container */}
+                      <div className={`p-5 rounded-3xl transition-all duration-300 flex items-center justify-center shrink-0 shadow-lg ${
                         currentTab === 'calculator' 
-                          ? 'bg-blue-600/40 text-blue-200 shadow-inner' 
-                          : 'bg-blue-50 text-blue-700'
+                          ? 'bg-gradient-to-br from-blue-500 to-indigo-600 text-white ring-4 ring-blue-450/40 shadow-blue-500/30 font-bold' 
+                          : 'bg-blue-50 text-blue-700 group-hover:bg-blue-100 group-hover:text-blue-800'
                       }`}>
-                        <Globe className="h-9 w-9 md:h-11 md:w-11 animate-pulse" />
+                        <Globe className="h-10 w-10 md:h-12 md:w-12 animate-pulse" />
                       </div>
                       
                       <div className="flex flex-col">
-                        <div className="flex items-center gap-2">
-                          <span className="text-lg md:text-2xl font-black tracking-tight leading-tight">
+                        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                          <span className="text-xl md:text-2xl font-black tracking-tight leading-tight">
                             الشحن الدولي ومقارنة الأسعار
                           </span>
-                          <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
-                            currentTab === 'calculator' ? 'bg-blue-400/20 text-blue-300' : 'bg-blue-100 text-blue-800'
+                          <span className={`text-[10px] sm:text-xs font-black px-2.5 py-0.5 rounded-full ${
+                            currentTab === 'calculator' ? 'bg-blue-400/20 text-blue-200' : 'bg-blue-100 text-blue-800'
                           }`}>دولي 🌍</span>
                         </div>
-                        <p className={`text-xs md:text-sm mt-2 leading-relaxed ${
-                          currentTab === 'calculator' ? 'text-blue-100/85' : 'text-slate-500'
+                        <p className={`text-xs md:text-sm mt-3 leading-relaxed max-w-prose ${
+                          currentTab === 'calculator' ? 'text-blue-100/90' : 'text-slate-400'
                         }`}>
-                          حاسبة أسعار ذكية وفورية لطرودك بمقارنة فورية لأقوى أسعار الشحن الدولي من المملكة العربية السعودية إلى كافة دول العالم.
+                          حساب ومقارنة أسعار الشحن فوريّاً من مدن ومحافظات المملكة العربية السعودية إلى أكثر من 220 وجهة حول العالم. قارن فوريّا واحجز بأفضل العروض.
                         </p>
-                        <span className="text-xs font-bold font-mono mt-2.5 text-blue-500 flex items-center gap-1.5">
-                          ✓ أفضل خيارات دي اتش ال، أرامكس، وسمسا
-                        </span>
+                        <div className="mt-4 flex flex-wrap gap-2 justify-center sm:justify-start">
+                          <span className={`text-xs font-bold px-2 py-1 rounded-lg ${
+                            currentTab === 'calculator' ? 'bg-white/10 text-white' : 'bg-slate-100 text-slate-600'
+                          }`}>✓ Aramex</span>
+                          <span className={`text-xs font-bold px-2 py-1 rounded-lg ${
+                            currentTab === 'calculator' ? 'bg-white/10 text-white' : 'bg-slate-100 text-slate-600'
+                          }`}>✓ DHL Express</span>
+                          <span className={`text-xs font-bold px-2 py-1 rounded-lg ${
+                            currentTab === 'calculator' ? 'bg-white/10 text-white' : 'bg-slate-100 text-slate-600'
+                          }`}>✓ SMSA Express</span>
+                        </div>
                       </div>
                     </div>
 
-                    <div className="w-full mt-6 flex justify-end items-center relative z-10">
-                      <div className={`text-xs font-black px-4 py-2 rounded-2xl flex items-center gap-1.5 transition-all ${
+                    <div className="w-full mt-6 flex justify-center sm:justify-end items-center relative z-10">
+                      <div className={`text-xs sm:text-sm font-black px-5 py-2.5 rounded-2xl flex items-center gap-1.5 transition-all ${
                         currentTab === 'calculator' 
-                          ? 'bg-white/15 text-white shadow-xs' 
-                          : 'bg-slate-100 text-slate-700 group-hover:bg-blue-50 group-hover:text-blue-700'
+                          ? 'bg-white/15 text-white shadow-inner border border-white/10' 
+                          : 'bg-slate-100 text-slate-700 group-hover:bg-blue-50 group-hover:text-blue-700 border border-transparent'
                       }`}>
-                        <span>انقر لدخول حاسبة الأسعار</span>
+                        <span>افتح حاسبة الشحن الدولي والأسعار</span>
                         <ChevronRight className="h-4 w-4 rotate-180" />
                       </div>
                     </div>
@@ -2389,53 +2399,56 @@ export default function App() {
                     type="button"
                     id="tab-local-shipping-nav-btn"
                     onClick={() => setCurrentTab('local-shipping')}
-                    className={`relative overflow-hidden flex flex-col justify-between p-6 sm:p-8 rounded-3xl text-right transition-all duration-300 select-none cursor-pointer border group transform active:scale-98 ${
+                    className={`relative overflow-hidden flex flex-col justify-between p-8 sm:p-10 min-h-[260px] rounded-[32px] text-right transition-all duration-300 select-none cursor-pointer border group transform hover:scale-[1.01] active:scale-98 ${
                       currentTab === 'local-shipping'
-                        ? 'bg-gradient-to-br from-[#0b4d3a] via-[#064e40] to-[#022c22] text-white ring-4 ring-emerald-500/30 border-transparent shadow-xl shadow-emerald-950/25'
-                        : 'bg-white hover:bg-slate-50/80 text-slate-800 hover:text-slate-900 border-slate-100/90 hover:border-emerald-200 shadow-sm'
+                        ? 'bg-gradient-to-br from-[#0b3c2e] via-[#054034] to-[#011e15] text-white ring-4 ring-emerald-500/30 border-transparent shadow-2xl shadow-emerald-950/35'
+                        : 'bg-white hover:bg-slate-50/90 text-slate-800 hover:text-slate-900 border-slate-100 hover:border-emerald-300/80 shadow-md'
                     }`}
                   >
                     {/* Background glow styling */}
-                    <div className="absolute top-0 right-0 w-36 h-36 bg-emerald-500/10 rounded-full blur-3xl -mr-10 -mt-10 group-hover:scale-125 transition-transform duration-500" />
+                    <div className="absolute top-0 right-0 w-48 h-48 bg-emerald-500/10 rounded-full blur-3xl -mr-12 -mt-12 group-hover:scale-125 transition-transform duration-500" />
                     
-                    <div className="relative z-10 flex items-start gap-4 sm:gap-5 w-full">
-                      <div className={`p-4 rounded-2xl transition-all duration-300 flex items-center justify-center shrink-0 relative ${
+                    <div className="relative z-10 flex flex-col sm:flex-row items-center sm:items-start gap-6 w-full text-center sm:text-right">
+                      {/* Enriched Icon Container */}
+                      <div className={`p-5 rounded-3xl transition-all duration-300 flex items-center justify-center shrink-0 shadow-lg relative ${
                         currentTab === 'local-shipping' 
-                          ? 'bg-emerald-600/40 text-emerald-200 shadow-inner' 
-                          : 'bg-emerald-50 text-emerald-700'
+                          ? 'bg-gradient-to-br from-emerald-500 to-teal-600 text-white ring-4 ring-emerald-450/40 shadow-emerald-500/30' 
+                          : 'bg-emerald-50 text-emerald-700 group-hover:bg-emerald-100 group-hover:text-emerald-800'
                       }`}>
-                        <Truck className="h-9 w-9 md:h-11 md:w-11" />
-                        <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-red-500 animate-ping opacity-75"></span>
-                        <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-red-600 border border-white"></span>
+                        <Truck className="h-10 w-10 md:h-12 md:w-12" />
+                        <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-red-500 animate-ping opacity-75"></span>
+                        <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-red-600 border border-white"></span>
                       </div>
                       
                       <div className="flex flex-col">
-                        <div className="flex items-center gap-2">
-                          <span className="text-lg md:text-2xl font-black tracking-tight leading-tight">
-                            الشحن الداخلي والمحلي 🇸🇦
+                        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                          <span className="text-xl md:text-2xl font-black tracking-tight leading-tight">
+                            الشحن الداخلي لمدن المملكة
                           </span>
-                          <span className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full ${
-                            currentTab === 'local-shipping' ? 'bg-emerald-400/20 text-emerald-300' : 'bg-emerald-100 text-emerald-800'
-                          }`}>داخلي سريع</span>
+                          <span className={`text-[10px] sm:text-xs font-black px-2.5 py-0.5 rounded-full ${
+                            currentTab === 'local-shipping' ? 'bg-emerald-400/20 text-emerald-250' : 'bg-emerald-100 text-emerald-850'
+                          }`}>شحن محلي مخصص 🇸🇦</span>
                         </div>
-                        <p className={`text-xs md:text-sm mt-2 leading-relaxed ${
-                          currentTab === 'local-shipping' ? 'text-emerald-100/85' : 'text-slate-500'
+                        <p className={`text-xs md:text-sm mt-3 leading-relaxed max-w-prose ${
+                          currentTab === 'local-shipping' ? 'text-emerald-100/90' : 'text-slate-400'
                         }`}>
-                          إرسال واستلام الطرود بين كافة مناطق ومدن السعودية بأسعار مخفضة بوابتها حصرية وبطرق آمنة تدعم الدفع عند الاستلام.
+                          أبسط الطرق لشحن أغراضك والبيع لعملائك في أي مكان بالمملكة العربية السعودية بأسعار مخفضة للغاية تدعم الدفع عند الاستلام واستلام من الباب للباب.
                         </p>
-                        <span className="text-xs font-bold font-mono mt-2.5 text-emerald-500 flex items-center gap-1.5">
-                          ✓ أسعار تبدأ من 25 ريال فقط شامل الضريبة 🪙
-                        </span>
+                        <div className="mt-4 flex flex-wrap gap-2 justify-center sm:justify-start">
+                          <span className={`text-xs font-bold px-2.5 py-1 rounded-lg ${
+                            currentTab === 'local-shipping' ? 'bg-white/10 text-emerald-200' : 'bg-emerald-50 text-emerald-700'
+                          }`}>أسعار تبدأ من 25 ريال شامل الضريبة 🪙</span>
+                        </div>
                       </div>
                     </div>
 
-                    <div className="w-full mt-6 flex justify-end items-center relative z-10">
-                      <div className={`text-xs font-black px-4 py-2 rounded-2xl flex items-center gap-1.5 transition-all ${
+                    <div className="w-full mt-6 flex justify-center sm:justify-end items-center relative z-10">
+                      <div className={`text-xs sm:text-sm font-black px-5 py-2.5 rounded-2xl flex items-center gap-1.5 transition-all ${
                         currentTab === 'local-shipping' 
-                          ? 'bg-white/15 text-white shadow-xs' 
-                          : 'bg-slate-100 text-slate-700 group-hover:bg-emerald-50 group-hover:text-emerald-700'
+                          ? 'bg-white/15 text-white shadow-inner border border-white/10' 
+                          : 'bg-slate-100 text-slate-700 group-hover:bg-emerald-50 group-hover:text-emerald-700 border border-transparent'
                       }`}>
-                        <span>انقر لدخول الشحن الداخلي</span>
+                        <span>قم بحساب الشحن الداخلي والتوصيل</span>
                         <ChevronRight className="h-4 w-4 rotate-180" />
                       </div>
                     </div>
@@ -2448,31 +2461,65 @@ export default function App() {
                     type="button"
                     id="tab-my-portal-nav-btn"
                     onClick={() => setCurrentTab('my-portal')}
-                    className={`w-full relative overflow-hidden flex flex-col sm:flex-row items-center justify-between p-5 px-6 rounded-2xl text-right transition-all duration-300 select-none cursor-pointer border group transform active:scale-[0.995] ${
+                    className={`w-full relative overflow-hidden flex flex-col md:flex-row items-center justify-between p-6 px-8 rounded-3xl text-right transition-all duration-300 select-none cursor-pointer border group transform hover:scale-[1.005] active:scale-[0.995] ${
                       currentTab === 'my-portal'
-                        ? 'bg-indigo-950 text-white ring-4 ring-indigo-500/20 border-transparent shadow-lg shadow-indigo-900/20'
-                        : 'bg-white hover:bg-slate-50 text-[#163a6e] hover:text-blue-900 border-slate-100/90 hover:border-slate-300 shadow-xs'
+                        ? 'bg-gradient-to-r from-slate-900 via-indigo-950 to-indigo-900 text-white ring-4 ring-indigo-500/20 border-transparent shadow-xl'
+                        : 'bg-white hover:bg-slate-50 text-[#163a6e] hover:text-blue-950 border-slate-100 hover:border-indigo-300 shadow-sm'
                     }`}
                   >
-                    <div className="flex items-center gap-4 relative z-10">
-                      <div className={`p-2.5 rounded-xl transition-all duration-300 flex items-center justify-center shrink-0 ${
-                        currentTab === 'my-portal' ? 'bg-white/10 text-white' : 'bg-slate-100 text-slate-800'
+                    {/* Subtle indigo pattern background */}
+                    <div className="absolute left-0 top-0 bottom-0 w-32 bg-indigo-500/5 rounded-r-3xl blur-2xl" />
+
+                    <div className="flex flex-col md:flex-row items-center gap-5 relative z-10 w-full md:w-auto text-center md:text-right">
+                      {/* Highlighted Account Icon badge */}
+                      <div className={`p-4 rounded-2xl transition-all duration-300 flex items-center justify-center shrink-0 ${
+                        currentTab === 'my-portal' 
+                          ? 'bg-indigo-650/55 text-indigo-250 shadow-md' 
+                          : 'bg-indigo-50 text-indigo-700 group-hover:bg-indigo-100'
                       }`}>
-                        <History className="h-6 w-6 animate-spin-slow" />
+                        <UserIcon className="h-7 w-7" />
                       </div>
+                      
                       <div className="flex flex-col">
-                        <span className="text-sm md:text-base font-black">🚪 بوابة حسابي الشخصية (متابعة طلبياتك، عروضك، ومحفظتك)</span>
-                        <span className={`text-[11px] md:text-xs mt-0.5 leading-tight ${
-                          currentTab === 'my-portal' ? 'text-indigo-200' : 'text-slate-400'
-                        }`}>قم بمطالعة كشوف الشحنات المفعلة والمسودات، إدارة عناوين التوصيل، متابعة أرصدة بطاقتك والمبيعات بدقة عالية.</span>
+                        <div className="flex items-center gap-2 justify-center md:justify-start">
+                          <span className="text-base sm:text-lg font-black tracking-tight font-sans">💼 لوحة تحكم حساب العميل</span>
+                          {user ? (
+                            <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-indigo-500 text-white animate-bounce">
+                              متصل بالبوابة ⚡
+                            </span>
+                          ) : (
+                            <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                              بحاجة لتسجيل دخول
+                            </span>
+                          )}
+                        </div>
+                        
+                        {user ? (
+                          <p className={`text-xs sm:text-sm mt-1 leading-snug font-black ${
+                            currentTab === 'my-portal' ? 'text-indigo-200' : 'text-slate-500'
+                          }`}>
+                            مرحباً بك، <span className="text-amber-500 font-bold">{user.fullName || user.email}</span> 👋 | يمكنك متابعة طلبياتك الجارية، استعراض كشف الحساب، ورصيدك الحالي: <span className="bg-emerald-550 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded font-mono font-bold text-xs">{user.walletBalance || 0} ريال</span>
+                          </p>
+                        ) : (
+                          <p className={`text-xs mt-1 leading-snug ${
+                            currentTab === 'my-portal' ? 'text-indigo-250' : 'text-slate-400'
+                          }`}>
+                            استعرض كشف طلبياتك، عروضك السابقة، إدارة عناوينه وشحناتك، وتابع تفاصيل المدفوعات والمسودات بمرونة تامة.
+                          </p>
+                        )}
                       </div>
                     </div>
                     
-                    <span className={`text-xs font-black px-4 py-2 mt-4 sm:mt-0 rounded-xl relative z-10 transition-all ${
-                      currentTab === 'my-portal' ? 'bg-white/15 text-white' : 'bg-slate-100 text-slate-700 group-hover:bg-indigo-50 group-hover:text-indigo-800'
-                    }`}>
-                      دخول حساب العميل
-                    </span>
+                    <div className="mt-4 md:mt-0 relative z-10 w-full md:w-auto">
+                      <span className={`text-xs sm:text-sm font-black px-6 py-3 rounded-2xl flex items-center justify-center gap-1.5 transition-all ${
+                        currentTab === 'my-portal' 
+                          ? 'bg-white/10 text-white shadow-inner border border-white/5' 
+                          : 'bg-[#163a6e] text-white hover:bg-[#0f2a52]'
+                      }`}>
+                        <span>{user ? 'اضغط لدخول حسابي' : 'تسجيل الدخول / فتح الحساب'}</span>
+                        <ChevronRight className="h-4 w-4 rotate-180" />
+                      </span>
+                    </div>
                   </button>
                 </div>
 
