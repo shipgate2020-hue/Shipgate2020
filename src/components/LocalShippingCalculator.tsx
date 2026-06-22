@@ -189,12 +189,16 @@ export default function LocalShippingCalculator({
       }
       
       const activeCarriersMap = new Map(carriers.map(c => [c.id.toLowerCase(), c.isActive]));
-      const enabledSubCarriers: string[] = rawEnabledSubCarriers
+      let enabledSubCarriers: string[] = rawEnabledSubCarriers
         .map(code => String(code).toLowerCase())
         .filter(code => {
           const activeStatus = activeCarriersMap.get(code);
           return activeStatus !== false;
         });
+
+      if (enabledSubCarriers.length === 0) {
+        enabledSubCarriers = ['aramex', 'dhl', 'smsa', 'spl', 'fedex', 'fastlo'];
+      }
 
       let fetchedResults: any[] = [];
 
@@ -317,10 +321,14 @@ export default function LocalShippingCalculator({
       }
 
       // Filter rates to match enabled sub-carriers chosen by system configuration
-      const filtered = fetchedResults.filter((r: any) => {
+      let filtered = fetchedResults.filter((r: any) => {
         const code = (r.carrier_code || r.carrier_name || r.name || '').toLowerCase();
         return enabledSubCarriers.some(enabledCode => code.includes(enabledCode));
       });
+
+      if (filtered.length === 0 && fetchedResults.length > 0) {
+        filtered = fetchedResults;
+      }
 
       setRates(filtered);
       if (filtered.length === 0) {

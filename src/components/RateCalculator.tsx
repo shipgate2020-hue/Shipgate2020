@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { ShippingRate, User, Carrier, CountryZone, ZoneRate } from '../types';
 import { Truck, Sparkles, Plus, Clock, HelpCircle, CheckCircle2, Receipt, Compass, TrendingUp } from 'lucide-react';
 import { motion } from 'motion/react';
@@ -80,6 +80,68 @@ export default function RateCalculator({
   const [loading, setLoading] = useState<string | null>(null);
   const [savedSuccess, setSavedSuccess] = useState<string | null>(null);
   const [hideWholesaleCost, setHideWholesaleCost] = useState(true);
+
+  // Live OTO pricing rates state for active comparison
+  const [otoRates, setOtoRates] = useState<any[]>([]);
+  const [otoLoading, setOtoLoading] = useState(false);
+  const [otoError, setOtoError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!otoEnabled || !fetchOTORates) {
+      setOtoRates([]);
+      return;
+    }
+
+    let isMounted = true;
+    const loadOTORates = async () => {
+      setOtoLoading(true);
+      setOtoError(null);
+      try {
+        const ratesList = await fetchOTORates({
+          sender_city: fromCountry === 'SA' ? 'Riyadh' : 'Jeddah', // standard gateway
+          delivery_city: toCountry === 'SA' ? 'Riyadh' : 'Jeddah',
+          weight,
+          length,
+          width,
+          height,
+          sender_country: fromCountry,
+          delivery_country: toCountry,
+          actualWeight: weight,
+        });
+        if (isMounted) {
+          setOtoRates(ratesList || []);
+        }
+      } catch (err: any) {
+        if (isMounted) {
+          console.error("Error fetching OTO rates for international:", err);
+          setOtoError("تعذر تحميل أسعار OTO الحية.");
+        }
+      } finally {
+        if (isMounted) {
+          setOtoLoading(false);
+        }
+      }
+    };
+
+    // Debounce to prevent spamming
+    const timeout = setTimeout(() => {
+      loadOTORates();
+    }, 650);
+
+    return () => {
+      isMounted = false;
+      clearTimeout(timeout);
+    };
+  }, [
+    fromCountry,
+    toCountry,
+    weight,
+    length,
+    width,
+    height,
+    otoEnabled,
+    fetchOTORates
+  ]);
 
   // Filter or match rate for a specific carrier
   const calculateCarrierPrice = (carrierObj: Carrier, targetRatedWeight = ratedWeight) => {
@@ -401,6 +463,32 @@ export default function RateCalculator({
   // Unified rendering array for regional zone carriers and live OTO rates with markup
   const displayCarriersArr: any[] = [...carriersArr];
 
+  if (otoEnabled && otoRates.length > 0) {
+    otoRates.forEach((or) => {
+      const carrierId = `oto-${or.carrier_code?.toLowerCase()}`;
+      displayCarriersArr.push({
+        id: carrierId,
+        name: or.carrier_name || or.name || 'أوتو شحن',
+        subtitle: or.expected_delivery || 'توصيل سريع',
+        color: 'bg-rose-500',
+        logoChar: 'O',
+        isOtoRate: true,
+        originalOtoDetail: or,
+        stats: {
+          finalPrice: or.price || or.delivery_fee,
+          days: or.expected_delivery || '2-4 أيام',
+          matchedByZone: false,
+          isFallback: false,
+          noZonePrice: false,
+        },
+        hazardSurcharge: 0,
+        isOversized: false,
+        appliedOversizeSurcharge: 0,
+        individualPackagePrices: [],
+      });
+    });
+  }
+
   const handleBookEstimate = () => {
     if (!user) {
       alert('الرجاء تسجيل الدخول أولاً لتتمكن من حفظ عروض الأسعار وحجز الشحنات.');
@@ -509,6 +597,22 @@ export default function RateCalculator({
           <CheckCircle2 className="h-5 w-5 text-emerald-600" />
           <span>{savedSuccess}</span>
         </motion.div>
+      )}
+
+      {otoLoading && (
+        <div className="rounded-2xl border border-rose-100 bg-rose-50/50 p-4 text-xs font-bold text-rose-800 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <div className="h-4 w-4 animate-spin rounded-full border-2 border-rose-600 border-t-transparent" />
+            <span>جاري مزامنة وجلب الأسعار الحية من بوابة أوتو لعنوان المستلم...</span>
+          </div>
+          <span className="font-mono text-[10px] bg-white text-rose-700 px-1.5 py-0.5 rounded border border-rose-200">بث حي</span>
+        </div>
+      )}
+
+      {otoError && (
+        <div className="rounded-2xl border border-amber-100 bg-amber-50/55 p-3.5 text-xs text-amber-800 flex items-center gap-2 font-black">
+          <span>⚠️ {otoError}</span>
+        </div>
       )}
 
       {/* Pricing Cards List loop */}

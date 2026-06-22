@@ -25,6 +25,9 @@ export interface User {
   isAdmin: boolean;
   registeredAt: string;
   walletBalance?: number;
+  uid?: string;
+  fullName?: string;
+  phone?: string;
 }
 
 export interface ShipmentEstimate {

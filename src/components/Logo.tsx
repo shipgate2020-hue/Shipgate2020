@@ -86,7 +86,7 @@ export default function Logo({
             ShipGate
           </span>
           <span className="text-[10px] text-slate-400 font-bold block tracking-widest mt-[-2px]">
-            شوب قيت للشحن
+            شِب قيت للشحن
           </span>
         </div>
       )}

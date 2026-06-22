@@ -896,7 +896,7 @@ export default function CheckoutModal({
 
   const bankDetails = {
     bankName: bankName || 'البنك العربي (Arab National Bank)',
-    accountName: bankAccountName || 'مؤسسة بوابة شوب قيت للشحن اللوجستي (ShipGate)',
+    accountName: bankAccountName || 'مؤسسة بوابة شِب قيت للشحن اللوجستي (ShipGate)',
     accountNumber: bankAccountNumber || '991106337230832',
     iban: bankIban || 'SA9430100991106337230832',
   };
@@ -2433,7 +2433,7 @@ export default function CheckoutModal({
             {/* Disclaimer & Submit Button */}
             <div className="border-t border-slate-100 pt-5 space-y-4">
               <p className="text-[10px] text-slate-400 leading-normal font-sans text-right">
-                بمجرد النقر فوق الزر أدناه للتأكيد، سيتم حجز الشحنة ونقلها في سجل إدارة شوب قيت كشحنة معلقة "Pending" لتدقيق البيانات والتحصيل المالي آلياً، ثم تزويد بوليصتك الرسمية وتحميلها مباشرة عبر حسابك فوراً.
+                بمجرد النقر فوق الزر أدناه للتأكيد، سيتم حجز الشحنة ونقلها في سجل إدارة شِب قيت كشحنة معلقة "Pending" لتدقيق البيانات والتحصيل المالي آلياً، ثم تزويد بوليصتك الرسمية وتحميلها مباشرة عبر حسابك فوراً.
               </p>
 
               <div className="flex gap-3">

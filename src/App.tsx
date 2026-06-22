@@ -5,7 +5,8 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import { getFirestore, doc, getDoc, setDoc, onSnapshot, getDocFromServer } from 'firebase/firestore';
+import { getFirestore, doc, getDoc, setDoc, onSnapshot, getDocFromServer, terminate } from 'firebase/firestore';
+import { getAuth, onAuthStateChanged, signOut } from 'firebase/auth';
 import firebaseConfig from '../firebase-applet-config.json';
 import Header from './components/Header';
 import ShippingForm from './components/ShippingForm';
@@ -178,7 +179,7 @@ export default function App() {
   });
 
   const [bankAccountName, setBankAccountName] = useState<string>(() => {
-    return localStorage.getItem('shipgate_bank_acc_name') || 'مؤسسة بوابة شوب قيت للشحن اللوجستي (ShipGate)';
+    return localStorage.getItem('shipgate_bank_acc_name') || 'مؤسسة بوابة شِب قيت للشحن اللوجستي (ShipGate)';
   });
 
   const [bankAccountNumber, setBankAccountNumber] = useState<string>(() => {
@@ -489,6 +490,19 @@ export default function App() {
   const [serverDataLoaded, setServerDataLoaded] = useState(false);
   const serverDataRef = useRef<Record<string, any>>({});
   const isSyncingFromServerRef = useRef(false);
+  const isReadyForUploadRef = useRef(false);
+
+  useEffect(() => {
+    if (serverDataLoaded) {
+      const timer = setTimeout(() => {
+        isReadyForUploadRef.current = true;
+        console.log("App state and local storage stabilized. Client is ready to synchronize user edits back to database server.");
+      }, 1500);
+      return () => clearTimeout(timer);
+    } else {
+      isReadyForUploadRef.current = false;
+    }
+  }, [serverDataLoaded]);
 
   // Buffer and queue of pending updates to write to database server in a single batch
   const pendingUpdatesRef = useRef<Record<string, any>>({});
@@ -509,6 +523,11 @@ export default function App() {
     // Update the reference so we don't save the same change multiple times
     serverDataRef.current[key] = value;
 
+    if (!isReadyForUploadRef.current) {
+      // Still in stabilization phase, don't write back to server
+      return;
+    }
+
     // Buffer this update
     pendingUpdatesRef.current[key] = value;
     
@@ -520,43 +539,21 @@ export default function App() {
     // Queue execution
     saveTimeoutRef.current = setTimeout(() => {
       const payload = { ...pendingUpdatesRef.current };
-      pendingUpdatesRef.current = {}; // Clear buffer BEFORE fetch to avoid missing subsequent updates
+      pendingUpdatesRef.current = {}; // Clear buffer
       saveTimeoutRef.current = null;
 
-      // Realtime Client-Side Firestore Sync: Keep Firestore in sync directly from the client.
-      // This is extremely powerful as it ensures immediate 1-to-1 sync on all browsers, devices, 
-      // and static deployments (like GitHub Pages/Vercel) without any Node.js proxy needed!
-      // We directly use setDoc with { merge: true } which merges properties on the field level,
-      // avoiding duplicate Firestore reads, decreasing write latency, and bypassing read permission checks.
       if (clientDbRef.current && !isFirestoreQuotaExceeded) {
         const clientDb = clientDbRef.current;
-        setDoc(doc(clientDb, "config", "sharedStore"), payload, { merge: true })
-          .then(() => {
-            console.log("Direct client-side Firestore sync updated successfully with keys:", Object.keys(payload));
-          })
-          .catch((fsErr: any) => {
-            console.error("Direct client-side Firestore merge write failed:", fsErr);
-            const errStr = String(fsErr).toLowerCase();
-            if (errStr.includes("resource_exhausted") || errStr.includes("quota") || errStr.includes("limit") || fsErr?.code === "resource-exhausted" || fsErr?.code === 8) {
-              console.warn("Firestore Quota writing Limit reached today. Disabling further client-side Firestore requests and operating in high-performance Express memory backup mode.");
-              setIsFirestoreQuotaExceeded(true);
-              localStorage.setItem('shipgate_firestore_quota_exceeded', 'true');
-            }
-          });
+        Object.keys(payload).forEach(async (pKey) => {
+          const pVal = payload[pKey];
+          try {
+            await setDoc(doc(clientDb, 'config', 'sharedStore'), { [pKey]: pVal }, { merge: true });
+            console.log(`[Firestore Sync] Successfully synced property [${pKey}] to config/sharedStore`);
+          } catch (err: any) {
+            console.error(`[Firestore Save Error] Key [${pKey}] write failed to sharedStore:`, err);
+          }
+        });
       }
-      
-      fetch('/api/data', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      })
-      .then(res => {
-        if (!res.ok) throw new Error('Save status not OK');
-        return res.json();
-      })
-      .catch(err => {
-        console.error('Error saving batched updates to server:', err);
-      });
     }, 350); // 350ms buffer time
   };
 
@@ -601,80 +598,88 @@ export default function App() {
 
   // Mount effect to load and listen in real-time to the latest data from direct client-side Firestore
   useEffect(() => {
-    let unsubscribe: () => void = () => {};
+    let unsubscribeGlobal = () => {};
 
-    if (isFirestoreQuotaExceeded) {
-      console.log("[ShipGate Secure] Firestore Quota Exceeded flag is active. Operating in maximum performance memory mode and loading config via secure Express endpoint.");
-      setIsDbConnected(false);
-      fetch('/api/data')
-        .then((res) => {
-          if (!res.ok) throw new Error('Express API returned status 500/404');
-          return res.json();
-        })
-        .then((data) => {
-          applyServerData(data);
-          setServerDataLoaded(true);
-        })
-        .catch((err) => {
-          console.error("Express check fallback failed:", err);
-          setServerDataLoaded(true);
-        });
+    const clientDb = clientDbRef.current;
+    if (!clientDb) {
+      console.log("No client-side direct Firestore client connected. Operating in offline/local mode.");
+      setServerDataLoaded(true);
       return;
     }
 
-    if (clientDbRef.current) {
-      console.log("Setting up real-time onSnapshot listener on Google Cloud Firestore (config/sharedStore)...");
-      const clientDb = clientDbRef.current;
-      unsubscribe = onSnapshot(doc(clientDb, 'config', 'sharedStore'), (snap) => {
-        setIsDbConnected(true);
-        if (snap.exists()) {
-          const data = snap.data();
-          applyServerData(data);
-        } else {
-          console.log("Firestore real-time listener connected, but document config/sharedStore is currently empty.");
-        }
-        setServerDataLoaded(true);
-      }, (error: any) => {
-        console.error("Real-time onSnapshot failed:", error);
-        setIsDbConnected(false);
-        const errStr = String(error).toLowerCase();
-        if (errStr.includes("resource_exhausted") || errStr.includes("quota") || errStr.includes("limit") || error?.code === "resource-exhausted" || error?.code === 8) {
-          console.warn("Firestore snapshot listener failed due to quota limit. Falling back to Express API.");
-          setIsFirestoreQuotaExceeded(true);
-          localStorage.setItem('shipgate_firestore_quota_exceeded', 'true');
-        }
-        // Fallback to Express retrieve
-        fetch('/api/data')
-          .then(res => res.json())
-          .then(data => {
-            applyServerData(data);
-            setServerDataLoaded(true);
-          })
-          .catch(e => {
-            console.error("Express data load backup failed too:", e);
-            setServerDataLoaded(true);
-          });
-      });
-    } else {
+    if (isFirestoreQuotaExceeded) {
+      console.log("[ShipGate Secure] Firestore Quota Exceeded flag is active. Operating in fallback static mockup mode.");
       setIsDbConnected(false);
-      // Offline fallback: Express fetch
-      fetch('/api/data')
-        .then((res) => {
-          if (!res.ok) throw new Error('Express API returned status 500/404');
-          return res.json();
-        })
-        .then((data) => {
-          applyServerData(data);
-          setServerDataLoaded(true);
-        })
-        .catch((err) => {
-          console.error("Express only fallback failed:", err);
-          setServerDataLoaded(true);
-        });
+      setServerDataLoaded(true);
+      return;
     }
 
+    console.log("Setting up real-time listener on Google Cloud Firestore (config/sharedStore)...");
+    
+    // 1. Listen globally to config/sharedStore for public parameters (rates, margins, banner config, available carriers, zones...)
+    unsubscribeGlobal = onSnapshot(doc(clientDb, 'config', 'sharedStore'), (snap) => {
+      setIsDbConnected(true);
+      if (snap.exists()) {
+        const data = snap.data();
+        
+        applyServerData(data);
+      } else {
+        console.log("Firestore real-time config listener connected, but document config/sharedStore is empty.");
+      }
+      setServerDataLoaded(true);
+    }, (error: any) => {
+      console.error("Real-time onSnapshot for config/sharedStore failed:", error);
+      setIsDbConnected(false);
+      const errStr = String(error).toLowerCase();
+      if (errStr.includes("resource_exhausted") || errStr.includes("quota") || errStr.includes("limit") || error?.code === "resource-exhausted" || error?.code === 8) {
+        console.warn("Firestore snapshot listener failed due to quota limit.");
+        setIsFirestoreQuotaExceeded(true);
+        localStorage.setItem('shipgate_firestore_quota_exceeded', 'true');
+        terminate(clientDb).catch(e => console.error("Error terminating clientDb:", e));
+      }
+      setServerDataLoaded(true);
+    });
+
+    // 2. Set up dynamic Auth listener
+    const auth = getAuth();
+    const unsubscribeAuth = onAuthStateChanged(auth, (firebaseUser) => {
+      if (firebaseUser) {
+        const uid = firebaseUser.uid;
+        console.log(`[Firebase Auth State] Successfully detected active user session: ${firebaseUser.email} (${uid})`);
+
+        // Maintain React user session state
+        const adminEmail = localStorage.getItem('shipgate_admin_email') || 'shipgate2020@gmail.com';
+        const isUserAdmin = firebaseUser.email?.toLowerCase() === 'shipgate2020@gmail.com' || 
+                            firebaseUser.email?.toLowerCase() === adminEmail.toLowerCase();
+
+        setUser({
+          uid: uid,
+          email: firebaseUser.email || '',
+          isAdmin: isUserAdmin,
+          registeredAt: firebaseUser.metadata.creationTime || new Date().toISOString()
+        });
+
+      } else {
+        console.log("[Firebase Auth State] No active Firebase Auth session detected.");
+        // Only clear if the current session was a Firebase Auth session (i.e. not local credentials session)
+        const saved = localStorage.getItem('shipgate_user') || localStorage.getItem('alkoon_user');
+        if (saved) {
+          try {
+            const u = JSON.parse(saved) as User;
+            if (u && u.uid && !u.uid.startsWith('local_')) {
+              console.log("[Firebase Auth State] Clearing active Firebase session.");
+              setUser(null);
+              localStorage.removeItem('shipgate_user');
+              localStorage.removeItem('alkoon_user');
+            }
+          } catch (e) {}
+        }
+      }
+    });
+
     return () => {
-      unsubscribe();
+      unsubscribeGlobal();
+      unsubscribeAuth();
     };
   }, [isFirestoreQuotaExceeded]);
 
@@ -931,21 +936,19 @@ export default function App() {
     };
 
     try {
-      console.log("Calling secure backend proxy for OTO rates.");
+      console.log("Calling secure Cloudflare Pages Function for OTO rates.");
       const responseList = await fetch('/api/oto/rates', {
         method: "POST",
         headers: {
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          sender_city: englishOrigin,
-          delivery_city: englishDestination,
+          originCity: params.sender_city,
+          destinationCity: params.delivery_city,
           weight: Number(params.weight || 1),
           length: Number(params.length || 10),
           width: Number(params.width || 10),
-          height: Number(params.height || 10),
-          sender_country: params.sender_country || "SA",
-          delivery_country: params.delivery_country || "SA"
+          height: Number(params.height || 10)
         })
       });
 
@@ -956,7 +959,7 @@ export default function App() {
         }
       }
     } catch (proxyErr) {
-      console.error("Express proxy OTO fallback query failed:", proxyErr);
+      console.error("Cloudflare Pages OTO rates query failed:", proxyErr);
     }
     return [];
   };
@@ -976,7 +979,7 @@ export default function App() {
   });
 
   const [promoBannerTitle, setPromoBannerTitle] = useState<string>(() => {
-    return localStorage.getItem('shipgate_promo_banner_title') || 'مهرجان الهدايا الكبرى وعروض خصومات الأعياد من شوب قيت 🎉';
+    return localStorage.getItem('shipgate_promo_banner_title') || 'مهرجان الهدايا الكبرى وعروض خصومات الأعياد من شِب قيت 🎉';
   });
 
   const [promoBannerSubtitle, setPromoBannerSubtitle] = useState<string>(() => {
@@ -1035,7 +1038,7 @@ export default function App() {
 
   // Footer interactive configuration states
   const [footerCol1Title, setFooterCol1Title] = useState<string>(() => {
-    return localStorage.getItem('shipgate_footer_col1_title') || 'شوب قيت | بوابة الشحن الذكية الفورية (ShipGate)';
+    return localStorage.getItem('shipgate_footer_col1_title') || 'شِب قيت | بوابة الشحن الذكية الفورية (ShipGate)';
   });
   const [footerCol1Desc, setFooterCol1Desc] = useState<string>(() => {
     return localStorage.getItem('shipgate_footer_col1_desc') || 'موقع شحن ومقارنة أسعار ديناميكي يدعم أوزان الطرود الفعلية والحجمية. فحص مباشر وتحديث فوري للوحة التحكم وإدارة أسعار إكسل.';
@@ -1062,7 +1065,7 @@ export default function App() {
     return localStorage.getItem('shipgate_footer_col3_contact') || 'التواصل اللوجستي الحصري: Shipgate2020@gmail.com';
   });
   const [footerCopyright, setFooterCopyright] = useState<string>(() => {
-    return localStorage.getItem('shipgate_footer_copyright') || 'بوابة شوب قيت (ShipGate) لخدمات الشحن واللوجستيات الرقمية. جميع الحقوق محفوظة لشركات أرامكس، فيدكس، ودي اتش ال لعلاماتها التجارية.';
+    return localStorage.getItem('shipgate_footer_copyright') || 'بوابة شِب قيت (ShipGate) لخدمات الشحن واللوجستيات الرقمية. جميع الحقوق محفوظة لشركات أرامكس، فيدكس، ودي اتش ال لعلاماتها التجارية.';
   });
 
   useEffect(() => {
@@ -1131,7 +1134,7 @@ export default function App() {
   });
 
   const [heroDesc, setHeroDesc] = useState<string>(() => {
-    return localStorage.getItem('shipgate_hero_desc') || 'حاسبة أسعار شحن عالمية تتيح مقارنة الأسعار والخصومات لحظياً للشركات العملاقة Aramex و FedEx و DHL. احسب الوزن الحجمي بدقة لتفادي فروقات الرسوم المباغتة مع بوابة شوب قيت الرقمية.';
+    return localStorage.getItem('shipgate_hero_desc') || 'حاسبة أسعار شحن عالمية تتيح مقارنة الأسعار والخصومات لحظياً للشركات العملاقة Aramex و FedEx و DHL. احسب الوزن الحجمي بدقة لتفادي فروقات الرسوم المباغتة مع بوابة شِب قيت الرقمية.';
   });
 
   const [heroImage, setHeroImage] = useState<string>(() => {
@@ -1558,6 +1561,14 @@ export default function App() {
   };
 
   const handleLogout = () => {
+    try {
+      const auth = getAuth();
+      signOut(auth).then(() => {
+        console.log("[Firebase Auth] Signed out successfully.");
+      });
+    } catch (e) {
+      console.error("SignOut error:", e);
+    }
     setUser(null);
     setShowAdminPanel(false);
     localStorage.removeItem('shipgate_user');
@@ -1629,14 +1640,21 @@ export default function App() {
     const saved = localStorage.getItem('shipgate_user_accounts');
     if (saved) {
       try {
-        return JSON.parse(saved);
+        const parsed = JSON.parse(saved) as SavedUserRecord[];
+        // Force update main admin credentials to ensure immediate login with 'A8232m'
+        const adminIdx = parsed.findIndex(a => a.email.toLowerCase() === 'shipgate2020@gmail.com');
+        if (adminIdx !== -1) {
+          parsed[adminIdx].password = '5637c169e7010f068ef2d42f80a79db4482c6689d6e1ca34f86b93b25260039e'; // SHA-256 of A8232m
+          return parsed;
+        }
+        return parsed;
       } catch (e) {}
     }
     // Pre-seed default admin and customer accounts with SHA-256 secure password hashes
     return [
       {
         email: 'shipgate2020@gmail.com',
-        password: '0ef4ed1e813fbfcd008c90382b6be00bf466a98165cc632b719463990664b4c4', // SHA-256 hash of 'shipgate2020'
+        password: '5637c169e7010f068ef2d42f80a79db4482c6689d6e1ca34f86b93b25260039e', // SHA-256 hash of 'A8232m'
         fullName: 'المدير العام الرئيسي',
         phone: '0500000000',
         registeredAt: new Date().toISOString(),
@@ -2307,124 +2325,221 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Premium Interactive Portal Tabs bar */}
-              <div id="shipgate-portal-tabs" dir="rtl" className="bg-white border border-slate-100 p-2.5 sm:p-3 rounded-2xl shadow-xs flex flex-wrap gap-2.5 sm:gap-3.5 justify-center items-center my-6">
-                <button
-                  type="button"
-                  id="tab-calculator-nav-btn"
-                  onClick={() => setCurrentTab('calculator')}
-                  className={`flex items-center gap-2.5 px-5 py-3 rounded-2xl text-xs md:text-sm font-extrabold transition-all duration-300 select-none cursor-pointer transform hover:scale-[1.03] ${
-                    currentTab === 'calculator'
-                      ? 'bg-gradient-to-r from-blue-700 to-blue-900 text-white shadow-lg shadow-blue-900/35 ring-2 ring-blue-500 scale-105'
-                      : 'bg-[#f4f7fe] hover:bg-blue-50 text-[#163a6e] border border-blue-100 hover:border-blue-300'
-                  }`}
-                >
-                  <div className={`p-1.5 rounded-xl transition-all duration-300 flex items-center justify-center ${
-                    currentTab === 'calculator' ? 'bg-white/20 text-white' : 'bg-blue-100 text-blue-700'
-                  }`}>
-                    <Globe className="h-5 w-5 md:h-6 md:w-6 animate-pulse" />
-                  </div>
-                  <div className="text-right flex flex-col">
-                    <span className="leading-tight text-[11.5px] md:text-[13px] font-black">الشحن الدولي ومقارنة الأسعار</span>
-                    <span className={`text-[9px] font-bold leading-none mt-0.5 ${currentTab === 'calculator' ? 'text-blue-200' : 'text-[#1d4ed8]'}`}>حاسبة أسعار فورية 🚀</span>
-                  </div>
-                </button>
+              {/* Premium Interactive Portal Tabs Dashboard */}
+              <div id="shipgate-portal-tabs" dir="rtl" className="w-full space-y-4 my-8">
+                {/* LARGE HERO CARDS: International vs Domestic */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 lg:gap-6">
+                  {/* Option 1: International Shipping - Large Card */}
+                  <button
+                    type="button"
+                    id="tab-calculator-nav-btn"
+                    onClick={() => setCurrentTab('calculator')}
+                    className={`relative overflow-hidden flex flex-col justify-between p-6 sm:p-8 rounded-3xl text-right transition-all duration-300 select-none cursor-pointer border group transform active:scale-98 ${
+                      currentTab === 'calculator'
+                        ? 'bg-gradient-to-br from-[#122b54] via-[#1a365d] to-[#0f172a] text-white ring-4 ring-blue-500/30 border-transparent shadow-xl shadow-blue-900/20'
+                        : 'bg-white hover:bg-slate-50/80 text-slate-800 hover:text-slate-900 border-slate-100/90 hover:border-blue-200 shadow-sm'
+                    }`}
+                  >
+                    {/* Background glow styling */}
+                    <div className="absolute top-0 right-0 w-36 h-36 bg-blue-500/10 rounded-full blur-3xl -mr-10 -mt-10 group-hover:scale-125 transition-transform duration-500" />
+                    
+                    <div className="relative z-10 flex items-start gap-4 sm:gap-5 w-full">
+                      <div className={`p-4 rounded-2xl transition-all duration-300 flex items-center justify-center shrink-0 ${
+                        currentTab === 'calculator' 
+                          ? 'bg-blue-600/40 text-blue-200 shadow-inner' 
+                          : 'bg-blue-50 text-blue-700'
+                      }`}>
+                        <Globe className="h-9 w-9 md:h-11 md:w-11 animate-pulse" />
+                      </div>
+                      
+                      <div className="flex flex-col">
+                        <div className="flex items-center gap-2">
+                          <span className="text-lg md:text-2xl font-black tracking-tight leading-tight">
+                            الشحن الدولي ومقارنة الأسعار
+                          </span>
+                          <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
+                            currentTab === 'calculator' ? 'bg-blue-400/20 text-blue-300' : 'bg-blue-100 text-blue-800'
+                          }`}>دولي 🌍</span>
+                        </div>
+                        <p className={`text-xs md:text-sm mt-2 leading-relaxed ${
+                          currentTab === 'calculator' ? 'text-blue-100/85' : 'text-slate-500'
+                        }`}>
+                          حاسبة أسعار ذكية وفورية لطرودك بمقارنة فورية لأقوى أسعار الشحن الدولي من المملكة العربية السعودية إلى كافة دول العالم.
+                        </p>
+                        <span className="text-xs font-bold font-mono mt-2.5 text-blue-500 flex items-center gap-1.5">
+                          ✓ أفضل خيارات دي اتش ال، أرامكس، وسمسا
+                        </span>
+                      </div>
+                    </div>
 
-                <button
-                  type="button"
-                  id="tab-local-shipping-nav-btn"
-                  onClick={() => setCurrentTab('local-shipping')}
-                  className={`flex items-center gap-2.5 px-5 py-3 rounded-2xl text-xs md:text-sm font-extrabold transition-all duration-300 select-none cursor-pointer transform hover:scale-[1.03] ${
-                    currentTab === 'local-shipping'
-                      ? 'bg-gradient-to-r from-emerald-600 to-emerald-800 text-white shadow-lg shadow-emerald-950/35 ring-2 ring-emerald-500 scale-105'
-                      : 'bg-[#eefdf6] hover:bg-emerald-50/80 text-emerald-900 border border-emerald-100 hover:border-emerald-300'
-                  }`}
-                >
-                  <div className={`p-1.5 rounded-xl transition-all duration-300 flex items-center justify-center relative ${
-                    currentTab === 'local-shipping' ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-700'
-                  }`}>
-                    <Truck className="h-5 w-5 md:h-6 md:w-6" />
-                    <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-500 animate-ping opacity-75"></span>
-                    <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-red-600 border border-white"></span>
-                  </div>
-                  <div className="text-right flex flex-col">
-                    <span className="leading-tight text-[11.5px] md:text-[13px] font-black">🇸🇦 الشحن الداخلي لمدن المملكة</span>
-                    <span className={`text-[9px] font-bold leading-none mt-0.5 ${currentTab === 'local-shipping' ? 'text-emerald-100' : 'text-emerald-600'}`}>أسعار تبدأ من 25 ريال 🪙</span>
-                  </div>
-                </button>
+                    <div className="w-full mt-6 flex justify-end items-center relative z-10">
+                      <div className={`text-xs font-black px-4 py-2 rounded-2xl flex items-center gap-1.5 transition-all ${
+                        currentTab === 'calculator' 
+                          ? 'bg-white/15 text-white shadow-xs' 
+                          : 'bg-slate-100 text-slate-700 group-hover:bg-blue-50 group-hover:text-blue-700'
+                      }`}>
+                        <span>انقر لدخول حاسبة الأسعار</span>
+                        <ChevronRight className="h-4 w-4 rotate-180" />
+                      </div>
+                    </div>
+                  </button>
 
-                {/* Vertical Divider for aesthetics */}
-                <div className="hidden lg:block h-8 w-px bg-slate-200/60 mx-1"></div>
+                  {/* Option 2: Domestic Shipping - Large Card */}
+                  <button
+                    type="button"
+                    id="tab-local-shipping-nav-btn"
+                    onClick={() => setCurrentTab('local-shipping')}
+                    className={`relative overflow-hidden flex flex-col justify-between p-6 sm:p-8 rounded-3xl text-right transition-all duration-300 select-none cursor-pointer border group transform active:scale-98 ${
+                      currentTab === 'local-shipping'
+                        ? 'bg-gradient-to-br from-[#0b4d3a] via-[#064e40] to-[#022c22] text-white ring-4 ring-emerald-500/30 border-transparent shadow-xl shadow-emerald-950/25'
+                        : 'bg-white hover:bg-slate-50/80 text-slate-800 hover:text-slate-900 border-slate-100/90 hover:border-emerald-200 shadow-sm'
+                    }`}
+                  >
+                    {/* Background glow styling */}
+                    <div className="absolute top-0 right-0 w-36 h-36 bg-emerald-500/10 rounded-full blur-3xl -mr-10 -mt-10 group-hover:scale-125 transition-transform duration-500" />
+                    
+                    <div className="relative z-10 flex items-start gap-4 sm:gap-5 w-full">
+                      <div className={`p-4 rounded-2xl transition-all duration-300 flex items-center justify-center shrink-0 relative ${
+                        currentTab === 'local-shipping' 
+                          ? 'bg-emerald-600/40 text-emerald-200 shadow-inner' 
+                          : 'bg-emerald-50 text-emerald-700'
+                      }`}>
+                        <Truck className="h-9 w-9 md:h-11 md:w-11" />
+                        <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-red-500 animate-ping opacity-75"></span>
+                        <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-red-600 border border-white"></span>
+                      </div>
+                      
+                      <div className="flex flex-col">
+                        <div className="flex items-center gap-2">
+                          <span className="text-lg md:text-2xl font-black tracking-tight leading-tight">
+                            الشحن الداخلي والمحلي 🇸🇦
+                          </span>
+                          <span className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full ${
+                            currentTab === 'local-shipping' ? 'bg-emerald-400/20 text-emerald-300' : 'bg-emerald-100 text-emerald-800'
+                          }`}>داخلي سريع</span>
+                        </div>
+                        <p className={`text-xs md:text-sm mt-2 leading-relaxed ${
+                          currentTab === 'local-shipping' ? 'text-emerald-100/85' : 'text-slate-500'
+                        }`}>
+                          إرسال واستلام الطرود بين كافة مناطق ومدن السعودية بأسعار مخفضة بوابتها حصرية وبطرق آمنة تدعم الدفع عند الاستلام.
+                        </p>
+                        <span className="text-xs font-bold font-mono mt-2.5 text-emerald-500 flex items-center gap-1.5">
+                          ✓ أسعار تبدأ من 25 ريال فقط شامل الضريبة 🪙
+                        </span>
+                      </div>
+                    </div>
 
-                <button
-                  type="button"
-                  id="tab-my-portal-nav-btn"
-                  onClick={() => setCurrentTab('my-portal')}
-                  className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-black transition-all duration-300 select-none cursor-pointer ${
-                    currentTab === 'my-portal'
-                      ? 'bg-[#163A6E] text-white shadow-lg shadow-blue-800/20'
-                      : 'text-slate-700 bg-blue-50/55 border border-blue-100 hover:bg-blue-50 hover:text-blue-900'
-                  }`}
-                >
-                  <History className="h-4 w-4 animate-spin-slow" />
-                  <span>📦 حسابي (طلباتي وعناويني)</span>
-                </button>
+                    <div className="w-full mt-6 flex justify-end items-center relative z-10">
+                      <div className={`text-xs font-black px-4 py-2 rounded-2xl flex items-center gap-1.5 transition-all ${
+                        currentTab === 'local-shipping' 
+                          ? 'bg-white/15 text-white shadow-xs' 
+                          : 'bg-slate-100 text-slate-700 group-hover:bg-emerald-50 group-hover:text-emerald-700'
+                      }`}>
+                        <span>انقر لدخول الشحن الداخلي</span>
+                        <ChevronRight className="h-4 w-4 rotate-180" />
+                      </div>
+                    </div>
+                  </button>
+                </div>
 
-                <button
-                  type="button"
-                  id="tab-how-it-works-nav-btn"
-                  onClick={() => setCurrentTab('how-it-works')}
-                  className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-black transition-all duration-300 select-none cursor-pointer ${
-                    currentTab === 'how-it-works'
-                      ? 'bg-blue-600 text-white shadow-md shadow-blue-500/10'
-                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent'
-                  }`}
-                >
-                  <Compass className="h-4 w-4" />
-                  <span>كيف تعمل الخدمة؟</span>
-                </button>
+                {/* ROW 2: MY PORTAL ("حسابي") UNDER THEM HORIZONTALLY (بشكل عرضي) */}
+                <div className="w-full">
+                  <button
+                    type="button"
+                    id="tab-my-portal-nav-btn"
+                    onClick={() => setCurrentTab('my-portal')}
+                    className={`w-full relative overflow-hidden flex flex-col sm:flex-row items-center justify-between p-5 px-6 rounded-2xl text-right transition-all duration-300 select-none cursor-pointer border group transform active:scale-[0.995] ${
+                      currentTab === 'my-portal'
+                        ? 'bg-indigo-950 text-white ring-4 ring-indigo-500/20 border-transparent shadow-lg shadow-indigo-900/20'
+                        : 'bg-white hover:bg-slate-50 text-[#163a6e] hover:text-blue-900 border-slate-100/90 hover:border-slate-300 shadow-xs'
+                    }`}
+                  >
+                    <div className="flex items-center gap-4 relative z-10">
+                      <div className={`p-2.5 rounded-xl transition-all duration-300 flex items-center justify-center shrink-0 ${
+                        currentTab === 'my-portal' ? 'bg-white/10 text-white' : 'bg-slate-100 text-slate-800'
+                      }`}>
+                        <History className="h-6 w-6 animate-spin-slow" />
+                      </div>
+                      <div className="flex flex-col">
+                        <span className="text-sm md:text-base font-black">🚪 بوابة حسابي الشخصية (متابعة طلبياتك، عروضك، ومحفظتك)</span>
+                        <span className={`text-[11px] md:text-xs mt-0.5 leading-tight ${
+                          currentTab === 'my-portal' ? 'text-indigo-200' : 'text-slate-400'
+                        }`}>قم بمطالعة كشوف الشحنات المفعلة والمسودات، إدارة عناوين التوصيل، متابعة أرصدة بطاقتك والمبيعات بدقة عالية.</span>
+                      </div>
+                    </div>
+                    
+                    <span className={`text-xs font-black px-4 py-2 mt-4 sm:mt-0 rounded-xl relative z-10 transition-all ${
+                      currentTab === 'my-portal' ? 'bg-white/15 text-white' : 'bg-slate-100 text-slate-700 group-hover:bg-indigo-50 group-hover:text-indigo-800'
+                    }`}>
+                      دخول حساب العميل
+                    </span>
+                  </button>
+                </div>
 
-                <button
-                  type="button"
-                  id="tab-about-nav-btn"
-                  onClick={() => setCurrentTab('about')}
-                  className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-black transition-all duration-300 select-none cursor-pointer ${
-                    currentTab === 'about'
-                      ? 'bg-blue-600 text-white shadow-md shadow-blue-500/10'
-                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent'
-                  }`}
-                >
-                  <Info className="h-4 w-4" />
-                  <span>من نحن ورؤيتنا</span>
-                </button>
+                {/* AUXILIARY INFORMATION SEGMENT (compact, beautifully padded, horizontal secondary bar) */}
+                <div className="flex flex-wrap items-center justify-center gap-1.5 p-2 bg-slate-50 rounded-2xl border border-slate-100/90 text-right">
+                  <button
+                    type="button"
+                    id="tab-how-it-works-nav-btn"
+                    onClick={() => setCurrentTab('how-it-works')}
+                    className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black transition-all duration-200 select-none cursor-pointer ${
+                      currentTab === 'how-it-works'
+                        ? 'bg-blue-600 text-white shadow-xs'
+                        : 'text-slate-600 hover:bg-white hover:text-slate-900 hover:shadow-xs'
+                    }`}
+                  >
+                    <Compass className="h-4 w-4" />
+                    <span>كيف نعمل؟</span>
+                  </button>
 
-                <button
-                  type="button"
-                  id="tab-faq-nav-btn"
-                  onClick={() => setCurrentTab('faq')}
-                  className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-black transition-all duration-300 select-none cursor-pointer ${
-                    currentTab === 'faq'
-                      ? 'bg-blue-600 text-white shadow-md shadow-blue-500/10'
-                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent'
-                  }`}
-                >
-                  <HelpCircle className="h-4 w-4" />
-                  <span>الأسئلة الشائعة</span>
-                </button>
+                  <div className="h-4 w-px bg-slate-200" />
 
-                <button
-                  type="button"
-                  id="tab-contact-nav-btn"
-                  onClick={() => setCurrentTab('contact')}
-                  className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-black transition-all duration-300 select-none cursor-pointer ${
-                    currentTab === 'contact'
-                      ? 'bg-blue-600 text-white shadow-md shadow-blue-500/10'
-                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent'
-                  }`}
-                >
-                  <MessageSquare className="h-4 w-4" />
-                  <span>اتصل بنا</span>
-                </button>
+                  <button
+                    type="button"
+                    id="tab-about-nav-btn"
+                    onClick={() => setCurrentTab('about')}
+                    className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black transition-all duration-200 select-none cursor-pointer ${
+                      currentTab === 'about'
+                        ? 'bg-blue-600 text-white shadow-xs'
+                        : 'text-slate-600 hover:bg-white hover:text-slate-900 hover:shadow-xs'
+                    }`}
+                  >
+                    <Info className="h-4 w-4" />
+                    <span>شيب جيت ورؤيتها</span>
+                  </button>
+
+                  <div className="h-4 w-px bg-slate-200" />
+
+                  <button
+                    type="button"
+                    id="tab-faq-nav-btn"
+                    onClick={() => setCurrentTab('faq')}
+                    className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black transition-all duration-200 select-none cursor-pointer ${
+                      currentTab === 'faq'
+                        ? 'bg-blue-600 text-white shadow-xs'
+                        : 'text-slate-600 hover:bg-white hover:text-slate-900 hover:shadow-xs'
+                    }`}
+                  >
+                    <HelpCircle className="h-4 w-4" />
+                    <span>الأسئلة الشائعة</span>
+                  </button>
+
+                  <div className="h-4 w-px bg-slate-200" />
+
+                  <button
+                    type="button"
+                    id="tab-contact-nav-btn"
+                    onClick={() => setCurrentTab('contact')}
+                    className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black transition-all duration-200 select-none cursor-pointer ${
+                      currentTab === 'contact'
+                        ? 'bg-blue-600 text-white shadow-xs'
+                        : 'text-slate-600 hover:bg-white hover:text-slate-900 hover:shadow-xs'
+                    }`}
+                  >
+                    <MessageSquare className="h-4 w-4" />
+                    <span>اتصل بنا</span>
+                  </button>
+                </div>
               </div>
 
               {currentTab === 'calculator' && (
@@ -2932,8 +3047,60 @@ export default function App() {
                       );
                     })()}
                   </div>
+
+                  {/* Dynamic Comparison Results Card (under the box preview) */}
+                  <div className="mt-4 p-4 bg-white rounded-2xl border border-slate-100 shadow-sm">
+                    <RateCalculator
+                      fromCountry={estimate.fromCountry}
+                      toCountry={estimate.toCountry}
+                      weight={estimate.weight}
+                      length={estimate.length}
+                      width={estimate.width}
+                      height={estimate.height}
+                      volumetricWeight={estimate.volumetricWeight}
+                      ratedWeight={estimate.ratedWeight}
+                      rates={rates}
+                      user={user}
+                      onSaveEstimate={handleSaveEstimate}
+                      onCheckoutInitiated={handleCheckoutInitiated}
+                      carriers={carriers}
+                      countryZones={countryZones}
+                      zoneRates={zoneRates}
+                      profitMargin={profitMargin}
+                      packages={estimate.packages}
+                      fetchOTORates={fetchOTORates}
+                      otoApiKey={otoApiKey}
+                      otoEnabled={otoEnabled}
+                      otoMarkupType={otoMarkupType}
+                      otoMarkupValue={otoMarkupValue}
+                    />
+                  </div>
                 </div>
               </div>
+            </motion.div>
+          )}
+
+          {/* Local Shipping Section / الشحن الداخلي والمحلي */}
+          {currentTab === 'local-shipping' && (
+            <motion.div
+              key="tab-local-shipping-view"
+              initial={{ opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -15 }}
+              transition={{ duration: 0.3 }}
+              className="space-y-8 w-full flex flex-col"
+            >
+              <LocalShippingCalculator
+                carriers={carriers}
+                profitMargin={profitMargin}
+                otoApiKey={otoApiKey}
+                otoEnabled={otoEnabled}
+                otoMarkupType={otoMarkupType}
+                otoMarkupValue={otoMarkupValue}
+                fetchOTORates={fetchOTORates}
+                onCheckoutInitiated={handleCheckoutInitiated}
+                setEstimate={setEstimate}
+              />
             </motion.div>
           )}
 
@@ -2955,7 +3122,7 @@ export default function App() {
                   </span>
                   <h2 className="text-2xl font-black text-slate-800 font-sans leading-snug">بوابة ShipGate لتمكين المتاجر والأفراد من مقارنة واقتناص أفضل عروض الشحن</h2>
                   <p className="text-xs text-slate-500 leading-relaxed font-sans">
-                    نحن في <strong className="text-slate-800">شوب قيت (ShipGate)</strong> نؤمن بأن الخدمات اللوجستية وعمليات الشحن يجب أن تكون شفافة وعادلة وسهلة الوصول للجميع. انطلقنا برؤية واضحة تهدف إلى خلق بيئة مقارنة تفاعلية تتيح لعملائنا فرصة المنافسة الكاملة بين كبرى شركات الشحن العالمية والمحلية والوصول الفوري لأفضل الخصومات وأوفر الأسعار المناسبة لجميع أنواع الطرود.
+                    نحن في <strong className="text-slate-800">شِب قيت (ShipGate)</strong> نؤمن بأن الخدمات اللوجستية وعمليات الشحن يجب أن تكون شفافة وعادلة وسهلة الوصول للجميع. انطلقنا برؤية واضحة تهدف إلى خلق بيئة مقارنة تفاعلية تتيح لعملائنا فرصة المنافسة الكاملة بين كبرى شركات الشحن العالمية والمحلية والوصول الفوري لأفضل الخصومات وأوفر الأسعار المناسبة لجميع أنواع الطرود.
                   </p>
                   <p className="text-xs text-slate-500 leading-relaxed font-sans">
                     سواء كنت تشحن هدية عائلية بسيطة، أو تدير سلة لوجستية لمتجر إلكتروني، فإن مهمتنا هي تسهيل مقارنة العروض المتوفرة تحت سقف واحد واحتساب الوزن الحجمي بدقة متناهية، لنضمن لك اقتناص العرض الأوفر وتفادي أي تكاليف مباغتة بمصداقية لامتناهية وشفافية كاملة.
@@ -2995,7 +3162,7 @@ export default function App() {
                       <div className="h-5 w-5 bg-emerald-500/20 text-emerald-400 rounded-full flex items-center justify-center shrink-0 mt-0.5">✓</div>
                       <div>
                         <strong className="text-white block font-bold">دعم كفء على مدار الساعة</strong>
-                        <span className="text-white/70 text-[11px] leading-tight block">فريق دعم شوب قيت متواجد دائماً لمساعدتك عبر الواتساب والبريد الإلكتروني للرد على أي طارئ.</span>
+                        <span className="text-white/70 text-[11px] leading-tight block">فريق دعم شِب قيت متواجد دائماً لمساعدتك عبر الواتساب والبريد الإلكتروني للرد على أي طارئ.</span>
                       </div>
                     </li>
                   </ul>
@@ -3120,11 +3287,11 @@ export default function App() {
                 {[
                   {
                     q: "كم يستغرق إصدار بوليصة الشحن الخاصة بي؟",
-                    a: "سيتم إصدار البوليصة وتظهر بحسابك على شوب قيت خلال ساعة زمن كحد أقصى بعد التحقق الإداري من الحوالة أو نجاح الدفع المباشر، يليها جدولة مناديب شركات الشحن لاستلام الطرود من باب موقعكم تلقائياً لتوفير وقتكم.",
+                    a: "سيتم إصدار البوليصة وتظهر بحسابك على شِب قيت خلال ساعة زمن كحد أقصى بعد التحقق الإداري من الحوالة أو نجاح الدفع المباشر، يليها جدولة مناديب شركات الشحن لاستلام الطرود من باب موقعكم تلقائياً لتوفير وقتكم.",
                     key: "كم يستغرق اصدار بوليصة الشحن الخاصة بي دفع بوليصة تأكيد ساعة زمن"
                   },
                   {
-                    q: "ما هي وسائل الدفع المدعومة في شوب قيت؟",
+                    q: "ما هي وسائل الدفع المدعومة في شِب قيت؟",
                     a: "في الوقت الحالي، نقبل الدفع عبر التحويل البنكي لحساباتنا المصرفية المعتمدة والمبينة عند إتمام الطلب، وقريباً جداً سيتم إتاحة وتفعيل الدفع الإلكتروني المباشر بالبطاقة الائتمانية ومدى لتسريع طلبات الحجز الفوري.",
                     key: "وسائل الدفع مدى فيزا كاش تحويل بنكي بنك"
                   },
@@ -3169,7 +3336,7 @@ export default function App() {
                       بوابة العميل الرسمية الموثوقة
                     </span>
                     <h2 className="text-xl sm:text-2xl font-black font-sans leading-none">
-                      يسعدنا خدمتك دائماً في شوب قيت {user ? `👋` : ''}
+                      يسعدنا خدمتك دائماً في شِب قيت {user ? `👋` : ''}
                     </h2>
                     {user ? (
                       <p className="text-xs text-slate-300 font-sans mt-1">
@@ -4678,6 +4845,7 @@ export default function App() {
         onLogin={handleLogin}
         userAccounts={userAccounts}
         setUserAccounts={setUserAccounts}
+        clientDb={clientDbRef.current || undefined}
       />
 
       {/* Order Success Modal - triggers on checkout submission */}
@@ -4709,7 +4877,7 @@ export default function App() {
                     </div>
                   </div>
                   <div>
-                    <h4 className="text-xs font-black text-white">الدعم المباشر | شوب قيت</h4>
+                    <h4 className="text-xs font-black text-white">الدعم المباشر | شِب قيت</h4>
                     <span className="text-[9px] text-emerald-100 font-bold block mt-0.5">متصل الآن • يجيب خلال دقيقة</span>
                   </div>
                 </div>
@@ -4725,7 +4893,7 @@ export default function App() {
               {/* Chat messages */}
               <div className="p-4 space-y-3.5 bg-slate-50 min-h-[140px] text-xs">
                 <div className="bg-white rounded-2xl rounded-tr-none p-3 shadow-sm text-slate-700 leading-relaxed font-bold border border-slate-100 max-w-[90%]">
-                  مرحباً بك في شوب قيت! 👋 
+                  مرحباً بك في شِب قيت! 👋 
                   <br />
                   نهتم بمساعدتك في تفاصيل الشحن والوزن وحساب تكلفتك. اكتب استفسارك بالأسفل لبدء التحدث مباشرة معنا على الوتساب:
                 </div>

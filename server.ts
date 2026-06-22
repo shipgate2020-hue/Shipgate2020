@@ -3,7 +3,7 @@ import path from "path";
 import fs from "fs";
 import { createServer as createViteServer } from "vite";
 import { initializeApp } from "firebase/app";
-import { getFirestore, doc, getDoc, setDoc } from "firebase/firestore";
+import { getFirestore, doc, getDoc, setDoc, terminate } from "firebase/firestore";
 import { GoogleGenAI, Type } from "@google/genai";
 
 const ai = process.env.GEMINI_API_KEY 
@@ -110,6 +110,9 @@ async function ensureStoreInitialized(): Promise<Record<string, any>> {
       if (errStr.includes("resource_exhausted") || errStr.includes("quota") || errStr.includes("limit") || error?.code === "resource-exhausted" || error?.code === 8) {
         console.warn("[ShipGate Server] Firestore Quota limit exceeded during initialization. Operating in pure local file-store fallback mode.");
         isServerFirestoreQuotaExceeded = true;
+        if (db) {
+          terminate(db).catch(e => console.error("Error terminating server-side Firestore client on initialization:", e));
+        }
       } else {
         console.error("Firestore initialization read failed, using local filesystem fallback:", error);
       }
@@ -153,6 +156,9 @@ async function writeStore(data: Record<string, any>): Promise<void> {
     if (errStr.includes("resource_exhausted") || errStr.includes("quota") || errStr.includes("limit") || error?.code === "resource-exhausted" || error?.code === 8) {
       console.warn("[ShipGate Server] Firestore Quota limit exceeded during write backup sync. Disabling further Firestore updates on the server.");
       isServerFirestoreQuotaExceeded = true;
+      if (db) {
+        terminate(db).catch(e => console.error("Error terminating server-side Firestore client on write backup:", e));
+      }
     } else {
       console.error("Firestore write failed, operating on local model only:", error);
     }

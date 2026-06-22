@@ -33,7 +33,7 @@ export default function OrderSuccessModal({
   const toCountryName = COUNTRIES.find(c => c.code === order.toCountry)?.nameAr || order.toCountry;
 
   // Compose WhatsApp message text
-  const whatsAppMessageText = `مرحباً إدارة شوب قيت (ShipGate)، لقد قمت بتسجيل طلب شحن جديد وتأكيد التحويل البنكي بالتالي:
+  const whatsAppMessageText = `مرحباً إدارة شِب قيت (ShipGate)، لقد قمت بتسجيل طلب شحن جديد وتأكيد التحويل البنكي بالتالي:
 
 📦 تفاصيل طلب الشحن:
 - رقم الطلب: ${order.id}
@@ -56,7 +56,7 @@ export default function OrderSuccessModal({
 
   // Compose Email Mailto link
   const emailSubject = encodeURIComponent(`طلب شحن جديد بانتظار التأكيد: ${order.id} (ShipGate)`);
-  const emailBody = encodeURIComponent(`مرحباً فريق إدارة شوب قيت اللوجستي،
+  const emailBody = encodeURIComponent(`مرحباً فريق إدارة شِب قيت اللوجستي،
 
 لقد قمت بإصدار طلب شحن جديد وتأكيد التحويل البنكي المالي بالمواصفات المحددة أدناه:
 
@@ -175,7 +175,7 @@ export default function OrderSuccessModal({
                       </div>
                       <hr className="my-1.5 border-slate-200" />
                       <div className="space-y-1 text-slate-800">
-                        <p className="font-bold">عزيزنا العميل في شوب قيت،</p>
+                        <p className="font-bold">عزيزنا العميل في شِب قيت،</p>
                         <p>يسعدنا إعلامك بأنه تم حجز طلب الشحن الخاص بك برقم <strong>{order.id}</strong> ومزامنته في خوادمنا.</p>
                         <p><strong>تفاصيل معاملتك:</strong></p>
                         <ul className="list-disc pr-4 space-y-1 font-sans text-slate-650">

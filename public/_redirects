@@ -1,5 +1,1 @@
-# Cloudflare Pages Redirects configuration
-# This file provides a rule for proxying api requests to your external Node.js Express backend.
-
-# Proxy API routes to your backend server (Uncomment and edit when you have a backend host setup)
-# /api/* https://your-backend-api-server.com/api/:splat 200
+/*    /index.html   200
