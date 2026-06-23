@@ -168,9 +168,13 @@ interface AdminPanelProps {
   setOtoMarkupType: (t: 'percentage' | 'fixed') => void;
   otoMarkupValue: number;
   setOtoMarkupValue: (n: number) => void;
+  isMaintenanceModeEnabled?: boolean;
+  setIsMaintenanceModeEnabled?: (b: boolean) => void;
 }
 
 export default function AdminPanel({
+  isMaintenanceModeEnabled,
+  setIsMaintenanceModeEnabled,
   rates,
   setRates,
   savedShipments,
@@ -4024,6 +4028,59 @@ export default function AdminPanel({
                 <span>ربط وإطلاق شريك الشحن فورا</span>
               </button>
             </form>
+          </div>
+
+          {/* Maintenance Mode Configuration Card */}
+          <div className="rounded-2xl border border-red-100 bg-red-50/15 p-5 shadow-sm space-y-4 text-right">
+            <div className="border-b border-red-100 pb-3 flex items-center justify-between" dir="rtl">
+              <div>
+                <h4 className="text-xs font-black text-red-950 flex items-center gap-1.5 leading-none">
+                  <span className="p-1.5 rounded-lg bg-red-600 text-white"><ShieldAlert className="h-3.5 w-3.5" /></span>
+                  <span>وضع صيانة المتجر (Maintenance Mode)</span>
+                </h4>
+                <p className="text-[10px] text-slate-500 mt-1.5 leading-normal">
+                  تفعيل هذا الوضع سيغلق المتجر بالكامل أمام العملاء وعرض صفحة "تحت الصيانة"، مع تمكين فريق الإدارة فقط من الدخول والتصفح بشكل طبيعي.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsMaintenanceModeEnabled && setIsMaintenanceModeEnabled(!isMaintenanceModeEnabled)}
+                className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                  isMaintenanceModeEnabled ? 'bg-red-600' : 'bg-slate-300'
+                }`}
+                id="toggle-maintenance-mode-btn"
+              >
+                <span
+                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                    isMaintenanceModeEnabled ? '-translate-x-5' : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            </div>
+            
+            <div className={`p-3.5 rounded-xl text-xs leading-relaxed ${
+              isMaintenanceModeEnabled 
+                ? 'bg-red-50 border border-red-200 text-red-800 font-bold' 
+                : 'bg-emerald-50 border border-emerald-100 text-emerald-800'
+            }`} dir="rtl">
+              {isMaintenanceModeEnabled ? (
+                <div className="flex gap-2">
+                  <span className="text-base">⚠️</span>
+                  <div>
+                    <strong className="block font-black text-xs">وضع الصيانة نَشِط حالياً!</strong>
+                    <span className="text-[11px] block mt-0.5 font-normal">الزوار والعملاء يشاهدون حالياً صفحة الصيانة المؤقتة مع إمكانية التواصل معك بالواتساب. بصفتك مديراً، يمكنك تصفح المتجر وإطلاق الفواتير بشكل طبيعي وإيقاف هذا الوضع في أي وقت.</span>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex gap-2">
+                  <span className="text-base font-sans mt-0.5">🟢</span>
+                  <div>
+                    <strong className="block font-black text-xs">المتجر مفتوح ومتاح للجميع</strong>
+                    <span className="text-[11px] block mt-0.5 font-normal">بوابة شيب جيت تعمل بالكامل وتستقبل حسابات الشحن وتتبع الطلبات والدفع بشكل طبيعي للجمهور.</span>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Support and System Notification Settings */}

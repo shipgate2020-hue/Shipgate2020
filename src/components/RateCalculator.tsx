@@ -81,57 +81,16 @@ export default function RateCalculator({
   const [savedSuccess, setSavedSuccess] = useState<string | null>(null);
   const [hideWholesaleCost, setHideWholesaleCost] = useState(true);
 
-  // Live OTO pricing rates state for active comparison
+  // Live OTO pricing rates state for active comparison (disabled for international section)
   const [otoRates, setOtoRates] = useState<any[]>([]);
   const [otoLoading, setOtoLoading] = useState(false);
   const [otoError, setOtoError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!otoEnabled || !fetchOTORates) {
-      setOtoRates([]);
-      return;
-    }
-
-    let isMounted = true;
-    const loadOTORates = async () => {
-      setOtoLoading(true);
-      setOtoError(null);
-      try {
-        const ratesList = await fetchOTORates({
-          sender_city: fromCountry === 'SA' ? 'Riyadh' : 'Jeddah', // standard gateway
-          delivery_city: toCountry === 'SA' ? 'Riyadh' : 'Jeddah',
-          weight,
-          length,
-          width,
-          height,
-          sender_country: fromCountry,
-          delivery_country: toCountry,
-          actualWeight: weight,
-        });
-        if (isMounted) {
-          setOtoRates(ratesList || []);
-        }
-      } catch (err: any) {
-        if (isMounted) {
-          console.error("Error fetching OTO rates for international:", err);
-          setOtoError("تعذر تحميل أسعار OTO الحية.");
-        }
-      } finally {
-        if (isMounted) {
-          setOtoLoading(false);
-        }
-      }
-    };
-
-    // Debounce to prevent spamming
-    const timeout = setTimeout(() => {
-      loadOTORates();
-    }, 650);
-
-    return () => {
-      isMounted = false;
-      clearTimeout(timeout);
-    };
+    // Disabled OTO fetching in the international section per user request
+    setOtoRates([]);
+    setOtoLoading(false);
+    setOtoError(null);
   }, [
     fromCountry,
     toCountry,
@@ -599,21 +558,7 @@ export default function RateCalculator({
         </motion.div>
       )}
 
-      {otoLoading && (
-        <div className="rounded-2xl border border-rose-100 bg-rose-50/50 p-4 text-xs font-bold text-rose-800 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <div className="h-4 w-4 animate-spin rounded-full border-2 border-rose-600 border-t-transparent" />
-            <span>جاري مزامنة وجلب الأسعار الحية من بوابة أوتو لعنوان المستلم...</span>
-          </div>
-          <span className="font-mono text-[10px] bg-white text-rose-700 px-1.5 py-0.5 rounded border border-rose-200">بث حي</span>
-        </div>
-      )}
-
-      {otoError && (
-        <div className="rounded-2xl border border-amber-100 bg-amber-50/55 p-3.5 text-xs text-amber-800 flex items-center gap-2 font-black">
-          <span>⚠️ {otoError}</span>
-        </div>
-      )}
+      {/* OTO live comparison feeds have been disabled for the international section */}
 
       {/* Pricing Cards List loop */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">

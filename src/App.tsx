@@ -262,6 +262,9 @@ export default function App() {
         if (data.shipgate_wallet_payment_enabled !== undefined) {
           setIsWalletPaymentEnabled(data.shipgate_wallet_payment_enabled === 'true' || data.shipgate_wallet_payment_enabled === true);
         }
+        if (data.shipgate_maintenance_mode_enabled !== undefined) {
+          setIsMaintenanceModeEnabled(data.shipgate_maintenance_mode_enabled === 'true' || data.shipgate_maintenance_mode_enabled === true);
+        }
 
         if (data.shipgate_oto_api_key !== undefined) {
           setOtoApiKey(data.shipgate_oto_api_key);
@@ -442,6 +445,7 @@ export default function App() {
           shipgate_bank_transfer_enabled: isBankTransferEnabled,
           shipgate_card_payment_enabled: isCardPaymentEnabled,
           shipgate_wallet_payment_enabled: isWalletPaymentEnabled,
+          shipgate_maintenance_mode_enabled: isMaintenanceModeEnabled,
           shipgate_oto_api_key: otoApiKey,
           shipgate_spl_national_address_api_key: splNationalAddressApiKey,
           shipgate_oto_enabled: otoEnabled,
@@ -1037,6 +1041,11 @@ export default function App() {
     return saved !== null ? saved === 'true' : true;
   });
 
+  const [isMaintenanceModeEnabled, setIsMaintenanceModeEnabled] = useState<boolean>(() => {
+    const saved = localStorage.getItem('shipgate_maintenance_mode_enabled');
+    return saved !== null ? saved === 'true' : false;
+  });
+
   // Footer interactive configuration states
   const [footerCol1Title, setFooterCol1Title] = useState<string>(() => {
     return localStorage.getItem('shipgate_footer_col1_title') || 'شِب قيت | بوابة الشحن الذكية الفورية (ShipGate)';
@@ -1124,6 +1133,11 @@ export default function App() {
     localStorage.setItem('shipgate_wallet_payment_enabled', String(isWalletPaymentEnabled));
     if (serverDataLoaded) saveKeyToServer('shipgate_wallet_payment_enabled', isWalletPaymentEnabled);
   }, [isWalletPaymentEnabled, serverDataLoaded]);
+
+  useEffect(() => {
+    localStorage.setItem('shipgate_maintenance_mode_enabled', String(isMaintenanceModeEnabled));
+    if (serverDataLoaded) saveKeyToServer('shipgate_maintenance_mode_enabled', isMaintenanceModeEnabled);
+  }, [isMaintenanceModeEnabled, serverDataLoaded]);
 
   // States to make the Hero section content fully editable
   const [heroBadgeText, setHeroBadgeText] = useState<string>(() => {
@@ -1361,6 +1375,39 @@ export default function App() {
 
   const [currentTab, setCurrentTab] = useState<'calculator' | 'local-shipping' | 'how-it-works' | 'about' | 'faq' | 'contact' | 'my-portal'>('calculator');
   const [activeAdSlide, setActiveAdSlide] = useState<number>(0);
+
+  // Synchronize currentTab state with URL pathname/hash/query parameter on mount
+  useEffect(() => {
+    const parseUrlRoute = () => {
+      const path = window.location.pathname.replace(/^\/|\/$/g, '').toLowerCase();
+      const hash = window.location.hash.replace(/^#\/?|^#\/\?/g, '').toLowerCase();
+      const params = new URLSearchParams(window.location.search);
+      const queryTab = params.get('tab')?.toLowerCase();
+
+      const validTabs = ['calculator', 'local-shipping', 'how-it-works', 'about', 'faq', 'contact', 'my-portal'];
+      
+      if (validTabs.includes(path)) return path as any;
+      if (validTabs.includes(hash)) return hash as any;
+      if (queryTab && validTabs.includes(queryTab)) return queryTab as any;
+
+      return null;
+    };
+
+    const targetTab = parseUrlRoute();
+    if (targetTab && targetTab !== currentTab) {
+      setCurrentTab(targetTab);
+    }
+  }, []);
+
+  // Update hash when currentTab changes to allow deep-linking & SEO discovery
+  useEffect(() => {
+    const currentHash = window.location.hash.replace(/^#\/?|^#\/\?/g, '').toLowerCase();
+    if (currentTab !== 'calculator' && currentHash !== currentTab) {
+      window.history.replaceState(null, '', `#/${currentTab}`);
+    } else if (currentTab === 'calculator' && currentHash !== '') {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+  }, [currentTab]);
 
   useEffect(() => {
     localStorage.setItem('shipgate_google_analytics_id', googleAnalyticsId);
@@ -1637,6 +1684,100 @@ export default function App() {
     localStorage.setItem('shipgate_orders', JSON.stringify(orders));
     if (serverDataLoaded) saveKeyToServer('shipgate_orders', orders);
   }, [orders, serverDataLoaded]);
+
+  /**
+   * Utility placeholder function to integrate with an automated email dispatch backend service.
+   * Dispatches an eye-friendly, dynamic confirmation email to the client whenever their order
+   * or shipment status changes.
+   */
+  const sendAutomatedStatusEmail = async (
+    order: ShippingOrder,
+    newStatus: 'pending' | 'confirmed' | 'cancelled',
+    previousStatus?: 'pending' | 'confirmed' | 'cancelled'
+  ): Promise<{ success: boolean; message: string }> => {
+    console.log(`[Email Dispatcher Placeholder] Attempting to send email to ${order.userEmail}...`);
+    console.log(`[Email Details] Order ID: ${order.id}, Status Transition: ${previousStatus || 'N/A'} -> ${newStatus}`);
+    
+    // Format the status values into readable Arabic labels for the email template
+    const statusLabels: Record<string, string> = {
+      pending: 'قيد المراجعة والتدقيق المالي ⏳',
+      confirmed: 'تم التأكيد وإصدار بوليصة الشحن بنجاح 🎉',
+      cancelled: 'تم إلغاء الطلب وتجميده ❌'
+    };
+
+    const statusLabel = statusLabels[newStatus] || newStatus;
+
+    // Simulate server-side API communication delay
+    await new Promise(resolve => setTimeout(resolve, 800));
+
+    try {
+      // In production, this can be integrated with Mailgun, SendGrid, Resend, Amazon SES, or
+      // a serverless function endpoint (e.g. /api/send-email)
+      const payload = {
+        to: order.userEmail,
+        subject: `بوابة شيب جيت | تحديث حالة شحنتك رقم ${order.id}`,
+        templateData: {
+          orderId: order.id,
+          status: statusLabel,
+          recipientName: order.recipientName,
+          carrierName: order.carrier,
+          waybillNumber: order.waybillNumber || 'جاري التوليد',
+          price: order.price,
+          date: new Date().toLocaleDateString('ar-SA'),
+          trackingLink: order.waybillNumber 
+            ? `https://shipgate2020.pages.dev/my-portal#track?id=${order.id}`
+            : `https://shipgate2020.pages.dev/my-portal`
+        }
+      };
+
+      console.log('[Email Dispatcher Placeholder] Configured Payload:', JSON.stringify(payload, null, 2));
+
+      // Simulated API call (e.g., fetch('/api/notify-customer', { method: 'POST', body: JSON.stringify(payload) }))
+      const mockSuccess = true; 
+      
+      if (mockSuccess) {
+        return {
+          success: true,
+          message: `Placeholder: Email successfully routed to ${order.userEmail} for status update to ${newStatus}.`
+        };
+      } else {
+        throw new Error('Backend mail queue rejected payload');
+      }
+    } catch (error: any) {
+      console.error('[Email Dispatcher Placeholder] Local simulation failed:', error);
+      return {
+        success: false,
+        message: error?.message || 'Unknown notification dispatch error'
+      };
+    }
+  };
+
+  // Keep track of the last processed statuses of all orders to detect transitions
+  const lastCapturedStatusesRef = useRef<Record<string, 'pending' | 'confirmed' | 'cancelled'>>({});
+
+  // Monitor order status updates reactive hook
+  useEffect(() => {
+    orders.forEach((order) => {
+      const prevStatus = lastCapturedStatusesRef.current[order.id];
+      const currStatus = order.status;
+
+      // If we detect a transition, or if this is a newly created order and has no cached status
+      if (currStatus !== prevStatus) {
+        // On initial mount, we populate the baseline statuses without triggering emails
+        const isBaselineSetup = prevStatus === undefined && Object.keys(lastCapturedStatusesRef.current).length === 0;
+        
+        if (!isBaselineSetup && prevStatus !== undefined && prevStatus !== currStatus) {
+          // Trigger the automated placeholder email confirmation
+          sendAutomatedStatusEmail(order, currStatus, prevStatus).then((response) => {
+            console.log(`[Auto-Trigger Email notification]:`, response.message);
+          });
+        }
+        
+        // Cache the updated status
+        lastCapturedStatusesRef.current[order.id] = currStatus;
+      }
+    });
+  }, [orders]);
 
   // 7. Registered user/admin accounts with passwords - centralized and synchronized safely
   const [userAccounts, setUserAccounts] = useState<SavedUserRecord[]>(() => {
@@ -1988,6 +2129,8 @@ export default function App() {
                 setIsCardPaymentEnabled={setIsCardPaymentEnabled}
                 isWalletPaymentEnabled={isWalletPaymentEnabled}
                 setIsWalletPaymentEnabled={setIsWalletPaymentEnabled}
+                isMaintenanceModeEnabled={isMaintenanceModeEnabled}
+                setIsMaintenanceModeEnabled={setIsMaintenanceModeEnabled}
                 promoBannerActive={promoBannerActive}
                 setPromoBannerActive={setPromoBannerActive}
                 promoBannerImage={promoBannerImage}
@@ -2054,6 +2197,74 @@ export default function App() {
                 otoMarkupValue={otoMarkupValue}
                 setOtoMarkupValue={setOtoMarkupValue}
               />
+            </motion.div>
+          ) : isMaintenanceModeEnabled && !user?.isAdmin ? (
+            /* ================= MAINTENANCE MODE VIEW FOR GUESTS ================= */
+            <motion.div
+              key="maintenance-mode-panel"
+              initial={{ opacity: 0, scale: 0.98 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.98 }}
+              transition={{ duration: 0.3 }}
+              className="mx-auto max-w-2xl px-4 pt-10 pb-20 text-center"
+              dir="rtl"
+            >
+              <div className="rounded-3xl border border-red-100 bg-white p-8 md:p-12 shadow-xl space-y-6">
+                <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-2xl bg-red-50 text-red-600 shadow-inner">
+                  <AlertCircle className="h-10 w-10 animate-pulse" />
+                </div>
+
+                <div className="space-y-3">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-3 py-1 text-xs font-bold text-red-700">
+                    ⚠️ عذرًا، المنصة تخضع للصيانة حاليًا
+                  </span>
+                  <h2 className="text-2xl font-black text-slate-900 leading-tight">بوابة شيب جيت (ShipGate) تحت الصيانة المؤقتة</h2>
+                  <p className="text-sm text-slate-500 leading-relaxed max-w-md mx-auto">
+                    نعمل حالياً على ترقية أنظمتنا، وتحسين خوادم الربط اللحظي لتوفير أفضل تجربة حساب للشحنات ومقارنة الأسعار. سنعود لاستقبال طرودكم قريباً جداً!
+                  </p>
+                </div>
+
+                {/* Custom Interactive Progress Visualizer */}
+                <div className="rounded-2xl bg-slate-50 p-4 border border-slate-100">
+                  <div className="flex items-center justify-between text-xs font-bold text-slate-600 mb-2">
+                    <span>جاهزية الأنظمة وترقية السيرفرات</span>
+                    <span className="font-mono text-indigo-600">85% Completed</span>
+                  </div>
+                  <div className="h-2 w-full rounded-full bg-slate-200 overflow-hidden">
+                    <motion.div
+                      initial={{ width: "0%" }}
+                      animate={{ width: "85%" }}
+                      transition={{ duration: 1.5, ease: "easeOut" }}
+                      className="h-full bg-indigo-600 rounded-full"
+                    />
+                  </div>
+                </div>
+
+                {/* Support Actions */}
+                <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const cleanPhone = adminWhatsApp.replace(/[\s\+\-]/g, '');
+                      const defaultMsg = 'مرحباً، أود الاستعلام بخصوص خدمة الشحن عبر بوابة شيب جيت';
+                      window.open(`https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(defaultMsg)}`, '_blank', 'noreferrer,noopener');
+                    }}
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold px-6 py-3 text-xs transition shadow-sm cursor-pointer"
+                  >
+                    <PhoneCall className="h-4 w-4" />
+                    <span>التواصل الفوري مع الدعم الفني</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsAuthOpen(true)}
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-extrabold px-6 py-3 text-xs transition shadow-sm cursor-pointer"
+                  >
+                    <UserIcon className="h-4 w-4 text-slate-500" />
+                    <span>تسجيل دخول الإدارة (تعديل الأوضاع)</span>
+                  </button>
+                </div>
+              </div>
             </motion.div>
           ) : (
             /* ================= CUSTOMER PORTAL MODE ================= */

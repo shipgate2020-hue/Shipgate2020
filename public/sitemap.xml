@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <!-- Main Home Page & Shipping Calculator -->
+  <url>
+    <loc>https://shipgate2020.pages.dev/</loc>
+    <lastmod>2026-06-23</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <!-- Local/Internal Saudi Shipping -->
+  <url>
+    <loc>https://shipgate2020.pages.dev/local-shipping</loc>
+    <lastmod>2026-06-23</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <!-- Tracking & Order Status Client Portal -->
+  <url>
+    <loc>https://shipgate2020.pages.dev/my-portal</loc>
+    <lastmod>2026-06-23</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <!-- ShipGate Methodology / How It Works -->
+  <url>
+    <loc>https://shipgate2020.pages.dev/how-it-works</loc>
+    <lastmod>2026-06-23</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <!-- About Us / Company Profile -->
+  <url>
+    <loc>https://shipgate2020.pages.dev/about</loc>
+    <lastmod>2026-06-23</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <!-- Frequently Asked Questions -->
+  <url>
+    <loc>https://shipgate2020.pages.dev/faq</loc>
+    <lastmod>2026-06-23</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <!-- Contact Us Info & Location -->
+  <url>
+    <loc>https://shipgate2020.pages.dev/contact</loc>
+    <lastmod>2026-06-23</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+</urlset>
