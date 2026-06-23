@@ -427,7 +427,7 @@ export default function RateCalculator({
       const carrierId = `oto-${or.carrier_code?.toLowerCase()}`;
       displayCarriersArr.push({
         id: carrierId,
-        name: or.carrier_name || or.name || 'أوتو شحن',
+        name: or.carrier_name || or.name || 'شحن مباشر',
         subtitle: or.expected_delivery || 'توصيل سريع',
         color: 'bg-rose-500',
         logoChar: 'O',
@@ -579,7 +579,7 @@ export default function RateCalculator({
               {carrier.isOtoRate ? (
                 <div className="absolute top-0 left-0 bg-rose-700 text-white text-[9px] font-black px-2.5 py-0.5 rounded-br-lg flex items-center gap-1">
                   <Sparkles className="h-3 w-3 animate-pulse" />
-                  <span>بوابة أوتو الحية OTO</span>
+                  <span>بوابة الشحن الموحدة</span>
                 </div>
               ) : s.matchedByZone ? (
                 <div className="absolute top-0 left-0 bg-indigo-600 text-white text-[9px] font-black px-2.5 py-0.5 rounded-br-lg flex items-center gap-1">
@@ -627,7 +627,7 @@ export default function RateCalculator({
                   {carrier.isOtoRate ? (
                     <>
                       <div className="flex items-center justify-between text-xs bg-rose-50/40 p-1.5 rounded border border-rose-100/20">
-                        <span className="text-rose-800 font-bold text-[10px]">بوابة أوتو المباشرة (مسؤول)</span>
+                        <span className="text-rose-800 font-bold text-[10px]">بوابة الشحن المباشرة (مسؤول)</span>
                         <span className="font-mono font-bold text-rose-900 bg-white border px-1.5 py-0.5 rounded text-[9px]">مزامنة حية</span>
                       </div>
                       <div className="flex items-center justify-between text-xs">
