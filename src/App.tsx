@@ -1229,7 +1229,7 @@ export default function App() {
   const [lastCreatedOrder, setLastCreatedOrder] = useState<ShippingOrder | null>(null);
 
   // Client Portal specific states
-  const [portalSubTab, setPortalSubTab] = useState<'orders' | 'addresses'>('orders');
+  const [portalSubTab, setPortalSubTab] = useState<'orders' | 'addresses' | 'track'>('orders');
   const [portalOrderSearch, setPortalOrderSearch] = useState<string>('');
   const [portalOrderFilter, setPortalOrderFilter] = useState<'all' | 'pending' | 'confirmed' | 'cancelled'>('all');
   
@@ -1256,6 +1256,8 @@ export default function App() {
   const [addrFormPhone, setAddrFormPhone] = useState<string>('');
   const [addrFormAddress, setAddrFormAddress] = useState<string>('');
   const [addrFormShort, setAddrFormShort] = useState<string>('');
+  const [addressSearch, setAddressSearch] = useState<string>('');
+  const [invoiceOrder, setInvoiceOrder] = useState<ShippingOrder | null>(null);
 
   // Google Analytics Measurement ID State & Navigation tab selection state
   const [googleAnalyticsId, setGoogleAnalyticsId] = useState<string>(() => {
@@ -3407,6 +3409,69 @@ export default function App() {
                 </div>
               </div>
 
+              {user && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  {/* Card 1: Active orders */}
+                  <div className="bg-white border border-slate-150 rounded-2xl p-4 shadow-3xs flex items-center justify-between transition-all duration-200 hover:shadow-md">
+                    <div className="space-y-1 text-right">
+                      <span className="text-[10px] text-slate-400 font-bold font-sans">شحنات جارية قيد التدقيق</span>
+                      <h3 className="text-xl font-black font-mono text-amber-600">
+                        {orders.filter(o => o.userEmail === user.email && o.status !== 'confirmed' && o.status !== 'cancelled').length}
+                      </h3>
+                      <p className="text-[9px] text-slate-450">بانتظار الموافقة المالية والناقل</p>
+                    </div>
+                    <div className="bg-amber-50 p-2.5 rounded-xl text-amber-600">
+                      <Clock className="h-5 w-5 animate-pulse" />
+                    </div>
+                  </div>
+
+                  {/* Card 2: Confirmed orders */}
+                  <div className="bg-white border border-slate-150 rounded-2xl p-4 shadow-3xs flex items-center justify-between transition-all duration-200 hover:shadow-md">
+                    <div className="space-y-1 text-right">
+                      <span className="text-[10px] text-slate-400 font-bold font-sans">شحنات معتمدة تم إرسالها</span>
+                      <h3 className="text-xl font-black font-mono text-emerald-600">
+                        {orders.filter(o => o.userEmail === user.email && o.status === 'confirmed').length}
+                      </h3>
+                      <p className="text-[9px] text-slate-450">تحمل بوالص تتبع نشطة</p>
+                    </div>
+                    <div className="bg-emerald-50 p-2.5 rounded-xl text-emerald-700">
+                      <CheckCircle2 className="h-5 w-5" />
+                    </div>
+                  </div>
+
+                  {/* Card 3: Wallet balance */}
+                  <div className="bg-white border border-slate-150 rounded-2xl p-4 shadow-3xs flex items-center justify-between transition-all duration-200 hover:shadow-md">
+                    <div className="space-y-1 text-right">
+                      <span className="text-[10px] text-slate-400 font-bold font-sans">الرصيد الإلكتروني المالي</span>
+                      <h3 className="text-xl font-black font-mono text-blue-900">
+                        {user.walletBalance ? user.walletBalance.toFixed(2) : '0.00'} ر.س
+                      </h3>
+                      <p className="text-[9px] text-slate-450">متاح للاستخدام الفوري بالسداد</p>
+                    </div>
+                    <div className="bg-blue-50 p-2.5 rounded-xl text-blue-800">
+                      <span className="text-lg font-black font-sans">💸</span>
+                    </div>
+                  </div>
+
+                  {/* Card 4: Total loyalty spend */}
+                  <div className="bg-white border border-slate-150 rounded-2xl p-4 shadow-3xs flex items-center justify-between transition-all duration-200 hover:shadow-md">
+                    <div className="space-y-1 text-right">
+                      <span className="text-[10px] text-slate-400 font-bold font-sans">مجموع المدفوعات المسجلة</span>
+                      <h3 className="text-xl font-black font-mono text-indigo-900">
+                        {orders
+                          .filter(o => o.userEmail === user.email && o.status === 'confirmed')
+                          .reduce((sum, o) => sum + (parseFloat(String(o.price).replace(/[^0-9\.]/g, '')) || 0), 0)
+                          .toFixed(2)} ر.س
+                      </h3>
+                      <p className="text-[9px] text-slate-450">إجمالي ما تم شحنه بالبوابة</p>
+                    </div>
+                    <div className="bg-indigo-50 p-2.5 rounded-xl text-[#163A6E]">
+                      <TrendingUp className="h-5 w-5" />
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {user ? (
                 <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 items-start">
                   
@@ -3416,7 +3481,7 @@ export default function App() {
                       <h4 className="text-xs font-black text-slate-800 font-sans">خيارات لوحة العميل</h4>
                       <p className="text-[10px] text-slate-400 font-sans font-medium">انتقل بسهولة بين خدمات حسابك الشخصي</p>
                     </div>
-
+ 
                     <div className="space-y-1">
                       <button
                         type="button"
@@ -3429,13 +3494,31 @@ export default function App() {
                       >
                         <div className="flex items-center gap-2">
                           <Package className="h-4 w-4" />
-                          <span>📋 طلباتي وجدول التقويم اليومي</span>
+                          <span>📋 طلباتي اليومية والشهرية</span>
                         </div>
                         <span className="text-[10px] font-mono bg-slate-150 text-slate-705 px-1.5 py-0.5 rounded-md font-bold">
                           {orders.filter(o => o.userEmail === user.email).length}
                         </span>
                       </button>
 
+                      <button
+                        type="button"
+                        onClick={() => setPortalSubTab('track')}
+                        className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-black transition cursor-pointer font-sans ${
+                          portalSubTab === 'track'
+                            ? 'bg-blue-50 text-[#163A6E] border-r-4 border-blue-600'
+                            : 'text-slate-600 hover:bg-slate-50'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2">
+                          <Globe className="h-4 w-4" />
+                          <span>📡 مركز تتبع الشحنات اللحظي</span>
+                        </div>
+                        <span className="text-[10px] font-sans bg-emerald-50 text-emerald-800 px-1.5 py-0.5 rounded-md font-extrabold animate-pulse">
+                          نشط
+                        </span>
+                      </button>
+ 
                       <button
                         type="button"
                         onClick={() => setPortalSubTab('addresses')}
@@ -3455,459 +3538,91 @@ export default function App() {
                       </button>
                     </div>
 
-                    {/* Quick Statistics details */}
-                    <div className="bg-slate-50 rounded-2xl p-3 border space-y-2 mt-4">
-                      <div className="text-[10px] font-bold text-[#163A6E] border-b pb-1 font-sans">📊 إحصائيات سريعة للحساب</div>
-                      <div className="grid grid-cols-2 gap-2 text-center text-[10px] font-mono">
-                        <div className="bg-white border rounded-lg p-2">
-                          <div className="text-slate-400 font-sans">قيد التدقيق</div>
-                          <div className="text-xs font-bold text-amber-600">
-                            {orders.filter(o => o.userEmail === user.email && o.status !== 'confirmed' && o.status !== 'cancelled').length}
-                          </div>
-                        </div>
-                        <div className="bg-white border rounded-lg p-2">
-                          <div className="text-slate-400 font-sans">شحنات معتمدة</div>
-                          <div className="text-xs font-bold text-emerald-600">
-                            {orders.filter(o => o.userEmail === user.email && o.status === 'confirmed').length}
-                          </div>
-                        </div>
-                      </div>
+                    <div className="bg-slate-50 rounded-2xl p-3.5 border border-slate-100 space-y-2 mt-4 text-xs font-sans">
+                      <div className="text-[10px] font-bold text-[#163A6E] border-b pb-1">💡 مساعدة سريعة للتحكم</div>
+                      <p className="text-[9.5px] text-slate-500 leading-relaxed font-sans">
+                        استخدم علامات التبويب للتنقل. يمكنك الضغط على أي بوليصة لإصدار فاتورة ضريبية رسمية مبسطة قابلة للطباعة PDF أو الاستعلام المباشر عبر السلاسل اللوجستية للناقل.
+                      </p>
                     </div>
                   </div>
-
+ 
                   {/* Left Column / Portal Tab Content (3 columns layout) */}
                   <div className="lg:col-span-3 space-y-6">
                     
                     {/* SUB-TAB 1: ORDERS & CALENDAR */}
                     {portalSubTab === 'orders' && (
-                      <div className="space-y-6">
-
-                        {/* 🗓️ تقويم فرز وتحليل الطلبات اليومية والشهرية */}
-                        {(() => {
-                          const ARABIC_MONTHS = [
-                            'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
-                            'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'
-                          ];
-                          const WEEKDAYS = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
-
-                          const userOrders = orders.filter(o => o.userEmail === user.email);
-
-                          // safe order year-month-day parser
-                          const getOrderYearMonthDayHelper = (orderCreatedAt: string) => {
-                            try {
-                              const d = new Date(orderCreatedAt);
-                              if (!isNaN(d.getTime())) {
-                                return {
-                                  year: d.getFullYear(),
-                                  month: d.getMonth(), // 0-11
-                                  day: d.getDate(),    // 1-31
-                                  dateStr: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` // YYYY-MM-DD
-                                };
-                              }
-                            } catch (e) {
-                              try {
-                                const match = orderCreatedAt.match(/^(\d{4})-(\d{2})-(\d{2})/);
-                                if (match) {
-                                  return {
-                                    year: parseInt(match[1]),
-                                    month: parseInt(match[2]) - 1,
-                                    day: parseInt(match[3]),
-                                    dateStr: `${match[1]}-${match[2]}-${match[3]}`
-                                  };
-                                }
-                              } catch (_) {}
-                            }
-                            return null;
-                          };
-
-                          // Get month details
-                          const firstDayIndex = new Date(calendarYear, calendarMonth, 1).getDay();
-                          const totalDays = new Date(calendarYear, calendarMonth + 1, 0).getDate();
-
-                          // Generate grid list of days
-                          const dayCells = [];
-                          for (let i = 0; i < firstDayIndex; i++) {
-                            dayCells.push(null);
-                          }
-                          for (let d = 1; d <= totalDays; d++) {
-                            dayCells.push(d);
-                          }
-
-                          // Navigate months safely
-                          const handlePrevMonth = () => {
-                            if (calendarMonth === 0) {
-                              setCalendarMonth(11);
-                              setCalendarYear(prev => prev - 1);
-                            } else {
-                              setCalendarMonth(prev => prev - 1);
-                            }
-                            setCalendarSelectedDate(null);
-                          };
-
-                          const handleNextMonth = () => {
-                            if (calendarMonth === 11) {
-                              setCalendarMonth(0);
-                              setCalendarYear(prev => prev + 1);
-                            } else {
-                              setCalendarMonth(prev => prev + 1);
-                            }
-                            setCalendarSelectedDate(null);
-                          };
-
-                          return (
-                            <div className="bg-white border border-slate-200/80 rounded-2xl p-4 shadow-sm text-right space-y-3 max-w-sm sm:mr-0 sm:ml-auto w-full select-none">
-                              <div className="flex items-center justify-between border-b pb-2.5 gap-2">
-                                <div className="flex items-center gap-1.5">
-                                  <div className="p-1 px-1.5 bg-indigo-50 text-indigo-700 rounded-lg">
-                                    <span className="text-xs">🗓️</span>
-                                  </div>
-                                  <div>
-                                    <h4 className="text-[11px] font-black text-slate-850 font-sans leading-tight">الفرز السريع بالتقويم</h4>
-                                    <p className="text-[9px] text-slate-400 font-sans leading-none mt-0.5">اضغط على الأيام للتنقل وتصفية بوالصك.</p>
-                                  </div>
-                                </div>
-
-                                {/* Year and Month Select Dropdowns with navigation */}
-                                <div className="flex items-center gap-1 font-sans">
-                                  <button
-                                    type="button"
-                                    onClick={handlePrevMonth}
-                                    className="p-1 border border-slate-200 rounded-md hover:bg-slate-50 transition cursor-pointer text-slate-650 text-[10px]"
-                                    title="الشهر السابق"
-                                  >
-                                    ◀
-                                  </button>
-
-                                  <select
-                                    value={calendarMonth}
-                                    onChange={(e) => {
-                                      setCalendarMonth(parseInt(e.target.value));
-                                      setCalendarSelectedDate(null);
-                                    }}
-                                    className="rounded-lg border border-slate-200 bg-white py-1 px-1.5 text-[10px] font-sans text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-600 cursor-pointer text-right min-w-[70px]"
-                                  >
-                                    {ARABIC_MONTHS.map((m, idx) => (
-                                      <option key={idx} value={idx}>{m}</option>
-                                    ))}
-                                  </select>
-
-                                  <select
-                                    value={calendarYear}
-                                    onChange={(e) => {
-                                      setCalendarYear(parseInt(e.target.value));
-                                      setCalendarSelectedDate(null);
-                                    }}
-                                    className="rounded-lg border border-slate-200 bg-white py-1 px-1 text-[10px] font-mono text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-600 cursor-pointer text-right"
-                                  >
-                                    {[2024, 2025, 2026, 2027, 2028].map((y) => (
-                                      <option key={y} value={y}>{y}</option>
-                                    ))}
-                                  </select>
-
-                                  <button
-                                    type="button"
-                                    onClick={handleNextMonth}
-                                    className="p-1 border border-slate-200 rounded-md hover:bg-slate-50 transition cursor-pointer text-slate-650 text-[10px]"
-                                    title="الشهر التالي"
-                                  >
-                                    ▶
-                                  </button>
-                                </div>
-                              </div>
-
-                              {/* Calendar Grid Container */}
-                              <div className="space-y-2">
-                                {/* Weekdays headers */}
-                                <div className="grid grid-cols-7 gap-0.5 text-center font-extrabold text-[8.5px] text-slate-400 select-none">
-                                  {WEEKDAYS.map((day, idx) => (
-                                    <div key={idx} className="font-sans py-0.5">
-                                      {day}
-                                    </div>
-                                  ))}
-                                </div>
-
-                                {/* Calendar Day Cells */}
-                                <div className="grid grid-cols-7 gap-0.5">
-                                  {dayCells.map((dayNum, cellIdx) => {
-                                    if (dayNum === null) {
-                                      return (
-                                        <div
-                                          key={`empty-${cellIdx}`}
-                                          className="w-full h-8 bg-slate-50/20 rounded border border-transparent select-none"
-                                        />
-                                      );
-                                    }
-
-                                    const currentDateKey = `${calendarYear}-${String(calendarMonth + 1).padStart(2, '0')}-${String(dayNum).padStart(2, '0')}`;
-                                    const dayOrders = userOrders.filter(o => {
-                                      const dt = getOrderYearMonthDayHelper(o.createdAt);
-                                      return dt && dt.dateStr === currentDateKey;
-                                    });
-
-                                    // Check dots requirements:
-                                    // نقطه حمراء على الطلبات الملغاء
-                                    // نقطه خضراء على الطلبات المنفذه
-                                    // ونقطه رماديه على الطلبات جديده
-                                    const hasCancelled = dayOrders.some(o => o.status === 'cancelled');
-                                    const hasConfirmed = dayOrders.some(o => o.status === 'confirmed');
-                                    const hasPending = dayOrders.some(o => o.status === 'pending');
-
-                                    const isSelected = calendarSelectedDate === currentDateKey;
-                                    const hasOrdersOnDay = dayOrders.length > 0;
-
-                                    return (
-                                      <button
-                                        key={`day-${dayNum}`}
-                                        type="button"
-                                        onClick={() => {
-                                          if (isSelected) {
-                                            setCalendarSelectedDate(null);
-                                          } else {
-                                            setCalendarSelectedDate(currentDateKey);
-                                          }
-                                        }}
-                                        className={`h-8 w-full flex flex-col justify-between p-0.5 rounded border text-right transition-all cursor-pointer relative ${
-                                          isSelected
-                                            ? 'border-blue-600 bg-blue-50 text-[#163A6E] font-black shadow-3xs'
-                                            : hasOrdersOnDay
-                                            ? 'border-slate-200 bg-slate-50 hover:bg-slate-100 hover:border-slate-300 text-slate-800 font-extrabold shadow-3xs'
-                                            : 'border-slate-100/60 hover:bg-slate-50 text-slate-450'
-                                        }`}
-                                      >
-                                        <span className={`text-[9.5px] font-mono select-none block text-right leading-none ${isSelected ? 'font-black text-blue-800' : ''}`}>
-                                          {dayNum}
-                                        </span>
-
-                                        {/* Status dots row container */}
-                                        <div className="flex gap-0.5 justify-center w-full min-h-[4px] select-none pb-0.5">
-                                          {hasCancelled && (
-                                            <span
-                                              className="h-1 w-1 rounded-full bg-red-500 animate-pulse"
-                                              title="يوجد طلب ملغي"
-                                            />
-                                          )}
-                                          {hasConfirmed && (
-                                            <span
-                                              className="h-1 w-1 rounded-full bg-emerald-500"
-                                              title="يوجد طلب منفذ ومكتمل"
-                                            />
-                                          )}
-                                          {hasPending && (
-                                            <span
-                                              className="h-1 w-1 rounded-full bg-slate-400"
-                                              title="يوجد طلب جديد مالي"
-                                            />
-                                          )}
-                                        </div>
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-
-                                {/* Color Legend in Denser format */}
-                                <div className="flex flex-wrap gap-2 justify-between items-center bg-slate-50 p-2 rounded-xl border border-slate-150 text-[8px] font-sans font-bold select-none mt-1.5">
-                                  <div className="flex items-center gap-1.5 flex-wrap">
-                                    <div className="flex items-center gap-0.5">
-                                      <span className="h-1.5 w-1.5 rounded-full bg-slate-400 block" />
-                                      <span className="text-slate-500">جديد</span>
-                                    </div>
-                                    <div className="flex items-center gap-0.5">
-                                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 block" />
-                                      <span className="text-slate-500">منفذ</span>
-                                    </div>
-                                    <div className="flex items-center gap-0.5">
-                                      <span className="h-1.5 w-1.5 rounded-full bg-red-500 block animate-pulse" />
-                                      <span className="text-slate-500">ملغي</span>
-                                    </div>
-                                  </div>
-
-                                  {calendarSelectedDate && (
-                                    <button
-                                      type="button"
-                                      onClick={() => setCalendarSelectedDate(null)}
-                                      className="text-red-500 hover:text-red-650 hover:underline font-black cursor-pointer transition text-[7.5px]"
-                                    >
-                                      إلغاء التصفية ✕
-                                    </button>
-                                  )}
-                                </div>
-
-                              </div>
-                            </div>
-                          );
-                        })()}               {/* Try Demo/Quick-Fill Buttons for testing the dynamic live-tracking */}
-                          <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-blue-105">
-                            <span className="text-[10px] font-bold text-slate-500 font-sans">💡 بوالص تتبع تجريبية للتجربة السريعة:</span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setManualCarrier('aramex');
-                                setManualWaybill('ARM2026880');
-                                setManualTrackingData(null);
-                                setManualTrackingError('');
-                              }}
-                              className="text-[10px] bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 px-2.5 py-1 rounded-lg font-mono font-bold cursor-pointer transition shadow-xs"
-                            >
-                              Aramex (منتهي)
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setManualCarrier('fedex');
-                                setManualWaybill('FDX3031021');
-                                setManualTrackingData(null);
-                                setManualTrackingError('');
-                              }}
-                              className="text-[10px] bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 px-2.5 py-1 rounded-lg font-mono font-bold cursor-pointer transition shadow-xs"
-                            >
-                              FedEx (مندوب التوزيع)
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setManualCarrier('dhl');
-                                setManualWaybill('DHL7741690');
-                                setManualTrackingData(null);
-                                setManualTrackingError('');
-                              }}
-                              className="text-[10px] bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 px-2.5 py-1 rounded-lg font-mono font-bold cursor-pointer transition shadow-xs"
-                            >
-                              DHL Express (ترانزيت)
-                            </button>
-                          </div>
-
-                          {/* Error block */}
-                          {manualTrackingError && (
-                            <div className="bg-red-50 border border-red-150 rounded-2xl p-3 text-red-800 text-xs text-right font-semibold font-sans">
-                              ⚠️ {manualTrackingError}
-                            </div>
-                          )}
-
-                          {/* Manual Tracking Results Box */}
-                          {manualTrackingData && (
-                            <div className="bg-white border border-blue-200 rounded-3xl p-5 shadow-sm space-y-4">
+                        <div className="space-y-6 text-right">
+                          
+                          {/* Search & Filter bar for orders */}
+                          <div className="bg-white border border-slate-150 rounded-3xl p-4 shadow-xs space-y-3 text-right">
+                            <div className="flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between">
+                              <h3 className="text-xs font-black text-slate-850 font-sans">قائمة طلبات حجز الشحن وتحديث المسار</h3>
                               
-                              {/* Header of results */}
-                              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-slate-105 pb-3 gap-2">
-                                <div className="space-y-0.5">
-                                  <div className="flex items-center gap-2">
-                                    <span className="font-mono font-black text-blue-900 bg-blue-50 px-2.5 py-1 rounded-xl text-xs uppercase select-all">
-                                      {manualTrackingData.waybillNumber}
-                                    </span>
-                                    <span className="text-[10px] font-sans font-extrabold bg-[#163A6E] text-white px-2 py-0.5 rounded-lg uppercase">
-                                      {manualTrackingData.carrier}
-                                    </span>
-                                  </div>
-                                  <p className="text-[10px] text-slate-400 font-sans">
-                                    استعلام بوابي ذكي: <span className="font-mono text-slate-500 font-bold">{manualTrackingData.source === 'AI_LIVE_API' ? 'Live API الربط الذكي للناقل' : 'لوجستيات ومحاكاة الربط البريدي'}</span>
-                                  </p>
-                                </div>
-
-                                <div className="text-right sm:text-left space-y-1">
-                                  <div className="text-[10px] text-slate-550 font-sans font-bold">الموعد التقديري للتوصيل:</div>
-                                  <div className="text-xs font-black text-emerald-700 bg-emerald-50 border border-emerald-150 px-2.5 py-0.5 rounded-lg inline-block">
-                                    📅 {manualTrackingData.estimatedDelivery}
-                                  </div>
-                                </div>
+                              {/* Filter Pills */}
+                              <div className="flex flex-wrap gap-1">
+                                {(['all', 'pending', 'confirmed', 'cancelled'] as const).map((filterVal) => {
+                                  const label = filterVal === 'all' ? 'الكل' : filterVal === 'pending' ? 'قيد التدقيق' : filterVal === 'confirmed' ? 'تم الشحن' : 'ملغية';
+                                  return (
+                                    <button
+                                      key={filterVal}
+                                      type="button"
+                                      onClick={() => setPortalOrderFilter(filterVal)}
+                                      className={`px-3 py-1 rounded-lg text-[10px] font-bold transition font-sans cursor-pointer ${
+                                        portalOrderFilter === filterVal
+                                          ? 'bg-[#163A6E] text-white font-black'
+                                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                                      }`}
+                                    >
+                                      {label}
+                                    </button>
+                                  );
+                                })}
                               </div>
-
-                              {/* Overall Status Bar Banner */}
-                              <div className="bg-slate-50 border border-slate-150 rounded-2xl p-3 flex flex-col sm:flex-row justify-between items-center gap-3">
-                                <div className="flex items-center gap-2.5">
-                                  <span className="text-lg">📢</span>
-                                  <div className="text-xs font-black text-slate-850 font-sans">الحالة الحالية للشحنة اللحظية:</div>
-                                </div>
-                                <div className="text-xs font-black text-[#163A6E] font-sans block bg-blue-50 border border-blue-150 px-3 py-1 rounded-xl">
-                                  {manualTrackingData.statusAr}
-                                </div>
-                              </div>
-
-                              {/* Live Timeline Display (The major highlight requested by user!) */}
-                              <div className="space-y-4 pt-2">
-                                <div className="text-xs font-bold text-slate-800">📋 السجل التاريخي ومحطات التتبع المباشر:</div>
-                                
-                                <div className="relative border-r-2 border-slate-200 pr-5 mr-3 space-y-6">
-                                  {manualTrackingData.checkpoints?.map((cp: any, idx: number) => {
-                                    const isDelivered = cp.status === 'delivered';
-                                    const isOut = cp.status === 'out_for_delivery';
-                                    
-                                    return (
-                                      <div key={idx} className="relative">
-                                        <div className={`absolute -right-[27px] top-1 h-3.5 w-3.5 rounded-full border bg-white flex items-center justify-center ${
-                                          isDelivered 
-                                            ? 'border-emerald-600 bg-emerald-100 text-emerald-800 font-extrabold text-[8px]' 
-                                            : isOut
-                                            ? 'border-blue-600 bg-blue-100 text-blue-800 font-bold text-[8px]'
-                                            : 'border-slate-400'
-                                        }`}>
-                                          {isDelivered ? '✓' : ''}
-                                        </div>
-
-                                        <div className="space-y-1 text-right">
-                                          <div className="flex flex-wrap items-center gap-2">
-                                            <span className="text-[9px] font-mono font-bold text-slate-400 bg-slate-50 border border-slate-200 px-1.5 py-0.5 rounded">
-                                              {cp.date}
-                                            </span>
-                                            <span className="text-[10.5px] font-black text-[#163A6E] font-sans">
-                                              📍 {cp.location}
-                                            </span>
-                                          </div>
-                                          <p className="text-xs text-slate-650 leading-relaxed font-sans font-medium">
-                                            {cp.description}
-                                          </p>
-                                        </div>
-                                      </div>
-                                    );
-                                  })}
-                                </div>
-                              </div>
-
                             </div>
-                          )}
-                        
-                        {/* Search & Filter bar for orders */}
-                        <div className="bg-white border border-slate-150 rounded-3xl p-4 shadow-xs space-y-3 text-right">
-                          <div className="flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between">
-                            <h3 className="text-xs font-black text-slate-850">قائمة طلبات حجز الشحن وتحديث المسار</h3>
-                            
-                            {/* Filter Pills */}
-                            <div className="flex flex-wrap gap-1">
-                              {(['all', 'pending', 'confirmed', 'cancelled'] as const).map((filterVal) => {
-                                const label = filterVal === 'all' ? 'الكل' : filterVal === 'pending' ? 'قيد التدقيق' : filterVal === 'confirmed' ? 'تم الشحن' : 'ملغية';
-                                return (
-                                  <button
-                                    key={filterVal}
-                                    type="button"
-                                    onClick={() => setPortalOrderFilter(filterVal)}
-                                    className={`px-3 py-1 rounded-lg text-[10px] font-bold transition font-sans cursor-pointer ${
-                                      portalOrderFilter === filterVal
-                                        ? 'bg-[#163A6E] text-white font-black'
-                                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                                    }`}
-                                  >
-                                    {label}
-                                  </button>
-                                );
-                              })}
+
+                            {/* Search Input & CSV Export Button */}
+                            <div className="flex flex-col sm:flex-row gap-2.5">
+                              <div className="relative flex-1">
+                                <input
+                                  type="text"
+                                  value={portalOrderSearch}
+                                  onChange={(e) => setPortalOrderSearch(e.target.value)}
+                                  placeholder="البحث برقم الطلب، اسم المستلم، أو الناقل... (مثال: Aramex)"
+                                  className="w-full rounded-2xl border border-slate-205 py-2.5 pr-10 pl-4 text-xs font-sans text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white transition text-right"
+                                />
+                                <div className="absolute top-3 right-3.5 text-slate-450 font-bold">
+                                  🔍
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const userOrders = orders.filter(o => o.userEmail === user.email);
+                                  if (userOrders.length === 0) {
+                                    alert("لا توجد شحنات لوقتك الحالي لتصدير ملف البيانات.");
+                                    return;
+                                  }
+                                  let csvContent = "data:text/csv;charset=utf-8,\uFEFF";
+                                  csvContent += "رقم الطلب,التاريخ,الناقل,المستلم,من,إلى,الوزن,السعر,الحالة\n";
+                                  userOrders.forEach(o => {
+                                    csvContent += `"${o.id}","${o.createdAt}","${o.carrier}","${o.recipientName}","${o.fromCountry}","${o.toCountry}","${o.weight} كجم","${o.price} ر.س","${o.status}"\n`;
+                                  });
+                                  const encodedUri = encodeURI(csvContent);
+                                  const link = document.createElement("a");
+                                  link.setAttribute("href", encodedUri);
+                                  link.setAttribute("download", `تقرير_شحنات_شِب_قيت_${user.email.replace(/[^a-zA-Z0-9]/g, '_')}.csv`);
+                                  document.body.appendChild(link);
+                                  link.click();
+                                  document.body.removeChild(link);
+                                }}
+                                className="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs px-4 py-2.5 rounded-2xl cursor-pointer transition flex items-center justify-center gap-1.5 shadow-3xs whitespace-nowrap font-sans"
+                              >
+                                <span>📥 تصدير جميع الطلبات لـ Excel (CSV)</span>
+                              </button>
                             </div>
                           </div>
 
-                          {/* Search Input */}
-                          <div className="relative">
-                            <input
-                              type="text"
-                              value={portalOrderSearch}
-                              onChange={(e) => setPortalOrderSearch(e.target.value)}
-                              placeholder="البحث برقم الطلب، اسم المستلم، أو الناقل... (مثال: Aramex)"
-                              className="w-full rounded-2xl border border-slate-205 py-2.5 pr-10 pl-4 text-xs font-sans text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white transition text-right"
-                            />
-                            <div className="absolute top-3 right-3.5 text-slate-400">
-                              🔍
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* List of Orders */}
+                          {/* List of Orders */}
                         {(() => {
                           const userOrders = orders.filter(o => o.userEmail === user.email);
                           
@@ -3917,6 +3632,19 @@ export default function App() {
                             if (portalOrderFilter === 'pending' && (order.status === 'confirmed' || order.status === 'cancelled')) return false;
                             if (portalOrderFilter === 'confirmed' && order.status !== 'confirmed') return false;
                             if (portalOrderFilter === 'cancelled' && order.status !== 'cancelled') return false;
+
+                            // Filter by calendar selection
+                            if (calendarSelectedDate) {
+                              try {
+                                const d = new Date(order.createdAt);
+                                const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                                if (dateStr !== calendarSelectedDate) {
+                                  return false;
+                                }
+                              } catch (e) {
+                                return false;
+                              }
+                            }
                             
                             // Filter by search
                             if (portalOrderSearch.trim()) {
@@ -3930,315 +3658,329 @@ export default function App() {
                             return true;
                           });
 
-                          if (filteredOrders.length === 0) {
-                            return (
-                              <div className="bg-white border border-slate-150 rounded-3xl p-10 text-center space-y-4">
-                                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-3xl bg-blue-50 text-blue-600">
-                                  <Package className="h-8 w-8" />
-                                </div>
-                                <div className="space-y-1">
-                                  <h4 className="text-sm font-black text-slate-800">لا توجد طلبات شحن صادرة مطابقة حالياً</h4>
-                                  <p className="text-xs text-slate-450 leading-relaxed max-w-sm mx-auto font-sans">
-                                    تأكد من تعديل الفلاتر أو جرب كتابة رقم الطلب المرجعي بشكل دقيق. أو قم بحساب تسعيرة جديدة فوراً.
-                                  </p>
-                                </div>
-                                <button
-                                  type="button"
-                                  onClick={() => setCurrentTab('calculator')}
-                                  className="mx-auto mt-2 rounded-2xl bg-[#163A6E] hover:bg-slate-800 text-white font-extrabold px-6 py-3 text-xs shadow-md transition cursor-pointer"
-                                >
-                                  احسب وقارن أسعار الشحن الآن ⚡
-                                </button>
-                              </div>
-                            );
-                          }
-
                           return (
                             <div className="space-y-5">
-                              {filteredOrders.map((order) => {
-                                const fromCountryName = COUNTRIES.find(c => c.code === order.fromCountry)?.nameAr || order.fromCountry;
-                                const toCountryName = COUNTRIES.find(c => c.code === order.toCountry)?.nameAr || order.toCountry;
-                                return (
-                                  <div key={order.id} className="bg-white border border-slate-200 hover:border-blue-200 rounded-3xl p-5 shadow-xs space-y-4 text-right transition">
-                                    
-                                    {/* Order header */}
-                                    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center pb-3 border-b border-slate-100 gap-2">
-                                      <div className="flex items-center gap-2">
-                                        <span className="font-mono text-sm font-black text-blue-900 bg-blue-50 px-2.5 py-1 rounded-xl">
-                                          {order.id}
-                                        </span>
-                                        <span className={`text-[10px] font-sans font-semibold rounded-lg px-2 py-0.5 uppercase ${
-                                          order.carrier === 'aramex'
-                                            ? 'bg-red-50 text-red-700 border border-red-100'
-                                            : order.carrier === 'fedex'
-                                            ? 'bg-indigo-50 text-indigo-700 border border-indigo-150'
-                                            : 'bg-amber-50 text-amber-800 border border-amber-200'
-                                        }`}>
-                                          {order.carrier}
-                                        </span>
-                                      </div>
-                                      <div className="text-[10px] text-slate-400 font-mono font-medium">
-                                        تاريخ الطلب: {order.createdAt}
-                                      </div>
-                                    </div>
+                              {/* Active calendar filtering banner feedback */}
+                              {calendarSelectedDate && (
+                                <div className="bg-blue-50 border border-blue-150 rounded-2xl p-3.5 flex items-center justify-between text-xs text-blue-900 font-sans">
+                                  <div className="flex items-center gap-2">
+                                    <span>🗓️</span>
+                                    <span>جاري فرز وعرض شحنات تاريخ: <strong>{new Date(calendarSelectedDate).toLocaleDateString('ar-SA', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</strong></span>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => setCalendarSelectedDate(null)}
+                                    className="text-red-500 hover:text-red-700 font-black cursor-pointer bg-white px-2.5 py-1 rounded-lg border transition shadow-3xs"
+                                  >
+                                    إلغاء التصفية ✕
+                                  </button>
+                                </div>
+                              )}
 
-                                    {/* Order Brief Info */}
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs leading-loose font-sans text-slate-600">
-                                      <div>
-                                        <strong>مسار الشحن:</strong> {fromCountryName} ⇄ {toCountryName}
-                                      </div>
-                                      <div>
-                                        <strong>المستلم والجوال:</strong> {order.recipientName} ({order.recipientPhone})
-                                      </div>
-                                      <div>
-                                        <strong>قيمة الفاتورة المعتمدة:</strong> <span className="font-mono font-black text-[#163A6E]">{order.price} ر.س</span>
-                                      </div>
-                                      <div className="sm:col-span-2">
-                                        <strong>محتوى الشحنة وسعة الطرد:</strong> {order.shipmentContent || 'غير محدد'} ({order.weight} كجم، {order.length}x{order.width}x{order.height} {order.unit})
-                                      </div>
-                                    </div>
-
-                                    {/* Status Section */}
-                                    <div className="bg-slate-50/50 rounded-2xl p-3 border border-slate-100 space-y-2 select-none">
-                                      <div className="flex items-center justify-between text-xs">
-                                        <span className="font-bold text-slate-700">حالة التحقق والحوالة الحالية:</span>
-                                        {order.status === 'confirmed' ? (
-                                          <span className="inline-flex items-center gap-1 text-[10px] font-black text-emerald-800 border border-emerald-150 bg-emerald-50 rounded-lg px-2.5 py-1">
-                                            <CheckCircle2 className="h-3 w-3 text-emerald-600" />
-                                            <span>مقبول ومكتمل - تم إصدار البوليصة</span>
+                              {filteredOrders.length === 0 ? (
+                                <div className="bg-white border border-slate-150 rounded-3xl p-10 text-center space-y-4">
+                                  <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-3xl bg-blue-50 text-blue-600">
+                                    <Package className="h-8 w-8" />
+                                  </div>
+                                  <div className="space-y-1">
+                                    <h4 className="text-sm font-black text-slate-800">لا توجد طلبات شحن صادرة مطابقة حالياً</h4>
+                                    <p className="text-xs text-slate-450 leading-relaxed max-w-sm mx-auto font-sans">
+                                      {calendarSelectedDate ? "لم تقم بتسجيل أي شحنات في هذا التاريخ المختار بالتقويم." : "تأكد من تعديل الفلاتر أو جرب كتابة رقم الطلب المرجعي بشكل دقيق. أو قم بحساب تسعيرة جديدة فوراً."}
+                                    </p>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => setCurrentTab('calculator')}
+                                    className="mx-auto mt-2 rounded-2xl bg-[#163A6E] hover:bg-slate-800 text-white font-extrabold px-6 py-3 text-xs shadow-md transition cursor-pointer"
+                                  >
+                                    احسب وقارن أسعار الشحن الآن ⚡
+                                  </button>
+                                </div>
+                              ) : (
+                                filteredOrders.map((order) => {
+                                  const fromCountryName = COUNTRIES.find(c => c.code === order.fromCountry)?.nameAr || order.fromCountry;
+                                  const toCountryName = COUNTRIES.find(c => c.code === order.toCountry)?.nameAr || order.toCountry;
+                                  return (
+                                    <div key={order.id} className="bg-white border border-slate-200 hover:border-blue-200 rounded-3xl p-5 shadow-xs space-y-4 text-right transition">
+                                      
+                                      {/* Order header */}
+                                      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center pb-3 border-b border-slate-100 gap-2">
+                                        <div className="flex items-center gap-2">
+                                          <span className="font-mono text-sm font-black text-blue-900 bg-blue-50 px-2.5 py-1 rounded-xl">
+                                            {order.id}
                                           </span>
-                                        ) : order.status === 'cancelled' ? (
-                                          <span className="inline-flex items-center gap-1 text-[10px] font-black text-red-800 border border-red-150 bg-red-50 rounded-lg px-2.5 py-1">
-                                            <XCircle className="h-3 w-3 text-red-600" />
-                                            <span>ملغي ومرفوض من الإدارة</span>
+                                          <span className={`text-[10px] font-sans font-semibold rounded-lg px-2 py-0.5 uppercase ${
+                                            order.carrier === 'aramex'
+                                              ? 'bg-red-50 text-red-700 border border-red-100'
+                                              : order.carrier === 'fedex'
+                                              ? 'bg-indigo-50 text-indigo-700 border border-indigo-150'
+                                              : 'bg-amber-50 text-amber-800 border border-amber-200'
+                                          }`}>
+                                            {order.carrier}
                                           </span>
-                                        ) : (
-                                          <span className="inline-flex items-center gap-1 text-[10px] font-black text-amber-800 border border-amber-150 bg-amber-50 rounded-lg px-2.5 py-1 animate-pulse">
-                                            <Clock className="h-3 w-3 text-amber-600" />
-                                            <span>قيد المراجعة والتدقيق والفرز المالي</span>
-                                          </span>
-                                        )}
-                                      </div>
-
-                                      {/* Admin custom feedback or notes if present */}
-                                      {order.adminNotes && (
-                                        <div className="text-[11px] text-slate-500 border-t border-slate-200/50 pt-1.5 mt-1">
-                                          <strong>💡 ملاحظات فريق التدقيق والفرز:</strong> {order.adminNotes}
                                         </div>
-                                      )}
-                                    </div>
+                                        <div className="text-[10px] text-slate-400 font-mono font-medium">
+                                          تاريخ الطلب: {order.createdAt}
+                                        </div>
+                                      </div>
 
-                                    {/* DYNAMIC SHIPPED TRACKING MODULE */}
-                                    {order.status === 'confirmed' ? (
-                                      <div className="border border-emerald-100 rounded-2xl p-4 bg-emerald-50/10 space-y-3">
-                                        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-emerald-100/50 pb-2 gap-2 text-xs">
-                                          <div className="flex items-center gap-2">
-                                            <span className="font-bold text-slate-800 font-sans">بيانات التتبع اللوجستي المخصص:</span>
-                                            <span className="font-mono font-black text-blue-900 bg-white border border-slate-200 px-2 py-0.5 rounded shadow-xs select-all">
-                                              {order.waybillNumber || 'SG-WAY-NUMBER'}
+                                      {/* Order Brief Info */}
+                                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs leading-loose font-sans text-slate-600">
+                                        <div>
+                                          <strong>مسار الشحن:</strong> {fromCountryName} ⇄ {toCountryName}
+                                        </div>
+                                        <div>
+                                          <strong>المستلم والجوال:</strong> {order.recipientName} ({order.recipientPhone})
+                                        </div>
+                                        <div>
+                                          <strong>قيمة الفاتورة المعتمدة:</strong> <span className="font-mono font-black text-[#163A6E]">{order.price} ر.س</span>
+                                        </div>
+                                        <div className="sm:col-span-2">
+                                          <strong>محتوى الشحنة وسعة الطرد:</strong> {order.shipmentContent || 'غير محدد'} ({order.weight} كجم، {order.length}x{order.width}x{order.height} {order.unit})
+                                        </div>
+                                      </div>
+
+                                      {/* Status Section */}
+                                      <div className="bg-slate-50/50 rounded-2xl p-3 border border-slate-100 space-y-2 select-none">
+                                        <div className="flex items-center justify-between text-xs">
+                                          <span className="font-bold text-slate-700">حالة التحقق والحوالة الحالية:</span>
+                                          {order.status === 'confirmed' ? (
+                                            <span className="inline-flex items-center gap-1 text-[10px] font-black text-emerald-800 border border-emerald-150 bg-emerald-50 rounded-lg px-2.5 py-1">
+                                              <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+                                              <span>مقبول ومكتمل - تم إصدار البوليصة</span>
                                             </span>
-                                          </div>
-                                          
-                                          {/* Action Buttons for Shipped Package */}
-                                          <div className="flex gap-1.25">
-                                            {/* Copy Tracking code */}
-                                            <button
-                                              type="button"
-                                              onClick={() => {
-                                                navigator.clipboard.writeText(order.waybillNumber || '');
-                                                alert(`تم نسخ رقم البوليصة بنجاح: ${order.waybillNumber}`);
-                                              }}
-                                              className="bg-white hover:bg-slate-50 border p-1 rounded text-slate-655 transition flex items-center gap-1 text-[10px] font-sans font-bold cursor-pointer px-2"
-                                              title="نسخ رقم بوليصة الشحن الرسمية"
-                                            >
-                                              <Copy className="h-3 w-3" />
-                                              <span>نسخ</span>
-                                            </button>
-
-                                            {/* Live API tracking on demand */}
-                                            {order.waybillNumber && (
-                                              <button
-                                                type="button"
-                                                onClick={() => fetchOrderLiveTracking(order.id, order.carrier, order.waybillNumber!)}
-                                                disabled={ordersLiveTracking[order.id]?.loading}
-                                                className="bg-emerald-600 hover:bg-emerald-700 text-white p-1 rounded transition flex items-center gap-1 text-[10px] font-sans font-extrabold shadow-sm px-2.5 cursor-pointer disabled:opacity-50"
-                                                title="الاستعلام الفوري المباشر عن حالة الطرد من شركة الشحن"
-                                              >
-                                                {ordersLiveTracking[order.id]?.loading ? (
-                                                  <>
-                                                    <span className="animate-spin h-2.5 w-2.5 border-2 border-white border-t-transparent rounded-full inline-block"></span>
-                                                    <span>تحديث...</span>
-                                                  </>
-                                                ) : (
-                                                  <>
-                                                    <span>📡 تحديث حي للناقل</span>
-                                                  </>
-                                                )}
-                                              </button>
-                                            )}
-
-                                            {/* External Carrier Site Track */}
-                                            {order.waybillNumber && (
-                                              <a
-                                                href={
-                                                  order.carrier.toLowerCase() === 'aramex'
-                                                    ? `https://www.aramex.com/ae/ar/track/results?shipmentNumber=${order.waybillNumber}`
-                                                    : order.carrier.toLowerCase() === 'fedex'
-                                                    ? `https://www.fedex.com/apps/fedextrack/?tracknumbers=${order.waybillNumber}`
-                                                    : `https://api.whatsapp.com/send?phone=${adminWhatsApp.replace(/[\s\+\-]/g, '')}&text=${encodeURIComponent(`مرحباً أود الاستعلام وتتبع شحنتي بوليصة رقم ${order.waybillNumber}`)}`
-                                                }
-                                                target="_blank"
-                                                rel="noreferrer noopener"
-                                                className="bg-[#163A6E] hover:bg-blue-800 text-white p-1 rounded transition flex items-center gap-1 text-[10px] font-sans font-extrabold shadow-sm px-2.5"
-                                              >
-                                                <ExternalLink className="h-3 w-3" />
-                                                <span>تتبع مباشر 🌐</span>
-                                              </a>
-                                            )}
-                                          </div>
-                                        </div>
-
-                                        {/* Horizontal Timeline / Live Timeline container */}
-                                        <div className="pt-2">
-                                          {ordersLiveTracking[order.id]?.data ? (
-                                            <div className="space-y-3 bg-white p-3.5 rounded-2xl border border-emerald-100/50">
-                                              <div className="flex flex-col sm:flex-row justify-between sm:items-center text-[10px] md:text-[11px] border-b pb-2 gap-2">
-                                                <div className="text-slate-800 font-bold flex items-center gap-1 font-sans">
-                                                  <span>📡 تتبع حي متكامل عبر الناقل:</span>
-                                                  <span className="text-[10px] text-emerald-700 bg-emerald-50 border border-emerald-150 px-2 py-0.5 rounded font-black font-sans">
-                                                    {ordersLiveTracking[order.id].data.statusAr}
-                                                  </span>
-                                                </div>
-                                                <div className="text-[10px] font-sans font-extrabold text-slate-500 text-right">
-                                                  موعد التوصيل المتوقع: <span className="text-[#163A6E] font-black">{ordersLiveTracking[order.id].data.estimatedDelivery}</span>
-                                                </div>
-                                              </div>
-
-                                              <div className="relative border-r border-slate-200 pr-5 mr-3 py-1 space-y-4">
-                                                {ordersLiveTracking[order.id].data.checkpoints?.map((cp: any, idx: number) => {
-                                                  const isDelivered = cp.status === 'delivered';
-                                                  const isOut = cp.status === 'out_for_delivery';
-                                                  return (
-                                                    <div key={idx} className="relative text-right">
-                                                      <div className={`absolute -right-[23.5px] top-1.5 h-2.5 w-2.5 rounded-full border bg-white ${
-                                                        isDelivered ? 'border-emerald-500 bg-emerald-500' : isOut ? 'border-blue-500 bg-blue-500' : 'border-slate-300'
-                                                      }`} />
-                                                      <div className="space-y-0.5">
-                                                        <div className="flex flex-wrap items-center gap-2">
-                                                          <span className="text-[9px] font-mono font-bold text-slate-400 bg-slate-50 border px-1 rounded">
-                                                            {cp.date}
-                                                          </span>
-                                                          <span className="text-[10px] font-black text-[#163A6E] font-sans">
-                                                            📍 {cp.location}
-                                                          </span>
-                                                        </div>
-                                                        <p className="text-[11px] text-slate-600 font-medium font-sans">
-                                                          {cp.description}
-                                                        </p>
-                                                      </div>
-                                                    </div>
-                                                  );
-                                                })}
-                                              </div>
-                                            </div>
+                                          ) : order.status === 'cancelled' ? (
+                                            <span className="inline-flex items-center gap-1 text-[10px] font-black text-red-800 border border-red-150 bg-red-50 rounded-lg px-2.5 py-1">
+                                              <XCircle className="h-3 w-3 text-red-600" />
+                                              <span>ملغي ومرفوض من الإدارة</span>
+                                            </span>
                                           ) : (
-                                            <>
-                                              <div className="text-[10px] text-slate-800 block font-bold mb-3 font-sans">
-                                                📍 مسار تتبع الشحنة المباشر (انقر على "تحديث حي للناقل" للربط الفوري بالخوادم):
-                                              </div>
-                                              
-                                              {/* Stepper pipeline visuals */}
-                                              <div className="relative pl-2 font-sans text-xs flex flex-col md:flex-row md:items-start justify-between gap-4 md:gap-2">
-                                                
-                                                {/* Step 1: Received */}
-                                                <div className="flex md:flex-col items-center text-right md:text-center flex-1 gap-2.5">
-                                                  <div className="h-6 w-6 rounded-full bg-emerald-500 text-white text-[10px] flex items-center justify-center font-bold">✓</div>
-                                                  <div>
-                                                    <div className="font-extrabold text-[#163A6E] text-[11px]">تم استلام ودفع الطلب</div>
-                                                    <span className="text-[9px] text-slate-400 block font-mono">خطوتنا الأولى</span>
-                                                  </div>
-                                                </div>
-
-                                                {/* Timeline separator line */}
-                                                <div className="hidden md:block h-0.5 bg-emerald-400 flex-1 mt-3"></div>
-
-                                                {/* Step 2: Waybill generated */}
-                                                <div className="flex md:flex-col items-center text-right md:text-center flex-1 gap-2.5">
-                                                  <div className="h-6 w-6 rounded-full bg-emerald-500 text-white text-[10px] flex items-center justify-center font-bold">✓</div>
-                                                  <div>
-                                                    <div className="font-extrabold text-[#163A6E] text-[11px]">توليد البوليصة الرسمية</div>
-                                                    <span className="text-[9px] text-slate-400 block font-mono">طقم التراسل جاهز</span>
-                                                  </div>
-                                                </div>
-
-                                                {/* Timeline separator line */}
-                                                <div className="hidden md:block h-0.5 bg-blue-300 flex-1 mt-3"></div>
-
-                                                {/* Step 3: Handed over */}
-                                                <div className="flex md:flex-col items-center text-right md:text-center flex-1 gap-2.5">
-                                                  <div className="h-6 w-6 rounded-full bg-blue-600 text-white text-[10px] flex items-center justify-center font-bold animate-pulse">🚚</div>
-                                                  <div>
-                                                    <div className="font-extrabold text-[#163A6E] text-[11px]">قيد التسليم للناقل اللوجستي</div>
-                                                    <span className="text-[9px] text-blue-600 font-bold block bg-blue-50 border border-blue-105 rounded px-1 max-w-fit mx-auto animate-pulse">جاري الاستدعاء ⏳</span>
-                                                  </div>
-                                                </div>
-
-                                                {/* Timeline separator line */}
-                                                <div className="hidden md:block h-0.5 bg-slate-200 flex-1 mt-3"></div>
-
-                                                {/* Step 4: Transit */}
-                                                <div className="flex md:flex-col items-center text-right md:text-center flex-1 gap-2.5">
-                                                  <div className="h-6 w-6 rounded-full bg-slate-200 text-slate-400 text-[10px] flex items-center justify-center font-bold">4</div>
-                                                  <div>
-                                                    <div className="font-semibold text-slate-450 text-[11px]">قيد الشحن والترانزيت</div>
-                                                    <span className="text-[9px] text-slate-400 block font-mono">في الطريق للمستودع</span>
-                                                  </div>
-                                                </div>
-
-                                                {/* Timeline separator line */}
-                                                <div className="hidden md:block h-0.5 bg-slate-200 flex-1 mt-3"></div>
-
-                                                {/* Step 5: Delivered */}
-                                                <div className="flex md:flex-col items-center text-right md:text-center flex-1 gap-2.5">
-                                                  <div className="h-6 w-6 rounded-full bg-slate-200 text-slate-400 text-[10px] flex items-center justify-center font-bold">5</div>
-                                                  <div>
-                                                    <div className="font-semibold text-slate-450 text-[11px]">تم التوصيل للعميل</div>
-                                                    <span className="text-[9px] text-slate-400 block font-mono">الانتهاء اللوجستي</span>
-                                                  </div>
-                                                </div>
-
-                                              </div>
-                                            </>
+                                            <span className="inline-flex items-center gap-1 text-[10px] font-black text-amber-800 border border-amber-150 bg-amber-50 rounded-lg px-2.5 py-1 animate-pulse">
+                                              <Clock className="h-3 w-3 text-amber-600" />
+                                              <span>قيد المراجعة والتدقيق والفرز المالي</span>
+                                            </span>
                                           )}
                                         </div>
 
-                                        {/* Download/Preview waybill file document in browser if uploaded */}
-                                        {order.waybillFile && (
-                                          <div className="border-t border-slate-200/50 pt-2.5 mt-2 flex justify-end">
-                                            <button
-                                              type="button"
-                                              onClick={() => setLightboxImgUrl(order.waybillFile || null)}
-                                              className="text-xs text-[#163A6E] hover:text-blue-900 font-black flex items-center gap-1.5 transition underline cursor-pointer"
-                                            >
-                                              📄 معاينة وتحميل مستند البوليصة بملفها المرفق (PDF/IMAGE)
-                                            </button>
+                                        {/* Admin custom feedback or notes if present */}
+                                        {order.adminNotes && (
+                                          <div className="text-[11px] text-slate-500 border-t border-slate-200/50 pt-1.5 mt-1">
+                                            <strong>💡 ملاحظات فريق التدقيق والفرز:</strong> {order.adminNotes}
                                           </div>
                                         )}
-
                                       </div>
-                                    ) : (
-                                      <div className="bg-amber-50/30 border border-amber-100 rounded-2xl p-4 text-xs font-sans text-slate-600 flex items-center gap-2">
-                                        <AlertCircle className="h-4 w-4 text-amber-600" />
-                                        <span>بمجرد التدقيق والموافقة البنكية، سيقوم الإداري برفع بوليصة شحن طردك ونشر رقم التتبع المعتمد فوراً لتتبعه ثانية بثانية.</span>
-                                      </div>
-                                    )}
 
-                                  </div>
-                                );
-                              })}
+                                      {/* DYNAMIC SHIPPED TRACKING MODULE */}
+                                      {order.status === 'confirmed' ? (
+                                        <div className="border border-emerald-100 rounded-2xl p-4 bg-emerald-50/10 space-y-3">
+                                          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-emerald-100/50 pb-2 gap-2 text-xs">
+                                            <div className="flex items-center gap-2">
+                                              <span className="font-bold text-slate-800 font-sans">بيانات التتبع اللوجستي المخصص:</span>
+                                              <span className="font-mono font-black text-blue-900 bg-white border border-slate-200 px-2 py-0.5 rounded shadow-xs select-all">
+                                                {order.waybillNumber || 'SG-WAY-NUMBER'}
+                                              </span>
+                                            </div>
+                                            
+                                            {/* Action Buttons for Shipped Package */}
+                                            <div className="flex gap-1.25">
+                                              {/* Copy Tracking code */}
+                                              <button
+                                                type="button"
+                                                onClick={() => {
+                                                  navigator.clipboard.writeText(order.waybillNumber || '');
+                                                  alert(`تم نسخ رقم البوليصة بنجاح: ${order.waybillNumber}`);
+                                                }}
+                                                className="bg-white hover:bg-slate-50 border p-1 rounded text-slate-655 transition flex items-center gap-1 text-[10px] font-sans font-bold cursor-pointer px-2"
+                                                title="نسخ رقم بوليصة الشحن الرسمية"
+                                              >
+                                                <Copy className="h-3 w-3" />
+                                                <span>نسخ</span>
+                                              </button>
+
+                                              {/* Live API tracking on demand */}
+                                              {order.waybillNumber && (
+                                                <button
+                                                  type="button"
+                                                  onClick={() => fetchOrderLiveTracking(order.id, order.carrier, order.waybillNumber!)}
+                                                  disabled={ordersLiveTracking[order.id]?.loading}
+                                                  className="bg-emerald-600 hover:bg-emerald-700 text-white p-1 rounded transition flex items-center gap-1 text-[10px] font-sans font-extrabold shadow-sm px-2.5 cursor-pointer disabled:opacity-50"
+                                                  title="الاستعلام الفوري المباشر عن حالة الطرد من شركة الشحن"
+                                                >
+                                                  {ordersLiveTracking[order.id]?.loading ? (
+                                                    <>
+                                                      <span className="animate-spin h-2.5 w-2.5 border-2 border-white border-t-transparent rounded-full inline-block"></span>
+                                                      <span>تحديث...</span>
+                                                    </>
+                                                  ) : (
+                                                    <>
+                                                      <span>📡 تحديث حي للناقل</span>
+                                                    </>
+                                                  )}
+                                                </button>
+                                              )}
+
+                                              {/* External Carrier Site Track */}
+                                              {order.waybillNumber && (
+                                                <a
+                                                  href={
+                                                    order.carrier.toLowerCase() === 'aramex'
+                                                      ? `https://www.aramex.com/ae/ar/track/results?shipmentNumber=${order.waybillNumber}`
+                                                      : order.carrier.toLowerCase() === 'fedex'
+                                                      ? `https://www.fedex.com/apps/fedextrack/?tracknumbers=${order.waybillNumber}`
+                                                      : `https://api.whatsapp.com/send?phone=${adminWhatsApp.replace(/[\s\+\-]/g, '')}&text=${encodeURIComponent(`مرحباً أود الاستعلام وتتبع شحنتي بوليصة رقم ${order.waybillNumber}`)}`
+                                                  }
+                                                  target="_blank"
+                                                  rel="noreferrer noopener"
+                                                  className="bg-[#163A6E] hover:bg-blue-800 text-white p-1 rounded transition flex items-center gap-1 text-[10px] font-sans font-extrabold shadow-sm px-2.5"
+                                                >
+                                                  <ExternalLink className="h-3 w-3" />
+                                                  <span>تتبع مباشر 🌐</span>
+                                                </a>
+                                              )}
+                                            </div>
+                                          </div>
+
+                                          {/* Horizontal Timeline / Live Timeline container */}
+                                          <div className="pt-2">
+                                            {ordersLiveTracking[order.id]?.data ? (
+                                              <div className="space-y-3 bg-white p-3.5 rounded-2xl border border-emerald-100/50">
+                                                <div className="flex flex-col sm:flex-row justify-between sm:items-center text-[10px] md:text-[11px] border-b pb-2 gap-2">
+                                                  <div className="text-slate-800 font-bold flex items-center gap-1 font-sans">
+                                                    <span>📡 تتبع حي متكامل عبر الناقل:</span>
+                                                    <span className="text-[10px] text-emerald-700 bg-emerald-50 border border-emerald-150 px-2 py-0.5 rounded font-black font-sans">
+                                                      {ordersLiveTracking[order.id].data.statusAr}
+                                                    </span>
+                                                  </div>
+                                                  <div className="text-[10px] font-sans font-extrabold text-slate-500 text-right">
+                                                    موعد التوصيل المتوقع: <span className="text-[#163A6E] font-black">{ordersLiveTracking[order.id].data.estimatedDelivery}</span>
+                                                  </div>
+                                                </div>
+
+                                                <div className="relative border-r border-slate-200 pr-5 mr-3 py-1 space-y-4">
+                                                  {ordersLiveTracking[order.id].data.checkpoints?.map((cp: any, idx: number) => {
+                                                    const isDelivered = cp.status === 'delivered';
+                                                    const isOut = cp.status === 'out_for_delivery';
+                                                    return (
+                                                      <div key={idx} className="relative text-right">
+                                                        <div className={`absolute -right-[23.5px] top-1.5 h-2.5 w-2.5 rounded-full border bg-white ${
+                                                          isDelivered ? 'border-emerald-500 bg-emerald-500' : isOut ? 'border-blue-500 bg-blue-500' : 'border-slate-300'
+                                                        }`} />
+                                                        <div className="space-y-0.5">
+                                                          <div className="flex flex-wrap items-center gap-2">
+                                                            <span className="text-[9px] font-mono font-bold text-slate-400 bg-slate-50 border px-1 rounded">
+                                                              {cp.date}
+                                                            </span>
+                                                            <span className="text-[10px] font-black text-[#163A6E] font-sans">
+                                                              📍 {cp.location}
+                                                            </span>
+                                                          </div>
+                                                          <p className="text-[11px] text-slate-600 font-medium font-sans">
+                                                            {cp.description}
+                                                          </p>
+                                                        </div>
+                                                      </div>
+                                                    );
+                                                  })}
+                                                </div>
+                                              </div>
+                                            ) : (
+                                              <>
+                                                <div className="text-[10px] text-slate-800 block font-bold mb-3 font-sans">
+                                                  📍 مسار تتبع الشحنة المباشر (انقر على "تحديث حي للناقل" للربط الفوري بالخوادم):
+                                                </div>
+                                                
+                                                {/* Stepper pipeline visuals */}
+                                                <div className="relative pl-2 font-sans text-xs flex flex-col md:flex-row md:items-start justify-between gap-4 md:gap-2">
+                                                  
+                                                  {/* Step 1: Received */}
+                                                  <div className="flex md:flex-col items-center text-right md:text-center flex-1 gap-2.5">
+                                                    <div className="h-6 w-6 rounded-full bg-emerald-500 text-white text-[10px] flex items-center justify-center font-bold">✓</div>
+                                                    <div>
+                                                      <div className="font-extrabold text-[#163A6E] text-[11px]">تم استلام ودفع الطلب</div>
+                                                      <span className="text-[9px] text-slate-440 block font-mono">خطوتنا الأولى</span>
+                                                    </div>
+                                                  </div>
+
+                                                  {/* Timeline separator line */}
+                                                  <div className="hidden md:block h-0.5 bg-emerald-400 flex-1 mt-3"></div>
+
+                                                  {/* Step 2: Waybill generated */}
+                                                  <div className="flex md:flex-col items-center text-right md:text-center flex-1 gap-2.5">
+                                                    <div className="h-6 w-6 rounded-full bg-emerald-500 text-white text-[10px] flex items-center justify-center font-bold">✓</div>
+                                                    <div>
+                                                      <div className="font-extrabold text-[#163A6E] text-[11px]">توليد البوليصة الرسمية</div>
+                                                      <span className="text-[9px] text-slate-440 block font-mono">طقم التراسل جاهز</span>
+                                                    </div>
+                                                  </div>
+
+                                                  {/* Timeline separator line */}
+                                                  <div className="hidden md:block h-0.5 bg-blue-300 flex-1 mt-3"></div>
+
+                                                  {/* Step 3: Handed over */}
+                                                  <div className="flex md:flex-col items-center text-right md:text-center flex-1 gap-2.5">
+                                                    <div className="h-6 w-6 rounded-full bg-blue-600 text-white text-[10px] flex items-center justify-center font-bold animate-pulse">🚚</div>
+                                                    <div>
+                                                      <div className="font-extrabold text-[#163A6E] text-[11px]">قيد التسليم للناقل اللوجستي</div>
+                                                      <span className="text-[9px] text-blue-600 font-bold block bg-blue-50 border border-blue-105 rounded px-1 max-w-fit mx-auto animate-pulse">جاري الاستدعاء ⏳</span>
+                                                    </div>
+                                                  </div>
+
+                                                  {/* Timeline separator line */}
+                                                  <div className="hidden md:block h-0.5 bg-slate-200 flex-1 mt-3"></div>
+
+                                                  {/* Step 4: Transit */}
+                                                  <div className="flex md:flex-col items-center text-right md:text-center flex-1 gap-2.5">
+                                                    <div className="h-6 w-6 rounded-full bg-slate-200 text-slate-400 text-[10px] flex items-center justify-center font-bold">4</div>
+                                                    <div>
+                                                      <div className="font-semibold text-slate-450 text-[11px]">قيد الشحن والترانزيت</div>
+                                                      <span className="text-[9px] text-slate-440 block font-mono">في الطريق للمستودع</span>
+                                                    </div>
+                                                  </div>
+
+                                                  {/* Timeline separator line */}
+                                                  <div className="hidden md:block h-0.5 bg-slate-200 flex-1 mt-3"></div>
+
+                                                  {/* Step 5: Delivered */}
+                                                  <div className="flex md:flex-col items-center text-right md:text-center flex-1 gap-2.5">
+                                                    <div className="h-6 w-6 rounded-full bg-slate-200 text-slate-400 text-[10px] flex items-center justify-center font-bold">5</div>
+                                                    <div>
+                                                      <div className="font-semibold text-slate-450 text-[11px]">تم التوصيل للعميل</div>
+                                                      <span className="text-[9px] text-slate-440 block font-mono">الانتهاء اللوجستي</span>
+                                                    </div>
+                                                  </div>
+
+                                                </div>
+                                              </>
+                                            )}
+                                          </div>
+
+                                          {/* Download/Preview waybill file document in browser if uploaded */}
+                                          {order.waybillFile && (
+                                            <div className="border-t border-slate-200/50 pt-2.5 mt-2 flex justify-end">
+                                              <button
+                                                type="button"
+                                                onClick={() => setLightboxImgUrl(order.waybillFile || null)}
+                                                className="text-xs text-[#163A6E] hover:text-blue-900 font-black flex items-center gap-1.5 transition underline cursor-pointer"
+                                              >
+                                                📄 معاينة وتحميل مستند البوليصة بملفها المرفق (PDF/IMAGE)
+                                              </button>
+                                            </div>
+                                          )}
+
+                                        </div>
+                                      ) : (
+                                        <div className="bg-amber-50/30 border border-amber-150 rounded-2xl p-4 text-xs font-sans text-slate-600 flex items-center gap-2">
+                                          <AlertCircle className="h-4 w-4 text-amber-600" />
+                                          <span>بمجرد التدقيق والموافقة البنكية، سيقوم الإداري برفع بوليصة شحن طردك ونشر رقم التتبع المعتمد فوراً لتتبعه ثانية بثانية.</span>
+                                        </div>
+                                      )}
+
+                                    </div>
+                                  );
+                                })
+                              )}
                             </div>
-                          );
-                        })()}
+                          );})()}
                         
                       </div>
                     )}
@@ -4795,6 +4537,199 @@ export default function App() {
         globalCouponsList={couponsList}
         setGlobalCouponsList={setCouponsList}
       />
+
+      {/* 🧾 In-App Tax Invoice Modal */}
+      {invoiceOrder && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-905/60 backdrop-blur-sm shadow-2xl overflow-y-auto" onClick={() => setInvoiceOrder(null)}>
+          <style>{`
+            @media print {
+              body > *:not(#print-invoice-root) {
+                display: none !important;
+              }
+              #print-invoice-root {
+                position: fixed;
+                inset: 0;
+                background: white !important;
+                z-index: 99999;
+                overflow: visible !important;
+                padding: 0 !important;
+                margin: 0 !important;
+              }
+              .no-print {
+                display: none !important;
+              }
+            }
+          `}</style>
+          <div 
+            id="print-invoice-root"
+            className="relative max-w-2xl w-full rounded-3xl overflow-hidden bg-white shadow-2xl border border-slate-200 p-6 md:p-8 space-y-6 text-right" 
+            dir="rtl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Action buttons (no-print) */}
+            <div className="no-print flex justify-between items-center border-b pb-4">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="rounded-xl bg-[#163A6E] hover:bg-slate-800 text-white font-black px-4 py-2 text-xs shadow-md transition flex items-center gap-1.5 cursor-pointer font-sans"
+                >
+                  <span>🖨️ طباعة الفاتورة</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const csvContent = "data:text/csv;charset=utf-8,\uFEFF" 
+                      + "رقم الطلب,التاريخ,الناقل,المستلم,من,إلى,السعر\n"
+                      + `${invoiceOrder.id},${invoiceOrder.createdAt},${invoiceOrder.carrier},${invoiceOrder.recipientName},${invoiceOrder.fromCountry},${invoiceOrder.toCountry},${invoiceOrder.price}`;
+                    const encodedUri = encodeURI(csvContent);
+                    const link = document.createElement("a");
+                    link.setAttribute("href", encodedUri);
+                    link.setAttribute("download", `فاتورة_${invoiceOrder.id}.csv`);
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                  }}
+                  className="rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-850 font-black px-3 py-2 text-xs transition flex items-center gap-1 cursor-pointer font-sans"
+                >
+                  <span>📥 تصدير CSV</span>
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => setInvoiceOrder(null)}
+                className="text-slate-400 hover:text-slate-600 font-extrabold text-xs p-1 hover:bg-slate-50 rounded-lg cursor-pointer transition"
+              >
+                إغلاق ✕
+              </button>
+            </div>
+
+            {/* Print Header */}
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-dashed pb-6">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2 bg-[#163A6E] text-white px-3 py-1.5 rounded-xl max-w-fit font-black font-sans text-sm">
+                  <span>⚓</span>
+                  <span>شِب قيت لوجستيكس</span>
+                </div>
+                <p className="text-[10px] text-slate-400 font-bold">بوابة مقارنة الأسعار وحجز الشحنات الدولية والمحلية</p>
+                <p className="text-[10px] text-slate-400 font-mono">الرقم الضريبي م ر: 310129382900003</p>
+              </div>
+
+              {/* Simulated QR Code & Tax Label */}
+              <div className="flex items-center gap-3 bg-slate-50 p-2.5 rounded-2xl border border-slate-150">
+                <div className="text-right space-y-0.5">
+                  <h4 className="text-[10px] font-black text-[#163A6E] font-sans">فاتورة ضريبية مبسطة</h4>
+                  <p className="text-[9px] text-slate-450 font-medium font-sans">مطابقة لهيئة الزكاة والضريبة والجمارك</p>
+                  <p className="text-[9px] font-mono text-slate-500 font-bold">الريد: {invoiceOrder.id}</p>
+                </div>
+                {/* Visual custom QR box */}
+                <div className="w-14 h-14 bg-white p-1 border rounded-lg flex flex-col justify-between">
+                  <div className="grid grid-cols-4 gap-0.5 h-full w-full">
+                    {[1, 1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 1, 1, 0, 0, 1].map((val, i) => (
+                      <div key={i} className={`rounded-[1px] ${val ? 'bg-slate-900' : 'bg-transparent'}`} />
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Invoice Meta */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 bg-slate-50 p-4 rounded-2xl border text-xs text-right font-sans">
+              <div>
+                <span className="text-slate-400 font-bold block text-[10px]">رقم الفاتورة:</span>
+                <span className="font-mono font-black text-slate-800">{invoiceOrder.id?.replace('SG-ORD-', 'INV-')}</span>
+              </div>
+              <div>
+                <span className="text-slate-400 font-bold block text-[10px]">تاريخ الإصدار:</span>
+                <span className="font-mono font-medium text-slate-850">
+                  {invoiceOrder.createdAt ? new Date(invoiceOrder.createdAt).toLocaleDateString('ar-SA') : '-'}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-400 font-bold block text-[10px]">حالة السداد:</span>
+                <span className="bg-emerald-105 text-emerald-800 text-[9px] font-black px-1.5 py-0.5 rounded border border-emerald-200">مدفوع ✓</span>
+              </div>
+              <div>
+                <span className="text-slate-400 font-bold block text-[10px]">شركة النقل:</span>
+                <span className="uppercase text-blue-900 font-black">{invoiceOrder.carrier}</span>
+              </div>
+            </div>
+
+            {/* Address Physical Ledger */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 leading-relaxed text-xs">
+              <div className="border rounded-2xl p-4 bg-slate-50/30 space-y-2">
+                <h4 className="font-black text-slate-800 border-b pb-1">👤 بيانات المستلم (To):</h4>
+                <div className="space-y-1 font-sans">
+                  <div><strong>الاسم:</strong> {invoiceOrder.recipientName}</div>
+                  <div><strong>الجوال:</strong> {invoiceOrder.recipientPhone}</div>
+                  <div><strong>الدولة:</strong> {invoiceOrder.toCountry}</div>
+                  <p className="text-slate-500 font-medium bg-white p-2 rounded-lg border text-[11px] mt-1 pr-1.5 border-slate-100 leading-relaxed">
+                    <strong>تفاصيل الوجهة:</strong> {invoiceOrder.recipientAddress}
+                  </p>
+                </div>
+              </div>
+
+              <div className="border rounded-2xl p-4 bg-slate-50/30 space-y-2">
+                <h4 className="font-black text-slate-800 border-b pb-1">📦 تفاصيل الشحنة (Cargo):</h4>
+                <div className="space-y-1 font-sans">
+                  <div><strong>محتوى الطرد:</strong> {invoiceOrder.shipmentContent || 'بضائع لوجستية عامة'}</div>
+                  <div><strong>الوزن الإجمالي:</strong> {invoiceOrder.weight} كجم</div>
+                  <div><strong>مسار الشحن:</strong> {invoiceOrder.fromCountry} ⇄ {invoiceOrder.toCountry}</div>
+                  <div><strong>رقم البوليصة:</strong> <span className="font-mono font-black text-blue-900 uppercase text-[11px] bg-blue-50 px-1 py-0.5 rounded">{invoiceOrder.waybillNumber || ' SG-WAYBILL'}</span></div>
+                </div>
+              </div>
+            </div>
+
+            {/* Tables Breakdown */}
+            <div className="border rounded-3xl overflow-hidden font-sans">
+              <table className="w-full text-right text-xs">
+                <thead>
+                  <tr className="bg-slate-50 text-slate-700 font-black border-b">
+                    <th className="p-3">وصف العملية اللوجستية</th>
+                    <th className="p-3 text-center">الكمية</th>
+                    <th className="p-3 text-left">المبلغ</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y text-slate-650">
+                  <tr>
+                    <td className="p-3">
+                      <strong>رسوم الشحن الأساسية وتوليد البوليصة اللوجستية</strong>
+                      <span className="block text-[10px] text-slate-400 mt-0.5">الناقل: {invoiceOrder.carrier.toUpperCase()} | الوزن المعتمد: {invoiceOrder.weight} كجم</span>
+                    </td>
+                    <td className="p-3 text-center font-mono">1</td>
+                    <td className="p-3 text-left font-mono">{(invoiceOrder.price / 1.15).toFixed(2)} ر.س</td>
+                  </tr>
+                  <tr className="bg-slate-50/30 font-bold text-slate-800">
+                    <td className="p-3" colSpan={2}>المجموع الفرعي (غير شامل الضريبة):</td>
+                    <td className="p-3 text-left font-mono">{(invoiceOrder.price / 1.15).toFixed(2)} ر.س</td>
+                  </tr>
+                  <tr className="bg-slate-50/30 font-bold text-slate-600">
+                    <td className="p-3" colSpan={2}>ضريبة القيمة المضافة (15%):</td>
+                    <td className="p-3 text-left font-mono">{(invoiceOrder.price * 0.15 / 1.15).toFixed(2)} ر.س</td>
+                  </tr>
+                  <tr className="bg-[#163A6E] text-white font-black text-sm">
+                    <td className="p-3" colSpan={2}>الإجمالي النهائي المستحق والمدفوع:</td>
+                    <td className="p-3 text-left font-mono">{(invoiceOrder.price).toFixed(2)} ر.س</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            {/* Footer stamp */}
+            <div className="flex justify-between items-center bg-slate-50 p-4 rounded-3xl border border-slate-150">
+              <div className="space-y-1">
+                <span className="text-[10px] font-black text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-lg inline-block">حالة الدفع: مدفوع بالكامل إلكترونياً</span>
+                <p className="text-[9px] text-slate-450 font-sans leading-none font-medium text-right">فاتورة معتمدة صادرة آلياً من منصة شِب قيت الموحدة لخدمات الشحن السريع بالشرق الأوسط.</p>
+              </div>
+              <div className="relative w-16 h-16 rounded-full border-2 border-emerald-600/40 flex items-center justify-center p-1 text-center select-none rotate-12">
+                <span className="text-[7.5px] font-bold text-emerald-600/80 uppercase font-sans tracking-tighter">
+                  SHIPGATE<br />PAID<br />مدفوع 
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Lightbox Overlay */}
       {lightboxImgUrl && (
