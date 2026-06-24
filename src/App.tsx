@@ -542,22 +542,41 @@ export default function App() {
     }
     
     // Queue execution
-    saveTimeoutRef.current = setTimeout(() => {
+    saveTimeoutRef.current = setTimeout(async () => {
       const payload = { ...pendingUpdatesRef.current };
       pendingUpdatesRef.current = {}; // Clear buffer
       saveTimeoutRef.current = null;
 
+      const keysCount = Object.keys(payload).length;
+      if (keysCount === 0) return;
+
+      // 1. Dual-sync to Firestore for real-time client-to-client snapshot propagation
       if (clientDbRef.current && !isFirestoreQuotaExceeded) {
         const clientDb = clientDbRef.current;
-        Object.keys(payload).forEach(async (pKey) => {
-          const pVal = payload[pKey];
-          try {
-            await setDoc(doc(clientDb, 'config', 'sharedStore'), { [pKey]: pVal }, { merge: true });
-            console.log(`[Firestore Sync] Successfully synced property [${pKey}] to config/sharedStore`);
-          } catch (err: any) {
-            console.error(`[Firestore Save Error] Key [${pKey}] write failed to sharedStore:`, err);
-          }
+        try {
+          await setDoc(doc(clientDb, 'config', 'sharedStore'), payload, { merge: true });
+          console.log(`[Firestore Sync] Successfully bulk-synced ${keysCount} properties to sharedStore:`, Object.keys(payload));
+        } catch (err: any) {
+          console.error(`[Firestore Save Error] Bulk write failed to sharedStore:`, err);
+        }
+      }
+
+      // 2. Dual-sync to Express server API to immediately persist changes in data-store.json (crucial for multi-device/fresh mounts)
+      try {
+        const res = await fetch('/api/data', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(payload),
         });
+        if (!res.ok) {
+          throw new Error(`HTTP error ${res.status}`);
+        }
+        const result = await res.json();
+        console.log(`[Express Sync] Successfully persisted ${keysCount} properties on Express server:`, result);
+      } catch (err: any) {
+        console.warn(`[Express Sync Error] Failed to persist properties to Express backend:`, err);
       }
     }, 350); // 350ms buffer time
   };
