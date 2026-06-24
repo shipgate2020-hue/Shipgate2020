@@ -75,6 +75,7 @@ export default function AuthModal({
     } catch (e) {}
     
     return emailLower === 'shipgate2020@gmail.com' ||
+           emailLower === 'mazenphone@gmail.com' ||
            emailLower === adminEmail.toLowerCase() ||
            assistants.map((a: string) => a.toLowerCase()).includes(emailLower);
   };

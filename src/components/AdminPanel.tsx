@@ -435,6 +435,31 @@ export default function AdminPanel({
   // Search filter for users list
   const [userSearchText, setUserSearchText] = useState('');
 
+  // Search query to filter admin tabs/sections dynamically and interactively
+  const [tabSearchQuery, setTabSearchQuery] = useState('');
+
+  const allTabsList = [
+    { id: 'orders', label: 'طلبات الشحن والتحصيل', keywords: ['طلبات', 'شحن', 'تحصيل', 'orders', 'shipments', 'requests', 'دخول', 'فوري', 'دفع'] },
+    { id: 'shipments', label: 'سجل استعلامات التتبع', keywords: ['سجل', 'استعلام', 'تتبع', 'tacking', 'history', 'بوليصة', 'بوليصات'] },
+    { id: 'rates', label: 'تسعير شركات الشحن (CSV)', keywords: ['تسعير', 'شركات', 'csv', 'rates', 'pricing', 'excel', 'أسعار'] },
+    { id: 'zones', label: 'زونات وأوزان الدول', keywords: ['زونات', 'أوزان', 'دول', 'مناطق', 'weights', 'zones', 'countries'] },
+    { id: 'margins', label: 'هوامش الأرباح الإضافية', keywords: ['أرباح', 'هوامش', 'زيادة', 'margins', 'profits', 'markups'] },
+    { id: 'carriers', label: 'شركات الشحن والشركاء', keywords: ['شركات', 'شركاء', 'ناقلين', 'carriers', 'shipping'] },
+    { id: 'oto-settings', label: 'إعدادات تكامل OTO Gateway', keywords: ['ربط', 'أوتو', 'oto', 'integration', 'gateway'] },
+    { id: 'users', label: 'إدارة الحسابات والعملاء', keywords: ['عملاء', 'مستخدمين', 'حسابات', 'users', 'customers', 'clients'] },
+    { id: 'coupons', label: 'كوبونات وأكواد الخصم', keywords: ['كوبونات', 'أكواد', 'خصم', 'ترويج', 'coupons', 'discounts', 'promo'] },
+    { id: 'display-settings', label: 'تخصيص مظهر الموقع والواجهة', keywords: ['مظهر', 'نصوص', 'واجهة', 'شعار', 'تصميم', 'display', 'settings', 'texts', 'look'] },
+    { id: 'payments', label: 'خيارات الدفع والنسخ الاحتياطي', keywords: ['دفع', 'حسابات', 'بنكية', 'بنك', 'نسخة', 'احتياطي', 'payments', 'bank', 'backup', 'transfer'] }
+  ];
+
+  const shouldShowTab = (tabId: string) => {
+    if (!tabSearchQuery.trim()) return true;
+    const tabObj = allTabsList.find(t => t.id === tabId);
+    if (!tabObj) return false;
+    const q = tabSearchQuery.toLowerCase();
+    return tabObj.label.toLowerCase().includes(q) || tabObj.keywords.some(k => k.toLowerCase().includes(q));
+  };
+
   // ================= ADMIN SECURITY & ASSISTANT DELEGATES STATES =================
   const [showAdminSettingsWorkspace, setShowAdminSettingsWorkspace] = useState(true);
   
@@ -1518,175 +1543,730 @@ export default function AdminPanel({
         </div>
       </div>
 
-      <div className="border-b border-slate-100/60 pb-4 mb-6">
-        {/* Tab Selection */}
-        <div className="flex flex-wrap gap-1.5 rounded-xl bg-slate-50 p-1.5 border border-slate-100/60 w-full lg:w-auto">
-          <button
-            id="tab-carriers-btn"
-            type="button"
-            onClick={() => {
-              setActiveTab('carriers');
-              setUploadStatus(null);
-            }}
-            className={`rounded-lg px-4 py-1.5 text-xs font-black leading-normal transition-all duration-200 border flex items-center gap-1.5 ${
-              activeTab === 'carriers'
-                ? 'bg-[#163A6E] text-white border-[#163A6E] shadow-sm'
-                : 'text-indigo-900 bg-indigo-50/70 hover:bg-indigo-100 border-indigo-200/50'
-            }`}
-          >
-            <span>🚚 شركات الشحن والشركاء ({carriers.filter(c => c.id !== 'oto').length})</span>
-          </button>
+      {/* ================= NEW UNIFIED HORIZONTAL TOP NAVIGATION HUB ================= */}
+      <div className="bg-slate-50 border border-slate-200/70 rounded-2xl p-5 mb-6 space-y-5" dir="rtl">
+        {/* Search & Header Row */}
+        <div className="flex flex-col md:flex-row justify-between items-stretch md:items-center gap-4">
+          <div className="flex items-center gap-2.5">
+            <div className="bg-gradient-to-tr from-blue-700 to-[#163A6E] text-white rounded-xl p-2.5 shadow-md">
+              <Database className="h-5 w-5 animate-pulse" />
+            </div>
+            <div>
+              <h3 className="text-sm font-black text-slate-800">أقسام لوحة التحكم والـ CMS</h3>
+              <p className="text-[10px] text-slate-400 font-bold">حدد القسم المطلوب أو ابحث بكلمات مفتاحية للوصول السريع</p>
+            </div>
+          </div>
 
-          <button
-            id="tab-zones-btn"
-            type="button"
-            onClick={() => {
-              setActiveTab('zones');
-              setUploadStatus(null);
-            }}
-            className={`rounded-lg px-4 py-1.5 text-xs font-bold leading-normal transition-all duration-200 ${
-              activeTab === 'zones'
-                ? 'bg-white text-indigo-700 shadow-sm'
-                : 'text-slate-500 hover:text-slate-850'
-            }`}
-          >
-            حساب زونات وأوزان الدول
-          </button>
-          
-          <button
-            id="tab-orders-btn"
-            type="button"
-            onClick={() => {
-              setActiveTab('orders');
-              setUploadStatus(null);
-            }}
-            className={`rounded-lg px-4 py-1.5 text-xs font-bold leading-normal transition-all duration-200 relative ${
-              activeTab === 'orders'
-                ? 'bg-white text-[#163A6E] shadow-sm'
-                : 'text-slate-500 hover:text-slate-850'
-            }`}
-          >
-            طلبات الشحنات والتحصيل ({orders.length})
-            {orders.filter(o => o.status === 'pending').length > 0 && (
-              <span className="absolute -top-1 -left-1 h-2 w-2 rounded-full bg-red-500 animate-ping" />
+          {/* Interactive Search Bar */}
+          <div className="relative flex-1 max-w-md">
+            <input
+              type="text"
+              placeholder="ابحث عن أقسام (مثال: أسعار، تتبع، عملاء، كوبونات)..."
+              value={tabSearchQuery}
+              onChange={(e) => setTabSearchQuery(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-white py-2 pr-9 pl-8 text-xs font-bold text-slate-700 placeholder-slate-400 focus:border-[#163A6E] focus:outline-none focus:ring-1 focus:ring-[#163A6E] transition shadow-xs"
+              dir="rtl"
+            />
+            <Search className="absolute right-3 top-2.5 h-4 w-4 text-slate-400" />
+            {tabSearchQuery && (
+              <button
+                type="button"
+                onClick={() => setTabSearchQuery('')}
+                className="absolute left-3 top-2.5 text-slate-400 hover:text-slate-600 transition"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
             )}
-          </button>
+          </div>
+        </div>
 
-          <button
-            id="tab-shipments-btn"
-            type="button"
-            onClick={() => {
-              setActiveTab('shipments');
-              setUploadStatus(null);
-            }}
-            className={`rounded-lg px-4 py-1.5 text-xs font-bold leading-normal transition-all duration-200 ${
-              activeTab === 'shipments'
-                ? 'bg-white text-slate-800 shadow-sm'
-                : 'text-slate-500 hover:text-slate-850'
-            }`}
-          >
-            سجل الاستعلامات ({savedShipments.length})
-          </button>
+        {/* Grouped Visual Navigation Hub Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          
+          {/* Group 1: الطلبات والمعاملات */}
+          {(shouldShowTab('orders') || shouldShowTab('shipments')) && (
+            <div className="bg-white p-4 rounded-xl border border-slate-100 shadow-xs flex flex-col justify-between space-y-3 hover:border-blue-200 transition duration-200">
+              <span className="block text-[10px] text-[#163A6E] bg-blue-50/70 border border-blue-100/50 px-2 py-0.5 rounded-lg font-extrabold w-max">
+                📦 العمليات والطلبات
+              </span>
+              <div className="space-y-1.5 flex-1 flex flex-col justify-end">
+                {shouldShowTab('orders') && (
+                  <button
+                    id="tab-orders-btn"
+                    type="button"
+                    onClick={() => { setActiveTab('orders'); setUploadStatus(null); }}
+                    className={`w-full text-right rounded-lg px-2.5 py-1.5 text-xs font-bold flex items-center justify-between transition cursor-pointer ${
+                      activeTab === 'orders'
+                        ? 'bg-[#163A6E] text-white shadow-sm font-black'
+                        : 'text-slate-600 bg-slate-50/50 hover:bg-slate-100 border border-slate-150/40'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <FileText className="h-3.5 w-3.5 shrink-0" />
+                      <span>طلبات الشحن والتحصيل</span>
+                    </div>
+                    {orders.length > 0 && (
+                      <span className={`rounded-md px-1.5 py-0.5 text-[8px] font-sans font-black ${activeTab === 'orders' ? 'bg-white text-[#163A6E]' : 'bg-slate-200 text-slate-700'}`}>
+                        {orders.length}
+                      </span>
+                    )}
+                  </button>
+                )}
 
-          <button
-            id="tab-margins-btn"
-            type="button"
-            onClick={() => {
-              setActiveTab('margins');
-              setUploadStatus(null);
-            }}
-            className={`rounded-lg px-4 py-1.5 text-xs font-bold leading-normal transition-all duration-200 border ${
-              activeTab === 'margins'
-                ? 'bg-white text-sky-700 border-sky-150 shadow-sm'
-                : 'text-slate-500 hover:text-slate-855 border-transparent'
-            }`}
-          >
-            📈 هوامش الأرباح المضافة ({profitMargin}%)
-          </button>
+                {shouldShowTab('shipments') && (
+                  <button
+                    id="tab-shipments-btn"
+                    type="button"
+                    onClick={() => { setActiveTab('shipments'); setUploadStatus(null); }}
+                    className={`w-full text-right rounded-lg px-2.5 py-1.5 text-xs font-bold flex items-center justify-between transition cursor-pointer ${
+                      activeTab === 'shipments'
+                        ? 'bg-[#163A6E] text-white shadow-sm font-black'
+                        : 'text-slate-600 bg-slate-50/50 hover:bg-slate-100 border border-slate-150/40'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <History className="h-3.5 w-3.5 shrink-0" />
+                      <span>سجل استعلامات التتبع</span>
+                    </div>
+                    {savedShipments.length > 0 && (
+                      <span className={`rounded-md px-1.5 py-0.5 text-[8px] font-sans font-black ${activeTab === 'shipments' ? 'bg-white text-[#163A6E]' : 'bg-slate-200 text-slate-700'}`}>
+                        {savedShipments.length}
+                      </span>
+                    )}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
 
-          <button
-            id="tab-users-btn"
-            type="button"
-            onClick={() => {
-              setActiveTab('users');
-              setUploadStatus(null);
-            }}
-            className={`rounded-lg px-4 py-1.5 text-xs font-bold leading-normal transition-all duration-205 ${
-              activeTab === 'users'
-                ? 'bg-white text-emerald-700 shadow-sm'
-                : 'text-slate-500 hover:text-slate-850'
-            }`}
-          >
-            إدارة الحسابات والعملاء ({userAccounts.length})
-          </button>
+          {/* Group 2: التسعير والتكاليف */}
+          {(shouldShowTab('rates') || shouldShowTab('zones') || shouldShowTab('margins')) && (
+            <div className="bg-white p-4 rounded-xl border border-slate-100 shadow-xs flex flex-col justify-between space-y-3 hover:border-emerald-200 transition duration-200">
+              <span className="block text-[10px] text-emerald-700 bg-emerald-50/70 border border-emerald-100/50 px-2 py-0.5 rounded-lg font-extrabold w-max">
+                💰 التسعير وتكاليف الشحن
+              </span>
+              <div className="space-y-1.5 flex-1 flex flex-col justify-end">
+                {shouldShowTab('rates') && (
+                  <button
+                    id="tab-rates-btn"
+                    type="button"
+                    onClick={() => { setActiveTab('rates'); setUploadStatus(null); }}
+                    className={`w-full text-right rounded-lg px-2.5 py-1.5 text-xs font-bold flex items-center justify-between transition cursor-pointer ${
+                      activeTab === 'rates'
+                        ? 'bg-[#163A6E] text-white shadow-sm font-black'
+                        : 'text-slate-600 bg-slate-50/50 hover:bg-slate-100 border border-slate-150/40'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <FileSpreadsheet className="h-3.5 w-3.5 shrink-0" />
+                      <span>تسعير شركات الشحن (CSV)</span>
+                    </div>
+                    <span className="bg-emerald-100 text-emerald-800 text-[8px] px-1 rounded font-bold">نشط</span>
+                  </button>
+                )}
 
-          <button
-            id="tab-payments-btn"
-            type="button"
-            onClick={() => {
-              setActiveTab('payments');
-              setUploadStatus(null);
-            }}
-            className={`rounded-lg px-4 py-1.5 text-xs font-bold leading-normal transition-all duration-200 ${
-              activeTab === 'payments'
-                ? 'bg-white text-amber-700 shadow-sm'
-                : 'text-slate-500 hover:text-slate-850'
-            }`}
-          >
-            إعدادات الدفع والنسخ الاحتياطي ☁️
-          </button>
+                {shouldShowTab('zones') && (
+                  <button
+                    id="tab-zones-btn"
+                    type="button"
+                    onClick={() => { setActiveTab('zones'); setUploadStatus(null); }}
+                    className={`w-full text-right rounded-lg px-2.5 py-1.5 text-xs font-bold flex items-center justify-between transition cursor-pointer ${
+                      activeTab === 'zones'
+                        ? 'bg-[#163A6E] text-white shadow-sm font-black'
+                        : 'text-slate-600 bg-slate-50/50 hover:bg-slate-100 border border-slate-150/40'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <Scale className="h-3.5 w-3.5 shrink-0" />
+                      <span>زونات وأوزان الدول</span>
+                    </div>
+                  </button>
+                )}
 
-          <button
-            id="tab-coupons-btn"
-            type="button"
-            onClick={() => {
-              setActiveTab('coupons');
-              setUploadStatus(null);
-            }}
-            className={`rounded-lg px-4 py-1.5 text-xs font-bold leading-normal transition-all duration-200 ${
-              activeTab === 'coupons'
-                ? 'bg-white text-teal-800 shadow-sm border border-teal-100/50'
-                : 'text-slate-500 hover:text-slate-850'
-            }`}
-          >
-            🎟️ كوبونات وأكواد الخصم ({couponsList.length})
-          </button>
+                {shouldShowTab('margins') && (
+                  <button
+                    id="tab-margins-btn"
+                    type="button"
+                    onClick={() => { setActiveTab('margins'); setUploadStatus(null); }}
+                    className={`w-full text-right rounded-lg px-2.5 py-1.5 text-xs font-bold flex items-center justify-between transition cursor-pointer ${
+                      activeTab === 'margins'
+                        ? 'bg-[#163A6E] text-white shadow-sm font-black'
+                        : 'text-slate-600 bg-slate-50/50 hover:bg-slate-100 border border-slate-150/40'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <TrendingUp className="h-3.5 w-3.5 shrink-0" />
+                      <span>هوامش الأرباح الإضافية</span>
+                    </div>
+                    <span className={`text-[8px] font-sans font-black ${activeTab === 'margins' ? 'text-blue-100' : 'text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded-full'}`}>
+                      +{profitMargin}%
+                    </span>
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
 
-          <button
-            id="tab-oto-settings-btn"
-            type="button"
-            onClick={() => {
-              setActiveTab('oto-settings');
-              setUploadStatus(null);
-            }}
-            className={`rounded-lg px-4 py-1.5 text-xs font-black leading-normal transition-all duration-200 border flex items-center gap-1.5 ${
-              activeTab === 'oto-settings'
-                ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
-                : 'text-rose-900 bg-rose-50 hover:bg-rose-100 border-rose-200'
-            }`}
-          >
-            ⚙️ إعدادات تكامُل OTO {otoEnabled ? '⚡ (مفعّل)' : '❌ (معطّل)'}
-          </button>
+          {/* Group 3: الشركاء والعملاء */}
+          {(shouldShowTab('carriers') || shouldShowTab('users') || shouldShowTab('coupons')) && (
+            <div className="bg-white p-4 rounded-xl border border-slate-100 shadow-xs flex flex-col justify-between space-y-3 hover:border-indigo-200 transition duration-200">
+              <span className="block text-[10px] text-indigo-700 bg-indigo-50/70 border border-indigo-100/50 px-2 py-0.5 rounded-lg font-extrabold w-max">
+                🤝 الناقلون والعملاء
+              </span>
+              <div className="space-y-1.5 flex-1 flex flex-col justify-end">
+                {shouldShowTab('carriers') && (
+                  <button
+                    id="tab-carriers-btn"
+                    type="button"
+                    onClick={() => { setActiveTab('carriers'); setUploadStatus(null); }}
+                    className={`w-full text-right rounded-lg px-2.5 py-1.5 text-xs font-bold flex items-center justify-between transition cursor-pointer ${
+                      activeTab === 'carriers'
+                        ? 'bg-[#163A6E] text-white shadow-sm font-black'
+                        : 'text-slate-600 bg-slate-50/50 hover:bg-slate-100 border border-slate-150/40'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <Truck className="h-3.5 w-3.5 shrink-0" />
+                      <span>شركات الشحن والشركاء</span>
+                    </div>
+                    <span className={`rounded-md px-1.5 py-0.5 text-[8px] font-sans font-black ${activeTab === 'carriers' ? 'bg-white text-blue-600' : 'bg-slate-200 text-slate-700'}`}>
+                      {carriers.filter(c => c.id !== 'oto').length}
+                    </span>
+                  </button>
+                )}
 
-          <button
-            id="tab-display-settings-btn"
-            type="button"
-            onClick={() => {
-              setActiveTab('display-settings');
-              setUploadStatus(null);
-            }}
-            className={`rounded-lg px-4 py-1.5 text-xs font-black leading-normal transition-all duration-200 border flex items-center gap-1.5 ${
-              activeTab === 'display-settings'
-                ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm animate-pulse'
-                : 'text-indigo-900 bg-indigo-50/70 hover:bg-indigo-100 border-indigo-200/50'
-            }`}
-          >
-            🎨 إعدادات عرض الموقع
-          </button>
+                {shouldShowTab('users') && (
+                  <button
+                    id="tab-users-btn"
+                    type="button"
+                    onClick={() => { setActiveTab('users'); setUploadStatus(null); }}
+                    className={`w-full text-right rounded-lg px-2.5 py-1.5 text-xs font-bold flex items-center justify-between transition cursor-pointer ${
+                      activeTab === 'users'
+                        ? 'bg-[#163A6E] text-white shadow-sm font-black'
+                        : 'text-slate-600 bg-slate-50/50 hover:bg-slate-100 border border-slate-150/40'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <Globe className="h-3.5 w-3.5 shrink-0" />
+                      <span>إدارة الحسابات والعملاء</span>
+                    </div>
+                    <span className={`rounded-md px-1.5 py-0.5 text-[8px] font-sans font-black ${activeTab === 'users' ? 'bg-white text-blue-600' : 'bg-slate-200 text-slate-700'}`}>
+                      {userAccounts.length}
+                    </span>
+                  </button>
+                )}
+
+                {shouldShowTab('coupons') && (
+                  <button
+                    id="tab-coupons-btn"
+                    type="button"
+                    onClick={() => { setActiveTab('coupons'); setUploadStatus(null); }}
+                    className={`w-full text-right rounded-lg px-2.5 py-1.5 text-xs font-bold flex items-center justify-between transition cursor-pointer ${
+                      activeTab === 'coupons'
+                        ? 'bg-[#163A6E] text-white shadow-sm font-black'
+                        : 'text-slate-600 bg-slate-50/50 hover:bg-slate-100 border border-slate-150/40'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <Ticket className="h-3.5 w-3.5 shrink-0" />
+                      <span>كوبونات وأكواد الخصم</span>
+                    </div>
+                    <span className={`rounded-md px-1.5 py-0.5 text-[8px] font-sans font-black ${activeTab === 'coupons' ? 'bg-white text-blue-600' : 'bg-slate-200 text-slate-700'}`}>
+                      {couponsList.length}
+                    </span>
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Group 4: البوابات والإعدادات */}
+          {(shouldShowTab('oto-settings') || shouldShowTab('display-settings') || shouldShowTab('payments')) && (
+            <div className="bg-white p-4 rounded-xl border border-slate-100 shadow-xs flex flex-col justify-between space-y-3 hover:border-amber-200 transition duration-200">
+              <span className="block text-[10px] text-amber-700 bg-amber-50/70 border border-amber-100/50 px-2 py-0.5 rounded-lg font-extrabold w-max">
+                ⚙️ مظهر وإعدادات المنصة
+              </span>
+              <div className="space-y-1.5 flex-1 flex flex-col justify-end">
+                {shouldShowTab('oto-settings') && (
+                  <button
+                    id="tab-oto-settings-btn"
+                    type="button"
+                    onClick={() => { setActiveTab('oto-settings'); setUploadStatus(null); }}
+                    className={`w-full text-right rounded-lg px-2.5 py-1.5 text-xs font-bold flex items-center justify-between transition cursor-pointer ${
+                      activeTab === 'oto-settings'
+                        ? 'bg-rose-600 text-white shadow-sm font-black'
+                        : 'text-slate-600 bg-slate-50/50 hover:bg-slate-100 border border-slate-150/40'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <Power className="h-3.5 w-3.5 shrink-0" />
+                      <span>بوابة الربط مع أوتو OTO</span>
+                    </div>
+                    <span className={`text-[7px] font-sans font-black px-1.5 py-0.5 rounded-md ${activeTab === 'oto-settings' ? 'bg-white text-rose-700' : otoEnabled ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-150 text-slate-500'}`}>
+                      {otoEnabled ? 'نشط' : 'معطل'}
+                    </span>
+                  </button>
+                )}
+
+                {shouldShowTab('display-settings') && (
+                  <button
+                    id="tab-display-settings-btn"
+                    type="button"
+                    onClick={() => { setActiveTab('display-settings'); setUploadStatus(null); }}
+                    className={`w-full text-right rounded-lg px-2.5 py-1.5 text-xs font-bold flex items-center justify-between transition cursor-pointer ${
+                      activeTab === 'display-settings'
+                        ? 'bg-[#163A6E] text-white shadow-sm font-black'
+                        : 'text-slate-600 bg-slate-50/50 hover:bg-slate-100 border border-slate-150/40'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                      <span>تخصيص مظهر الموقع والواجهة</span>
+                    </div>
+                  </button>
+                )}
+
+                {shouldShowTab('payments') && (
+                  <button
+                    id="tab-payments-btn"
+                    type="button"
+                    onClick={() => { setActiveTab('payments'); setUploadStatus(null); }}
+                    className={`w-full text-right rounded-lg px-2.5 py-1.5 text-xs font-bold flex items-center justify-between transition cursor-pointer ${
+                      activeTab === 'payments'
+                        ? 'bg-[#163A6E] text-white shadow-sm font-black'
+                        : 'text-slate-600 bg-slate-50/50 hover:bg-slate-100 border border-slate-150/40'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <CreditCard className="h-3.5 w-3.5 shrink-0" />
+                      <span>خيارات الدفع والنسخ الاحتياطي</span>
+                    </div>
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
         </div>
       </div>
 
-      {activeTab === 'rates' ? (
+      {/* Main CMS Full-Width Layout */}
+      <div className="w-full space-y-6">
+        
+        {/* Hidden Sidebar - Replaced by premium top navigation header */}
+        <aside className="hidden">
+          <div className="bg-slate-50/50 rounded-2xl p-4 border border-slate-100/80 sticky top-6 space-y-5">
+            <div className="border-b border-slate-200 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="h-9 w-9 rounded-full bg-blue-50 text-[#163A6E] border border-blue-100 flex items-center justify-center font-black text-sm">
+                  👑
+                </div>
+                <div>
+                  <span className="block text-[10px] text-slate-400 font-bold">بوابة التحكم</span>
+                  <span className="text-xs font-black text-slate-800">المدير العام للمنصة</span>
+                </div>
+              </div>
+
+              {/* Dynamic Settings Search Input */}
+              <div className="relative mt-3">
+                <input
+                  type="text"
+                  placeholder="البحث عن إعداد أو قسم..."
+                  value={tabSearchQuery}
+                  onChange={(e) => setTabSearchQuery(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-white py-1.5 pr-8 pl-3 text-[11px] font-bold text-slate-700 placeholder-slate-400 focus:border-[#163A6E] focus:outline-none focus:ring-1 focus:ring-[#163A6E]"
+                  dir="rtl"
+                />
+                <Search className="absolute right-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
+                {tabSearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setTabSearchQuery('')}
+                    className="absolute left-2.5 top-2.5 text-slate-400 hover:text-slate-600"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Category Group 1 */}
+            {(shouldShowTab('orders') || shouldShowTab('shipments')) && (
+              <div className="space-y-1.5">
+                <span className="block text-[9px] text-slate-400 font-extrabold tracking-wider px-2 uppercase">إدارة الطلبات والمعاملات</span>
+                
+                {shouldShowTab('orders') && (
+                  <button
+                    id="tab-orders-btn"
+                    type="button"
+                    onClick={() => { setActiveTab('orders'); setUploadStatus(null); }}
+                    className={`w-full text-right rounded-xl px-3 py-2 text-xs font-bold flex items-center justify-between transition cursor-pointer ${
+                      activeTab === 'orders'
+                        ? 'bg-[#163A6E] text-white shadow-sm font-black'
+                        : 'text-slate-600 hover:bg-slate-100/80 font-bold'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <FileText className="h-4 w-4 shrink-0" />
+                      <span>طلبات الشحن والتحصيل</span>
+                    </div>
+                    {orders.length > 0 && (
+                      <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${activeTab === 'orders' ? 'bg-white text-[#163A6E]' : 'bg-slate-200 text-slate-700'}`}>
+                        {orders.length}
+                      </span>
+                    )}
+                  </button>
+                )}
+
+                {shouldShowTab('shipments') && (
+                  <button
+                    id="tab-shipments-btn"
+                    type="button"
+                    onClick={() => { setActiveTab('shipments'); setUploadStatus(null); }}
+                    className={`w-full text-right rounded-xl px-3 py-2 text-xs font-bold flex items-center justify-between transition cursor-pointer ${
+                      activeTab === 'shipments'
+                        ? 'bg-[#163A6E] text-white shadow-sm font-black'
+                        : 'text-slate-600 hover:bg-slate-100/80 font-bold'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <History className="h-4 w-4 shrink-0" />
+                      <span>سجل استعلامات التتبع</span>
+                    </div>
+                    {savedShipments.length > 0 && (
+                      <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${activeTab === 'shipments' ? 'bg-white text-[#163A6E]' : 'bg-slate-200 text-slate-700'}`}>
+                        {savedShipments.length}
+                      </span>
+                    )}
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Category Group 2 */}
+            {(shouldShowTab('rates') || shouldShowTab('zones') || shouldShowTab('margins')) && (
+              <div className="space-y-1.5">
+                <span className="block text-[9px] text-slate-400 font-extrabold tracking-wider px-2 uppercase">التسعير وتكاليف الشحن</span>
+                
+                {shouldShowTab('rates') && (
+                  <button
+                    id="tab-rates-btn"
+                    type="button"
+                    onClick={() => { setActiveTab('rates'); setUploadStatus(null); }}
+                    className={`w-full text-right rounded-xl px-3 py-2 text-xs font-bold flex items-center justify-between transition cursor-pointer ${
+                      activeTab === 'rates'
+                        ? 'bg-[#163A6E] text-white shadow-sm font-black'
+                        : 'text-slate-600 hover:bg-slate-100/80 font-bold'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <FileSpreadsheet className="h-4 w-4 shrink-0" />
+                      <span>تسعير شركات الشحن (CSV)</span>
+                    </div>
+                    <span className="bg-emerald-100 text-emerald-800 text-[8px] px-1 rounded font-bold">نشط</span>
+                  </button>
+                )}
+
+                {shouldShowTab('zones') && (
+                  <button
+                    id="tab-zones-btn"
+                    type="button"
+                    onClick={() => { setActiveTab('zones'); setUploadStatus(null); }}
+                    className={`w-full text-right rounded-xl px-3 py-2 text-xs font-bold flex items-center justify-between transition cursor-pointer ${
+                      activeTab === 'zones'
+                        ? 'bg-[#163A6E] text-white shadow-sm font-black'
+                        : 'text-slate-600 hover:bg-slate-100/80 font-bold'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <Scale className="h-4 w-4 shrink-0" />
+                      <span>زونات وأوزان الدول</span>
+                    </div>
+                  </button>
+                )}
+
+                {shouldShowTab('margins') && (
+                  <button
+                    id="tab-margins-btn"
+                    type="button"
+                    onClick={() => { setActiveTab('margins'); setUploadStatus(null); }}
+                    className={`w-full text-right rounded-xl px-3 py-2 text-xs font-bold flex items-center justify-between transition cursor-pointer ${
+                      activeTab === 'margins'
+                        ? 'bg-[#163A6E] text-white shadow-sm font-black'
+                        : 'text-slate-600 hover:bg-slate-100/80 font-bold'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <TrendingUp className="h-4 w-4 shrink-0" />
+                      <span>هوامش الأرباح الإضافية</span>
+                    </div>
+                    <span className={`text-[9px] font-sans font-black ${activeTab === 'margins' ? 'text-blue-100' : 'text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded-full'}`}>
+                      +{profitMargin}%
+                    </span>
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Category Group 3 */}
+            {(shouldShowTab('carriers') || shouldShowTab('oto-settings')) && (
+              <div className="space-y-1.5">
+                <span className="block text-[9px] text-slate-400 font-extrabold tracking-wider px-2 uppercase">الشركاء والربط الإلكتروني</span>
+
+                {shouldShowTab('carriers') && (
+                  <button
+                    id="tab-carriers-btn"
+                    type="button"
+                    onClick={() => { setActiveTab('carriers'); setUploadStatus(null); }}
+                    className={`w-full text-right rounded-xl px-3 py-2 text-xs font-bold flex items-center justify-between transition cursor-pointer ${
+                      activeTab === 'carriers'
+                        ? 'bg-[#163A6E] text-white shadow-sm font-black'
+                        : 'text-slate-600 hover:bg-slate-100/80 font-bold'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <Truck className="h-4 w-4 shrink-0" />
+                      <span>شركات الشحن والشركاء</span>
+                    </div>
+                    <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${activeTab === 'carriers' ? 'bg-white text-blue-600' : 'bg-slate-200 text-slate-700'}`}>
+                      {carriers.filter(c => c.id !== 'oto').length}
+                    </span>
+                  </button>
+                )}
+
+                {shouldShowTab('oto-settings') && (
+                  <button
+                    id="tab-oto-settings-btn"
+                    type="button"
+                    onClick={() => { setActiveTab('oto-settings'); setUploadStatus(null); }}
+                    className={`w-full text-right rounded-xl px-3 py-2 text-xs font-bold flex items-center justify-between transition cursor-pointer ${
+                      activeTab === 'oto-settings'
+                        ? 'bg-rose-600 text-white shadow-sm font-black'
+                        : 'text-slate-600 hover:bg-slate-100/80 font-bold'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <Power className="h-4 w-4 shrink-0" />
+                      <span>إعدادات تكامل OTO Gateway</span>
+                    </div>
+                    <span className={`text-[8px] font-bold px-1 rounded ${otoEnabled ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-150 text-slate-500'}`}>
+                      {otoEnabled ? 'نشط' : 'معطل'}
+                    </span>
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Category Group 4 */}
+            {(shouldShowTab('users') || shouldShowTab('coupons')) && (
+              <div className="space-y-1.5">
+                <span className="block text-[9px] text-slate-400 font-extrabold tracking-wider px-2 uppercase">العملاء والترويج</span>
+
+                {shouldShowTab('users') && (
+                  <button
+                    id="tab-users-btn"
+                    type="button"
+                    onClick={() => { setActiveTab('users'); setUploadStatus(null); }}
+                    className={`w-full text-right rounded-xl px-3 py-2 text-xs font-bold flex items-center justify-between transition cursor-pointer ${
+                      activeTab === 'users'
+                        ? 'bg-[#163A6E] text-white shadow-sm font-black'
+                        : 'text-slate-600 hover:bg-slate-100/80 font-bold'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <Globe className="h-4 w-4 shrink-0" />
+                      <span>إدارة الحسابات والعملاء</span>
+                    </div>
+                    <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${activeTab === 'users' ? 'bg-white text-blue-600' : 'bg-slate-200 text-slate-700'}`}>
+                      {userAccounts.length}
+                    </span>
+                  </button>
+                )}
+
+                {shouldShowTab('coupons') && (
+                  <button
+                    id="tab-coupons-btn"
+                    type="button"
+                    onClick={() => { setActiveTab('coupons'); setUploadStatus(null); }}
+                    className={`w-full text-right rounded-xl px-3 py-2 text-xs font-bold flex items-center justify-between transition cursor-pointer ${
+                      activeTab === 'coupons'
+                        ? 'bg-[#163A6E] text-white shadow-sm font-black'
+                        : 'text-slate-600 hover:bg-slate-100/80 font-bold'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <Ticket className="h-4 w-4 shrink-0" />
+                      <span>كوبونات وأكواد الخصم</span>
+                    </div>
+                    <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${activeTab === 'coupons' ? 'bg-white text-blue-600' : 'bg-slate-200 text-slate-700'}`}>
+                      {couponsList.length}
+                    </span>
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Category Group 5 */}
+            {(shouldShowTab('display-settings') || shouldShowTab('payments')) && (
+              <div className="space-y-1.5">
+                <span className="block text-[9px] text-slate-400 font-extrabold tracking-wider px-2 uppercase">مظهر النظام والمالية</span>
+
+                {shouldShowTab('display-settings') && (
+                  <button
+                    id="tab-display-settings-btn"
+                    type="button"
+                    onClick={() => { setActiveTab('display-settings'); setUploadStatus(null); }}
+                    className={`w-full text-right rounded-xl px-3 py-2 text-xs font-bold flex items-center justify-between transition cursor-pointer ${
+                      activeTab === 'display-settings'
+                        ? 'bg-[#163A6E] text-white shadow-sm font-black'
+                        : 'text-slate-600 hover:bg-slate-100/80 font-bold'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <Sparkles className="h-4 w-4 shrink-0" />
+                      <span>تخصيص مظهر الموقع والواجهة</span>
+                    </div>
+                  </button>
+                )}
+
+                {shouldShowTab('payments') && (
+                  <button
+                    id="tab-payments-btn"
+                    type="button"
+                    onClick={() => { setActiveTab('payments'); setUploadStatus(null); }}
+                    className={`w-full text-right rounded-xl px-3 py-2 text-xs font-bold flex items-center justify-between transition cursor-pointer ${
+                      activeTab === 'payments'
+                        ? 'bg-[#163A6E] text-white shadow-sm font-black'
+                        : 'text-slate-600 hover:bg-slate-100/80 font-bold'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <CreditCard className="h-4 w-4 shrink-0" />
+                      <span>خيارات الدفع والنسخ الاحتياطي</span>
+                    </div>
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Interactive Real-Time Stats Block */}
+            <div className="border-t border-slate-200 pt-4 mt-2">
+              <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2.5 flex items-center gap-1">
+                <Database className="h-3 w-3 text-slate-400" />
+                <span>مؤشرات الأداء والنظام الفوري</span>
+              </h4>
+              <div className="grid grid-cols-2 gap-2 text-right">
+                <div className="bg-white p-2.5 rounded-xl border border-slate-100 shadow-sm">
+                  <span className="block text-[9px] text-slate-400 font-bold">إجمالي العملاء</span>
+                  <span className="text-sm font-black text-slate-800 font-sans">{userAccounts.length}</span>
+                </div>
+                <div className="bg-white p-2.5 rounded-xl border border-slate-100 shadow-sm relative">
+                  <span className="block text-[9px] text-slate-400 font-bold">الطلبات المعلقة</span>
+                  <span className="text-sm font-black text-red-600 font-sans">
+                    {orders.filter(o => o.status === 'pending').length}
+                  </span>
+                  {orders.filter(o => o.status === 'pending').length > 0 && (
+                    <span className="absolute top-2 left-2 flex h-1.5 w-1.5">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                      <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-red-500"></span>
+                    </span>
+                  )}
+                </div>
+                <div className="bg-white p-2.5 rounded-xl border border-slate-100 shadow-sm">
+                  <span className="block text-[9px] text-slate-400 font-bold">شركات شحن نشطة</span>
+                  <span className="text-sm font-black text-indigo-700 font-sans">{carriers.filter(c => c.id !== 'oto').length}</span>
+                </div>
+                <div className="bg-white p-2.5 rounded-xl border border-slate-100 shadow-sm">
+                  <span className="block text-[9px] text-slate-400 font-bold">الربط الإلكتروني</span>
+                  <span className={`text-[9px] font-black ${otoEnabled ? 'text-emerald-600' : 'text-slate-400'}`}>
+                    {otoEnabled ? 'متصل ⚡' : 'غير متصل'}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        {/* LEFT COLUMN: Main CMS panel view (Full-Width layout for tabular data) */}
+        <main className="w-full bg-slate-50/20 rounded-2xl p-4 lg:p-6 border border-slate-100/70 min-h-[600px] space-y-6">
+          
+          {/* INTERACTIVE BENTO STATS HEADER */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 select-none mb-6">
+            {/* Stat Card 1: Total Customers */}
+            <div 
+              onClick={() => { setActiveTab('users'); setSelectedUserEmail(null); }}
+              className="bg-white hover:bg-slate-50 p-4 rounded-2xl border border-slate-100 shadow-xs transition duration-200 cursor-pointer group flex flex-col justify-between"
+            >
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[10px] text-slate-400 font-bold group-hover:text-blue-600 transition">إجمالي العملاء</span>
+                <Globe className="h-4 w-4 text-blue-500 group-hover:scale-110 transition duration-200" />
+              </div>
+              <div>
+                <span className="text-xl font-black text-slate-800 font-sans tracking-tight">{userAccounts.length}</span>
+                <span className="block text-[9px] text-slate-400 font-medium mt-1">تعديل الحسابات وكلمات المرور</span>
+              </div>
+            </div>
+
+            {/* Stat Card 2: Pending Orders */}
+            <div 
+              onClick={() => { setActiveTab('orders'); setOrderFilterStatus('pending'); }}
+              className="bg-white hover:bg-slate-50 p-4 rounded-2xl border border-slate-100 shadow-xs transition duration-200 cursor-pointer group flex flex-col justify-between relative overflow-hidden"
+            >
+              {orders.filter(o => o.status === 'pending').length > 0 && (
+                <div className="absolute top-0 right-0 h-1 w-full bg-red-500" />
+              )}
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[10px] text-slate-400 font-bold group-hover:text-red-600 transition">الطلبات المعلقة</span>
+                <Clock className="h-4 w-4 text-red-500 group-hover:scale-110 transition duration-200" />
+              </div>
+              <div>
+                <span className="text-xl font-black text-slate-800 font-sans tracking-tight">
+                  {orders.filter(o => o.status === 'pending').length}
+                </span>
+                <span className="block text-[9px] text-slate-400 font-medium mt-1">اضغط لتدقيق الحوالات الفورية</span>
+              </div>
+            </div>
+
+            {/* Stat Card 3: Active Carriers */}
+            <div 
+              onClick={() => { setActiveTab('carriers'); }}
+              className="bg-white hover:bg-slate-50 p-4 rounded-2xl border border-slate-100 shadow-xs transition duration-200 cursor-pointer group flex flex-col justify-between"
+            >
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[10px] text-slate-400 font-bold group-hover:text-indigo-600 transition">شركات الشحن الشريكة</span>
+                <Truck className="h-4 w-4 text-indigo-500 group-hover:scale-110 transition duration-200" />
+              </div>
+              <div>
+                <span className="text-xl font-black text-slate-800 font-sans tracking-tight">
+                  {carriers.filter(c => c.id !== 'oto').length}
+                </span>
+                <span className="block text-[9px] text-slate-400 font-medium mt-1">إدارة مسارات وناقلي الشحن النشطين</span>
+              </div>
+            </div>
+
+            {/* Stat Card 4: OTO Integration */}
+            <div 
+              onClick={() => { setActiveTab('oto-settings'); }}
+              className={`p-4 rounded-2xl border shadow-xs transition duration-200 cursor-pointer group flex flex-col justify-between ${
+                otoEnabled 
+                  ? 'bg-emerald-50/20 border-emerald-100 hover:bg-emerald-50/30' 
+                  : 'bg-white border-slate-100 hover:bg-slate-50'
+              }`}
+            >
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[10px] text-slate-400 font-bold">بوابة أوتو OTO</span>
+                <Power className={`h-4 w-4 group-hover:scale-110 transition duration-200 ${otoEnabled ? 'text-emerald-500' : 'text-slate-400'}`} />
+              </div>
+              <div>
+                <span className={`text-xs font-black ${otoEnabled ? 'text-emerald-700' : 'text-slate-500'}`}>
+                  {otoEnabled ? '⚡ متصل ونشط' : '🔌 غير متصل'}
+                </span>
+                <span className="block text-[9px] text-slate-400 font-medium mt-1">إعدادات التكامل والربط الفوري للمنافذ</span>
+              </div>
+            </div>
+          </div>
+
+          {activeTab === 'rates' ? (
         /* RATES & CSV MANAGEMENT SUB-TAB */
         <div className="space-y-6">
           <div className="rounded-xl border border-blue-50 bg-blue-50/20 p-4 space-y-2">
@@ -6991,6 +7571,9 @@ export default function AdminPanel({
           </div>
         </div>
       )}
+
+        </main>
+      </div>
 
 
       {/* ================= MODAL OVERLAYS AND POPUPS ================= */}

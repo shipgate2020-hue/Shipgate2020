@@ -363,16 +363,7 @@ export default function App() {
         if (data.shipgate_orders) {
           const parsed = typeof data.shipgate_orders === 'string' ? JSON.parse(data.shipgate_orders) : data.shipgate_orders;
           if (Array.isArray(parsed)) {
-            setOrders((prev) => {
-              const mergedMap = new Map();
-              prev.forEach(ord => {
-                if (ord && ord.id) mergedMap.set(ord.id, ord);
-              });
-              parsed.forEach((ord: any) => {
-                if (ord && ord.id) mergedMap.set(ord.id, ord);
-              });
-              return Array.from(mergedMap.values());
-            });
+            setOrders(parsed);
           } else {
             setOrders(parsed);
           }
@@ -380,16 +371,7 @@ export default function App() {
         if (data.shipgate_user_accounts) {
           const parsed = typeof data.shipgate_user_accounts === 'string' ? JSON.parse(data.shipgate_user_accounts) : data.shipgate_user_accounts;
           if (Array.isArray(parsed)) {
-            setUserAccounts((prev) => {
-              const mergedMap = new Map();
-              prev.forEach(acc => {
-                if (acc && acc.email) mergedMap.set(acc.email.toLowerCase(), acc);
-              });
-              parsed.forEach((acc: any) => {
-                if (acc && acc.email) mergedMap.set(acc.email.toLowerCase(), acc);
-              });
-              return Array.from(mergedMap.values());
-            });
+            setUserAccounts(parsed);
           } else {
             setUserAccounts(parsed);
           }
@@ -498,14 +480,12 @@ export default function App() {
   const isReadyForUploadRef = useRef(false);
 
   useEffect(() => {
-    if (serverDataLoaded) {
+    if (serverDataLoaded && !isReadyForUploadRef.current) {
       const timer = setTimeout(() => {
         isReadyForUploadRef.current = true;
         console.log("App state and local storage stabilized. Client is ready to synchronize user edits back to database server.");
-      }, 1500);
+      }, 200);
       return () => clearTimeout(timer);
-    } else {
-      isReadyForUploadRef.current = false;
     }
   }, [serverDataLoaded]);
 
@@ -525,13 +505,13 @@ export default function App() {
       return;
     }
 
-    // Update the reference so we don't save the same change multiple times
-    serverDataRef.current[key] = value;
-
     if (!isReadyForUploadRef.current) {
       // Still in stabilization phase, don't write back to server
       return;
     }
+
+    // Update the reference so we don't save the same change multiple times
+    serverDataRef.current[key] = value;
 
     // Buffer this update
     pendingUpdatesRef.current[key] = value;
@@ -689,9 +669,17 @@ export default function App() {
         console.log(`[Firebase Auth State] Successfully detected active user session: ${firebaseUser.email} (${uid})`);
 
         // Maintain React user session state
-        const adminEmail = localStorage.getItem('shipgate_admin_email') || 'shipgate2020@gmail.com';
+        const adminEmailLocal = localStorage.getItem('shipgate_admin_email') || 'shipgate2020@gmail.com';
+        const assistantsStr = localStorage.getItem('shipgate_assistant_admins') || '[]';
+        let assistants: string[] = [];
+        try {
+          assistants = JSON.parse(assistantsStr);
+        } catch (e) {}
+
         const isUserAdmin = firebaseUser.email?.toLowerCase() === 'shipgate2020@gmail.com' || 
-                            firebaseUser.email?.toLowerCase() === adminEmail.toLowerCase();
+                            firebaseUser.email?.toLowerCase() === 'mazenphone@gmail.com' ||
+                            firebaseUser.email?.toLowerCase() === adminEmailLocal.toLowerCase() ||
+                            assistants.map((a: string) => a.toLowerCase()).includes(firebaseUser.email?.toLowerCase() || '');
 
         setUser({
           uid: uid,
@@ -1614,6 +1602,7 @@ export default function App() {
         const adminEmail = localStorage.getItem('shipgate_admin_email') || 'shipgate2020@gmail.com';
         
         u.isAdmin = u.email.toLowerCase() === 'shipgate2020@gmail.com' || 
+                    u.email.toLowerCase() === 'mazenphone@gmail.com' ||
                     u.email.toLowerCase() === adminEmail.toLowerCase() ||
                     assistants.map((a: string) => a.toLowerCase()).includes(u.email.toLowerCase());
         return u;
@@ -1635,6 +1624,7 @@ export default function App() {
     const freshUser = {
       ...newUser,
       isAdmin: newUser.email.toLowerCase() === 'shipgate2020@gmail.com' ||
+               newUser.email.toLowerCase() === 'mazenphone@gmail.com' ||
                newUser.email.toLowerCase() === adminEmail.toLowerCase() ||
                assistants.map((a: string) => a.toLowerCase()).includes(newUser.email.toLowerCase())
     };
@@ -1821,13 +1811,25 @@ export default function App() {
     if (saved) {
       try {
         const parsed = JSON.parse(saved) as SavedUserRecord[];
-        // Force update main admin credentials to ensure immediate login with 'A8232m'
+        // Seed default admin credentials only if they are missing or if the password is empty
         const adminIdx = parsed.findIndex(a => a.email.toLowerCase() === 'shipgate2020@gmail.com');
         if (adminIdx !== -1) {
-          parsed[adminIdx].password = '5637c169e7010f068ef2d42f80a79db4482c6689d6e1ca34f86b93b25260039e'; // SHA-256 of A8232m
+          if (!parsed[adminIdx].password) {
+            parsed[adminIdx].password = '5637c169e7010f068ef2d42f80a79db4482c6689d6e1ca34f86b93b25260039e'; // SHA-256 of A8232m
+          }
+          return parsed;
+        } else {
+          parsed.push({
+            email: 'shipgate2020@gmail.com',
+            password: '5637c169e7010f068ef2d42f80a79db4482c6689d6e1ca34f86b93b25260039e', // SHA-256 of A8232m
+            fullName: 'المدير العام الرئيسي',
+            phone: '0500000000',
+            registeredAt: new Date().toISOString(),
+            status: 'active',
+            notes: 'حساب المدير العام المالي واللوجسيتي المدمج تلقائياً.'
+          });
           return parsed;
         }
-        return parsed;
       } catch (e) {}
     }
     // Pre-seed default admin and customer accounts with SHA-256 secure password hashes
@@ -1858,20 +1860,56 @@ export default function App() {
     if (serverDataLoaded) saveKeyToServer('shipgate_user_accounts', userAccounts);
   }, [userAccounts, serverDataLoaded]);
 
-  // Keep the logged-in user's properties & wallet balance in sync with the saved user accounts directory
+  // Keep the logged-in user's properties, wallet balance, and isAdmin permissions in sync with userAccounts, adminEmail and assistants list
   useEffect(() => {
     if (user) {
-      const match = userAccounts.find(u => u.email.toLowerCase() === user.email.toLowerCase());
+      const emailLower = user.email.toLowerCase();
+      const match = userAccounts.find(u => u.email.toLowerCase() === emailLower);
+      
+      const assistantsStr = localStorage.getItem('shipgate_assistant_admins') || '[]';
+      let assistants: string[] = [];
+      try {
+        assistants = JSON.parse(assistantsStr);
+      } catch (e) {}
+      
+      const actualAdminEmail = adminEmail || localStorage.getItem('shipgate_admin_email') || 'shipgate2020@gmail.com';
+      
+      const shouldBeAdmin = emailLower === 'shipgate2020@gmail.com' ||
+                            emailLower === 'mazenphone@gmail.com' ||
+                            emailLower === actualAdminEmail.toLowerCase() ||
+                            assistants.map((a: string) => a.toLowerCase()).includes(emailLower);
+      
+      let needsUpdate = false;
+      const updatedUser = { ...user };
+      
+      if (user.isAdmin !== shouldBeAdmin) {
+        updatedUser.isAdmin = shouldBeAdmin;
+        needsUpdate = true;
+      }
+      
       if (match) {
         const currentBalance = match.walletBalance || 0;
         if (user.walletBalance !== currentBalance) {
-          const updatedUser = { ...user, walletBalance: currentBalance };
-          setUser(updatedUser);
-          localStorage.setItem('shipgate_user', JSON.stringify(updatedUser));
+          updatedUser.walletBalance = currentBalance;
+          needsUpdate = true;
+        }
+        if (match.fullName && user.fullName !== match.fullName) {
+          updatedUser.fullName = match.fullName;
+          needsUpdate = true;
+        }
+        if (match.phone && user.phone !== match.phone) {
+          updatedUser.phone = match.phone;
+          needsUpdate = true;
         }
       }
+      
+      if (needsUpdate) {
+        console.log(`[Admin Audit] Reactively syncing logged-in user admin/properties state:`, updatedUser);
+        setUser(updatedUser);
+        localStorage.setItem('shipgate_user', JSON.stringify(updatedUser));
+      }
     }
-  }, [userAccounts, user]);
+  }, [userAccounts, user?.email, adminEmail]);
 
   // Track dismissed simulation notifications for OTP key recoveries
   const [dismissedRecoveries, setDismissedRecoveries] = useState<string[]>([]);
