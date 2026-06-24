@@ -276,6 +276,13 @@ export default function AdminPanel({
   otoMarkupValue,
   setOtoMarkupValue,
 }: AdminPanelProps) {
+  const hashSecurely = async (passwordStr: string): Promise<string> => {
+    const msgUint8 = new TextEncoder().encode(passwordStr);
+    const hashBuffer = await crypto.subtle.digest('SHA-256', msgUint8);
+    const hashArray = Array.from(new Uint8Array(hashBuffer));
+    return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
+  };
+
   const [activeTab, setActiveTab ] = useState<'rates' | 'zones' | 'orders' | 'shipments' | 'carriers' | 'users' | 'payments' | 'coupons' | 'margins' | 'oto-settings' | 'display-settings'>('rates');
   const [apiCardExpandedId, setApiCardExpandedId] = useState<string | null>('oto');
   const [profitCardExpandedId, setProfitCardExpandedId] = useState<string | null>(null);
@@ -417,6 +424,7 @@ export default function AdminPanel({
   const [editUserPhone, setEditUserPhone] = useState('');
   const [editUserNotes, setEditUserNotes] = useState('');
   const [editUserStatus, setEditUserStatus] = useState<'active' | 'suspended'>('active');
+  const [editUserPassword, setEditUserPassword] = useState('');
 
   // Shipment Selection for building Invoice
   const [selectedShipmentIds, setSelectedShipmentIds] = useState<Record<string, boolean>>({});
@@ -738,12 +746,13 @@ export default function AdminPanel({
     localStorage.setItem('shipgate_assistant_admins', JSON.stringify(assistantAdmins));
   }, [assistantAdmins]);
 
-  const handleUpdateAdminPassword = (targetEmail: string, newPass: string) => {
+  const handleUpdateAdminPassword = async (targetEmail: string, newPass: string) => {
+    const hashed = await hashSecurely(newPass);
     let updated = false;
     const nextAccounts = userAccounts.map(account => {
       if (account.email.toLowerCase() === targetEmail.toLowerCase()) {
         updated = true;
-        return { ...account, password: newPass };
+        return { ...account, password: hashed };
       }
       return account;
     });
@@ -754,7 +763,7 @@ export default function AdminPanel({
       // If the admin user wasn't in userAccounts list yet, let's add them
       const newAdminRecord = {
         email: targetEmail.toLowerCase(),
-        password: newPass,
+        password: hashed,
         fullName: targetEmail.toLowerCase() === 'shipgate2020@gmail.com' ? 'المدير العام الرئيسي' : 'حساب إداري مساعد',
         phone: '0500000000',
         registeredAt: new Date().toISOString(),
@@ -765,7 +774,7 @@ export default function AdminPanel({
     }
   };
 
-  const handleAdminResetPasswordSubmit = (e: React.FormEvent) => {
+  const handleAdminResetPasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAdminPassStatusMsg(null);
 
@@ -786,14 +795,14 @@ export default function AdminPanel({
     }
 
     // Call update helper
-    handleUpdateAdminPassword(emailToChange, adminNewPassword);
+    await handleUpdateAdminPassword(emailToChange, adminNewPassword);
     setAdminPassStatusMsg({ type: 'success', text: `تم تغيير كلمة المرور للحساب ${emailToChange} بنجاح وآمن بالنظام!` });
     
     setAdminNewPassword('');
     setAdminConfirmPassword('');
   };
 
-  const handleAddAssistantAdminSubmit = (e: React.FormEvent) => {
+  const handleAddAssistantAdminSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setAssistantStatusMsg(null);
 
@@ -826,12 +835,14 @@ export default function AdminPanel({
     // 1. Add email to assistant emails list
     setAssistantAdmins(prev => [...prev, emailToAdd]);
 
+    const hashedPass = await hashSecurely(passToAdd);
+
     // 2. Add full user record in userAccounts (which saves to shipgate_user_accounts) so they can log in
     const alreadyExists = userAccounts.find(u => u.email.toLowerCase() === emailToAdd);
     if (!alreadyExists) {
       const newUserRecord = {
         email: emailToAdd,
-        password: passToAdd,
+        password: hashedPass,
         fullName: nameToAdd,
         phone: phoneToAdd || 'غير متوفر',
         registeredAt: new Date().toISOString(),
@@ -845,7 +856,7 @@ export default function AdminPanel({
         if (u.email.toLowerCase() === emailToAdd) {
           return {
             ...u,
-            password: passToAdd,
+            password: hashedPass,
             fullName: nameToAdd,
             phone: phoneToAdd || u.phone || 'غير متوفر',
             notes: '🤖 حساب إداري مساعد مرخص بجميع الصلاحيات'
@@ -886,11 +897,21 @@ export default function AdminPanel({
     setEditUserPhone(client.phone || '');
     setEditUserNotes(client.notes || '');
     setEditUserStatus(client.status || 'active');
+    setEditUserPassword('');
   };
 
-  const handleSaveUserEdit = (e: React.FormEvent) => {
+  const handleSaveUserEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingUser) return;
+    
+    let updatedPassword = editingUser.password;
+    if (editUserPassword.trim().length > 0) {
+      if (editUserPassword.trim().length < 6) {
+        alert("كلمة المرور الجديدة يجب أن تتكون من 6 خانات على الأقل.");
+        return;
+      }
+      updatedPassword = await hashSecurely(editUserPassword.trim());
+    }
     
     setUserAccounts(prev => prev.map(acc => {
       if (acc.email === editingUser.email) {
@@ -900,6 +921,7 @@ export default function AdminPanel({
           phone: editUserPhone,
           notes: editUserNotes,
           status: editUserStatus,
+          password: updatedPassword,
         };
       }
       return acc;
@@ -7011,6 +7033,17 @@ export default function AdminPanel({
                     value={editUserPhone}
                     onChange={(e) => setEditUserPhone(e.target.value)}
                     className="w-full rounded-lg border border-slate-205 bg-slate-50 p-2 text-xs font-mono font-bold text-slate-800 text-right"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] text-slate-500 mb-1 font-bold">تعيين كلمة مرور جديدة للعميل (اختياري)</label>
+                  <input
+                    type="password"
+                    value={editUserPassword}
+                    onChange={(e) => setEditUserPassword(e.target.value)}
+                    placeholder="اكتب كلمة المرور الجديدة (6 خانات فأكثر)... اتركها فارغة للإبقاء على الحالية"
+                    className="w-full rounded-lg border border-slate-205 bg-slate-50 p-2 text-xs font-medium text-slate-800 text-right placeholder:text-[9px]"
                   />
                 </div>
 

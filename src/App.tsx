@@ -605,6 +605,23 @@ export default function App() {
   useEffect(() => {
     let unsubscribeGlobal = () => {};
 
+    // Prioritize fetching initial configuration from Express API as a robust, high-performance, same-origin fallback/primary load.
+    // This ensures customers immediately receive maintenance mode and other admin configurations without depending solely on client-side direct Firestore.
+    fetch('/api/data')
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP error ${res.status}`);
+        return res.json();
+      })
+      .then((data) => {
+        console.log("Successfully fetched initial config from Express server /api/data:", data);
+        if (data && Object.keys(data).length > 0) {
+          applyServerData(data);
+        }
+      })
+      .catch((err) => {
+        console.warn("Could not fetch initial config from /api/data on mount:", err);
+      });
+
     const clientDb = clientDbRef.current;
     if (!clientDb) {
       console.log("No client-side direct Firestore client connected. Operating in offline/local mode.");

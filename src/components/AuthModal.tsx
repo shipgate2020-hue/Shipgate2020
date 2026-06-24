@@ -117,6 +117,35 @@ export default function AuthModal({
       return;
     }
 
+    let activeAccounts = userAccounts;
+    try {
+      console.log("[Auth Sync] Real-time pull of freshest credentials database from the server...");
+      const res = await fetch('/api/data');
+      if (res.ok) {
+        const serverData = await res.json();
+        if (serverData && serverData.shipgate_user_accounts) {
+          const parsed = typeof serverData.shipgate_user_accounts === 'string' 
+            ? JSON.parse(serverData.shipgate_user_accounts) 
+            : serverData.shipgate_user_accounts;
+          if (Array.isArray(parsed)) {
+            // merge with local state to make sure nothing is lost
+            const mergedMap = new Map();
+            userAccounts.forEach(acc => {
+              if (acc && acc.email) mergedMap.set(acc.email.toLowerCase(), acc);
+            });
+            parsed.forEach((acc: any) => {
+              if (acc && acc.email) mergedMap.set(acc.email.toLowerCase(), acc);
+            });
+            activeAccounts = Array.from(mergedMap.values());
+            setUserAccounts(activeAccounts);
+            console.log("[Auth Sync] Successfully synchronized account database. Count:", activeAccounts.length);
+          }
+        }
+      }
+    } catch (err) {
+      console.warn("[Auth Sync] Direct pull failed, using current state fallback:", err);
+    }
+
     if (isRegistering) {
       if (!fullName.trim()) {
         setError('يرجى إدخال الاسم بالكامل (حقل إجباري).');
@@ -125,7 +154,7 @@ export default function AuthModal({
 
       // Check if email already registered
       const emailLower = targetEmail.toLowerCase();
-      const existing = userAccounts.find(u => u.email.toLowerCase() === emailLower);
+      const existing = activeAccounts.find(u => u.email.toLowerCase() === emailLower);
       if (existing) {
         setError('البريد الإلكتروني هذا مستخدم بالفعل ومسجل لدينا.');
         return;
@@ -142,7 +171,7 @@ export default function AuthModal({
           walletBalance: 0
         };
 
-        const updatedAccounts = [...userAccounts, newRecord];
+        const updatedAccounts = [...activeAccounts, newRecord];
         setUserAccounts(updatedAccounts);
 
         setSuccess('تهانينا، تم إنشاء الحساب بنجاح!');
@@ -171,7 +200,7 @@ export default function AuthModal({
     } else {
       // Login mode
       const emailLower = targetEmail.toLowerCase();
-      const matchedAccount = userAccounts.find(u => u.email.toLowerCase() === emailLower);
+      const matchedAccount = activeAccounts.find(u => u.email.toLowerCase() === emailLower);
       
       if (!matchedAccount) {
         setError('البريد الإلكتروني أو كلمة المرور غير صحيحة.');
