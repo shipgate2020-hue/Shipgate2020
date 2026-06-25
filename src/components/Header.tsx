@@ -39,7 +39,7 @@ export default function Header({
             <h1 className="text-xl font-black tracking-tight text-[#163A6E] font-sans flex items-center gap-1.5">
               <span>بوابة الشحن</span>
               <span className="text-xs font-bold text-slate-400 font-mono tracking-wide">ShipGate</span>
-              {isFirestoreQuotaExceeded ? (
+              {user?.isAdmin && (isFirestoreQuotaExceeded ? (
                 <span 
                   onClick={onOpenSyncDiagnostics}
                   className="inline-flex items-center gap-1 rounded bg-purple-50 px-1.5 py-0.5 text-[10px] font-bold text-purple-700 border border-purple-150 cursor-pointer hover:bg-purple-100 hover:scale-105 transition-all duration-200 select-none animate-fade-in" 
@@ -66,7 +66,7 @@ export default function Header({
                   <span className="h-1.5 w-1.5 rounded-full bg-amber-400"></span>
                   حفظ محلي آمن
                 </span>
-              )}
+              ))}
             </h1>
             <p className="text-[10px] text-slate-400 font-bold" style={{ letterSpacing: '0.05em' }}>بوابة حساب ومقارنة أسعار الشحن فورا</p>
           </div>

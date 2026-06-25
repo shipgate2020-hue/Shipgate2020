@@ -16,7 +16,7 @@ let cachedOtoTokenExpireTime: number = 0; // ms epoch timestamp
 
 // Firestore REST configurations
 const projectId = firebaseConfig.projectId;
-const databaseId = firebaseConfig.firestoreDatabaseId || "(default)";
+const databaseId = (firebaseConfig as any).firestoreDatabaseId || "(default)";
 const firestoreUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/${databaseId}/documents/config/sharedStore`;
 
 // Utility: parse Firestore fields to normal JSON
