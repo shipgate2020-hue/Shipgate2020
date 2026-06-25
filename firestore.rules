@@ -1,8 +1,33 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // Helper function to check if the current user is an administrator or assistant administrator
+    function isAdmin() {
+      return request.auth != null && request.auth.token.email != null && (
+        request.auth.token.email.lower() == 'shipgate2020@gmail.com' ||
+        request.auth.token.email.lower() == 'mazenphone@gmail.com' ||
+        (exists(/databases/$(database)/documents/config/sharedStore) && (
+          request.auth.token.email.lower() == get(/databases/$(database)/documents/config/sharedStore).data.get('shipgate_admin_email', 'shipgate2020@gmail.com').lower() ||
+          request.auth.token.email.lower() in get(/databases/$(database)/documents/config/sharedStore).data.get('shipgate_assistant_admins', [])
+        ))
+      );
+    }
+
+    // config collection: Everyone can read (to display pricing, options, and status), but only administrators can write
+    match /config/{document} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // users collection: Users can read/write their own document, administrators can access everything
+    match /users/{userId} {
+      allow read, write: if request.auth != null && (request.auth.uid == userId || isAdmin());
+    }
+
+    // Wildcard match for any other nested paths: Only administrators can read or write
     match /{document=**} {
-      allow read, write: if true;
+      allow read, write: if isAdmin();
     }
   }
 }
