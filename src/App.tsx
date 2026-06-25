@@ -1751,8 +1751,8 @@ export default function App() {
           price: order.price,
           date: new Date().toLocaleDateString('ar-SA'),
           trackingLink: order.waybillNumber 
-            ? `https://shipgate2020.pages.dev/my-portal#track?id=${order.id}`
-            : `https://shipgate2020.pages.dev/my-portal`
+            ? `${window.location.origin}/my-portal#track?id=${order.id}`
+            : `${window.location.origin}/my-portal`
         }
       };
 

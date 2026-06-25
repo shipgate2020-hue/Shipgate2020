@@ -426,6 +426,42 @@ export default function AdminPanel({
   const [editUserStatus, setEditUserStatus] = useState<'active' | 'suspended'>('active');
   const [editUserPassword, setEditUserPassword] = useState('');
 
+  // Custom non-blocking modal states (replaces window.confirm / window.alert inside iframe)
+  const [customAlertMessage, setCustomAlertMessage] = useState<string | null>(null);
+  const [customConfirmConfig, setCustomConfirmConfig] = useState<{
+    title: string;
+    message: string;
+    onConfirm: () => void;
+    confirmText?: string;
+    cancelText?: string;
+    isDestructive?: boolean;
+  } | null>(null);
+
+  const triggerAlert = (message: string) => {
+    setCustomAlertMessage(message);
+  };
+
+  const triggerConfirm = (
+    title: string,
+    message: string,
+    onConfirm: () => void,
+    isDestructive: boolean = false,
+    confirmText: string = 'تأكيد',
+    cancelText: string = 'تراجع'
+  ) => {
+    setCustomConfirmConfig({
+      title,
+      message,
+      onConfirm: () => {
+        onConfirm();
+        setCustomConfirmConfig(null);
+      },
+      confirmText,
+      cancelText,
+      isDestructive
+    });
+  };
+
   // Shipment Selection for building Invoice
   const [selectedShipmentIds, setSelectedShipmentIds] = useState<Record<string, boolean>>({});
 
@@ -1272,7 +1308,7 @@ export default function AdminPanel({
     e.preventDefault();
     if (!confirmingOrder) return;
     if (!waybillNumInput.trim()) {
-      alert('الرجاء كتابة رقم البوليصة.');
+      triggerAlert('الرجاء كتابة رقم البوليصة.');
       return;
     }
 
@@ -1289,8 +1325,9 @@ export default function AdminPanel({
       )
     );
 
+    const targetOrderId = confirmingOrder.id;
     setConfirmingOrder(null);
-    alert(`تم تأكيد الطلب ${confirmingOrder.id} بنجاح وإصدار بوليصة شحن رقم (${waybillNumInput})!`);
+    triggerAlert(`تم تأكيد الطلب ${targetOrderId} بنجاح وإصدار بوليصة شحن رقم (${waybillNumInput})!`);
   };
 
   const handleWaybillDocUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1308,9 +1345,15 @@ export default function AdminPanel({
   };
 
   const deleteOrder = (id: string) => {
-    if (confirm(`هل أنت متأكد من حذف وإزالة الطلب رقم ${id} نهائياً؟`)) {
-      setOrders(prev => prev.filter(o => o.id !== id));
-    }
+    triggerConfirm(
+      'حذف الطلب نهائياً',
+      `هل أنت متأكد من رغبتك في حذف وإزالة الطلب رقم ${id} نهائياً من سجل النظام؟ لا يمكن التراجع عن هذا الإجراء.`,
+      () => {
+        setOrders(prev => prev.filter(o => o.id !== id));
+        triggerAlert(`تم حذف وإزالة الطلب رقم ${id} بنجاح!`);
+      },
+      true
+    );
   };
 
    // 3. Dynamic Edit Order Details (تأكيد الطلب وتعديل عليها في حال يحتاج التعديل)
@@ -1350,18 +1393,25 @@ export default function AdminPanel({
       )
     );
 
+    const targetOrderId = editingOrder.id;
     setEditingOrder(null);
-    alert(`تم حفظ التعديلات على الطلب ${editingOrder.id} بنجاح!`);
+    triggerAlert(`تم حفظ التعديلات على الطلب ${targetOrderId} بنجاح!`);
   };
 
   const cancelOrderPayment = (order: ShippingOrder) => {
-    if (confirm(`هل أنت متأكد من رغبتك في إلغاء وتجميد الطلب ${order.id}؟`)) {
-      setOrders(prev =>
-        prev.map(ord =>
-          ord.id === order.id ? { ...ord, status: 'cancelled' } : ord
-        )
-      );
-    }
+    triggerConfirm(
+      'رفض وإلغاء الطلب',
+      `هل أنت متأكد من رغبتك في إلغاء وتجميد الطلب رقم ${order.id} ورفض الحوالة؟`,
+      () => {
+        setOrders(prev =>
+          prev.map(ord =>
+            ord.id === order.id ? { ...ord, status: 'cancelled' } : ord
+          )
+        );
+        triggerAlert(`تم إلغاء الطلب رقم ${order.id} بنجاح!`);
+      },
+      true
+    );
   };
 
   // ================= ZONE-TO-ZONE MANAGEMENT HELPERS =================
@@ -3505,13 +3555,24 @@ export default function AdminPanel({
                             <button
                               type="button"
                               onClick={() => cancelOrderPayment(order)}
-                              className="rounded border border-red-100 hover:bg-red-50 text-red-500 py-1 px-2 text-[10px] font-bold transition flex items-center justify-center gap-1"
+                              className="rounded border border-red-150 hover:bg-red-50 text-red-500 py-1 px-2 text-[10px] font-bold transition flex items-center justify-center gap-1"
                               title="رفض الحوالة وإلغاء الطلب"
                             >
                               <XCircle className="h-3 w-3" />
                               <span>رفض وإلغاء</span>
                             </button>
                           )}
+
+                          {/* Delete Order trigger */}
+                          <button
+                            type="button"
+                            onClick={() => deleteOrder(order.id)}
+                            className="rounded border border-rose-200 hover:bg-rose-50 text-rose-600 py-1 px-2 text-[10px] font-bold transition flex items-center justify-center gap-1"
+                            title="حذف الطلب نهائياً من سجل النظام"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                            <span>حذف الطلب</span>
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -8229,6 +8290,55 @@ export default function AdminPanel({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Custom Non-blocking Alert Modal */}
+      {customAlertMessage && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+          <div className="relative max-w-sm w-full rounded-2xl bg-white p-6 shadow-2xl border border-slate-100 text-right" dir="rtl">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 text-blue-600 mb-4">
+              <Info className="h-6 w-6" />
+            </div>
+            <h3 className="text-sm font-black text-slate-800 mb-2">تنبيه النظام</h3>
+            <p className="text-xs text-slate-500 leading-relaxed mb-5">{customAlertMessage}</p>
+            <button
+              type="button"
+              onClick={() => setCustomAlertMessage(null)}
+              className="w-full rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 text-xs transition cursor-pointer"
+            >
+              موافق
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Custom Non-blocking Confirm Modal */}
+      {customConfirmConfig && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+          <div className="relative max-w-sm w-full rounded-2xl bg-white p-6 shadow-2xl border border-slate-100 text-right" dir="rtl">
+            <div className={`flex h-12 w-12 items-center justify-center rounded-full mb-4 ${customConfirmConfig.isDestructive ? 'bg-red-50 text-red-600' : 'bg-blue-50 text-blue-600'}`}>
+              <ShieldAlert className="h-6 w-6" />
+            </div>
+            <h3 className="text-sm font-black text-slate-800 mb-2">{customConfirmConfig.title}</h3>
+            <p className="text-xs text-slate-500 leading-relaxed mb-5">{customConfirmConfig.message}</p>
+            <div className="flex gap-2.5">
+              <button
+                type="button"
+                onClick={customConfirmConfig.onConfirm}
+                className={`flex-1 rounded-xl font-bold py-2 text-xs transition text-white cursor-pointer ${customConfirmConfig.isDestructive ? 'bg-red-600 hover:bg-red-700' : 'bg-blue-600 hover:bg-blue-700'}`}
+              >
+                {customConfirmConfig.confirmText || 'تأكيد'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setCustomConfirmConfig(null)}
+                className="flex-1 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-650 py-2 text-xs font-semibold transition cursor-pointer"
+              >
+                {customConfirmConfig.cancelText || 'تراجع'}
+              </button>
+            </div>
           </div>
         </div>
       )}
