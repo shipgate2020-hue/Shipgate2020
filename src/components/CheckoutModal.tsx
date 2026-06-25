@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Carrier, PackageBox, SavedAddress, DiscountCoupon, User } from '../types';
+import { COUNTRIES } from '../data';
 
 interface CheckoutModalProps {
   isOpen: boolean;
@@ -49,6 +50,8 @@ interface CheckoutModalProps {
     couponCode?: string;
     discountAmount?: number;
     paymentMethod?: string;
+    senderCountry?: string;
+    recipientCountry?: string;
   }) => void;
   estimate: {
     fromCountry: string;
@@ -333,6 +336,8 @@ export default function CheckoutModal({
   const [senderAddress, setSenderAddress] = useState('');
   const [senderCity, setSenderCity] = useState('');
   const [senderAddressDetail, setSenderAddressDetail] = useState('');
+  const [senderCountry, setSenderCountry] = useState(estimate?.fromCountry || 'SA');
+  const [recipientCountry, setRecipientCountry] = useState(estimate?.toCountry || 'SA');
   
   // New features starting here:
   const [recipientShortAddress, setRecipientShortAddress] = useState('');
@@ -854,6 +859,8 @@ export default function CheckoutModal({
 
       // Preserve domestic or specific lookup cities configured on calculations stage
       if (estimate) {
+        setSenderCountry(estimate.fromCountry || 'SA');
+        setRecipientCountry(estimate.toCountry || 'SA');
         const estAny = estimate as any;
         if (estAny.senderCity) {
           setSenderCity(estAny.senderCity);
@@ -1068,14 +1075,14 @@ export default function CheckoutModal({
     const fullRecipientAddress = `${recipientCity.trim()}، ${recipientAddressDetail.trim()}`;
     
     // Saudi short address validation if SA is destination/origin
-    const isSaudiShipment = estimate.toCountry === 'SA' || estimate.fromCountry === 'SA';
+    const isSaudiShipment = recipientCountry === 'SA' || senderCountry === 'SA';
 
     if (isSaudiShipment) {
-      if (estimate.fromCountry === 'SA' && !senderShortAddress.trim()) {
+      if (senderCountry === 'SA' && !senderShortAddress.trim()) {
         setError('الرجاء إدخال العنوان الوطني المختصر للمرسل لتأكيد الشحن (يتطلب 8 رموز، مثل: KAFD1030).');
         return;
       }
-      if (estimate.toCountry === 'SA' && !recipientShortAddress.trim()) {
+      if (recipientCountry === 'SA' && !recipientShortAddress.trim()) {
         setError('الرجاء إدخال العنوان الوطني المختصر للمستقبل لتأكيد الشحن (يتطلب 8 رموز، مثل: KAFD1030).');
         return;
       }
@@ -1213,6 +1220,8 @@ export default function CheckoutModal({
         couponCode: appliedCoupon ? appliedCoupon.code : undefined,
         discountAmount: appliedCoupon ? discountAmount : 0,
         paymentMethod: paymentMethod,
+        senderCountry: senderCountry,
+        recipientCountry: recipientCountry,
       });
       setSuccess('');
     }, 1500);
@@ -1264,7 +1273,7 @@ export default function CheckoutModal({
   };
 
   // Dynamic conditions check
-  const isSaudiShipment = estimate.toCountry === 'SA' || estimate.fromCountry === 'SA';
+  const isSaudiShipment = recipientCountry === 'SA' || senderCountry === 'SA';
   // Check if multiple cartons are part of this shipment estimate
   const cartonCount = estimate.packages?.length || 1;
 
@@ -1601,7 +1610,7 @@ export default function CheckoutModal({
             <div className="space-y-4 text-right border-t border-slate-100 pt-4">
               <h4 className="text-xs font-black text-indigo-800 border-r-4 border-indigo-600 pr-2 leading-none">معلومات المرسل (صاحب الشحنة) ومكان الاستلام وموعد البيكاب</h4>
               
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1.5">اسم المرسل بالكامل</label>
                   <div className="relative">
@@ -1635,6 +1644,24 @@ export default function CheckoutModal({
                     <div className="absolute inset-y-0 right-3 flex items-center pointer-events-none text-slate-400">
                       <Phone className="h-4 w-4" />
                     </div>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1.5">بلد الإرسال (المنشأ) <span className="text-red-500 font-bold">*</span></label>
+                  <div className="relative">
+                    <select
+                      id="order-sender-country"
+                      value={senderCountry}
+                      onChange={(e) => setSenderCountry(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3 text-xs font-bold text-slate-800 transition focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100 cursor-pointer"
+                    >
+                      {COUNTRIES.map((c) => (
+                        <option key={`sender-country-${c.code}`} value={c.code}>
+                          {c.flag} {c.nameAr} ({c.code})
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 </div>
               </div>
@@ -1936,7 +1963,7 @@ export default function CheckoutModal({
             <div className="space-y-4 text-right border-t border-slate-100 pt-4">
               <h4 className="text-xs font-black text-slate-800 border-r-4 border-blue-600 pr-2 leading-none">معلومات المستلم ومكان التسليم</h4>
               
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1.5">اسم المستلم بالكامل</label>
                   <div className="relative">
@@ -1970,6 +1997,24 @@ export default function CheckoutModal({
                     <div className="absolute inset-y-0 right-3 flex items-center pointer-events-none text-slate-400">
                       <Phone className="h-4 w-4" />
                     </div>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1.5">بلد الاستلام (الوجهة) <span className="text-red-500 font-bold">*</span></label>
+                  <div className="relative">
+                    <select
+                      id="order-recipient-country"
+                      value={recipientCountry}
+                      onChange={(e) => setRecipientCountry(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 px-3 text-xs font-bold text-slate-800 transition focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100 cursor-pointer"
+                    >
+                      {COUNTRIES.map((c) => (
+                        <option key={`recipient-country-${c.code}`} value={c.code}>
+                          {c.flag} {c.nameAr} ({c.code})
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 </div>
               </div>

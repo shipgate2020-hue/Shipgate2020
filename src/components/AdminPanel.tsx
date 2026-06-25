@@ -412,6 +412,8 @@ export default function AdminPanel({
   const [editOrderPrice, setEditOrderPrice] = useState<number>(0);
   const [editOrderStatus, setEditOrderStatus] = useState<'pending' | 'confirmed' | 'cancelled'>('pending');
   const [editOrderWaybillNum, setEditOrderWaybillNum] = useState('');
+  const [editOrderFromCountry, setEditOrderFromCountry] = useState('');
+  const [editOrderToCountry, setEditOrderToCountry] = useState('');
 
   // ================= ADMIN CUSTOMERS & INVOICES MANAGEMENT STATES =================
 
@@ -1297,7 +1299,8 @@ export default function AdminPanel({
       (order.senderName && order.senderName.toLowerCase().includes(query));
       
     const matchStatus = !orderFilterStatus || order.status === orderFilterStatus;
-    const matchCarrier = !orderFilterCarrier || order.carrier === orderFilterCarrier;
+    const matchCarrier = !orderFilterCarrier || 
+      order.carrier.toLowerCase().includes(orderFilterCarrier.toLowerCase());
     
     let matchDate = true;
     if (orderFilterDate && order.createdAt) {
@@ -1384,6 +1387,8 @@ export default function AdminPanel({
     setEditOrderPrice(order.price);
     setEditOrderStatus(order.status);
     setEditOrderWaybillNum(order.waybillNumber || '');
+    setEditOrderFromCountry(order.fromCountry || 'SA');
+    setEditOrderToCountry(order.toCountry || 'SA');
   };
 
   const handleSaveOrderEditing = (e: React.FormEvent) => {
@@ -1404,6 +1409,8 @@ export default function AdminPanel({
               price: editOrderPrice,
               status: editOrderStatus,
               waybillNumber: editOrderWaybillNum.trim() || undefined,
+              fromCountry: editOrderFromCountry,
+              toCountry: editOrderToCountry,
             }
           : ord
       )
@@ -1582,7 +1589,7 @@ export default function AdminPanel({
             <span>لوحة الإدارة والتحكم الشاملة (CMS)</span>
           </h2>
           <p className="text-xs text-slate-400 mt-1">
-            إدارة مسارات أسعار شركات الشحن بشكل مستقل، ومراجعة ومعاينة إيصالات التحويل البنكي وتأكيد الطلبات وإصدار البوليسات وتعديلها.
+            إدارة مسارات أسعار شركات الشحن بشكل مستقل، ومراجعة ومعاينة إيصالات التحويل البنكي وتأكيد الطلبات وإصدار البوليصات وتعديلها.
           </p>
         </div>
 
@@ -3384,6 +3391,12 @@ export default function AdminPanel({
                                   <span className="font-mono">{order.senderShortAddress}</span>
                                 </div>
                               )}
+                              {order.fromCountry && (
+                                <div className="mt-1 font-bold text-[9px] text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-200/40 max-w-max flex items-center gap-1">
+                                  <span>🌍 بلد المرسل:</span>
+                                  <span>{getCountryName(order.fromCountry)}</span>
+                                </div>
+                              )}
                             </>
                           ) : (
                             <span className="text-[9.5px] text-slate-400 italic">بدون بيانات مرسل إضافية</span>
@@ -3399,6 +3412,12 @@ export default function AdminPanel({
                           <div className="font-black text-slate-800 text-[10px] leading-tight">{order.recipientName}</div>
                           <div className="text-[9.5px] text-slate-600 font-mono leading-none">{order.recipientPhone}</div>
                           <div className="text-[9.5px] text-slate-500 leading-normal max-w-xs line-clamp-2" title={order.recipientAddress}>{order.recipientAddress}</div>
+                          {order.toCountry && (
+                            <div className="mt-1 font-bold text-[9px] text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200/40 max-w-max flex items-center gap-1">
+                              <span>🌍 بلد المستلم:</span>
+                              <span>{getCountryName(order.toCountry)}</span>
+                            </div>
+                          )}
                         </div>
 
                         {order.recipientShortAddress && (
@@ -8053,15 +8072,31 @@ export default function AdminPanel({
               <div className="space-y-3.5 pt-2">
                 <div className="bg-indigo-50/30 p-3 rounded-lg border border-indigo-100/60 space-y-2 mb-2 text-right">
                   <span className="text-[10px] font-black text-indigo-800 block">📦 معلومات المرسل والبيكاب</span>
-                  <div>
-                    <label className="block text-[9px] text-slate-500 mb-0.5 font-bold">اسم المرسل</label>
-                    <input
-                      type="text"
-                      required
-                      value={editOrderSenderName}
-                      onChange={(e) => setEditOrderSenderName(e.target.value)}
-                      className="w-full rounded-lg border border-slate-205 bg-white p-1.5 text-xs font-bold text-slate-800 focus:outline-none"
-                    />
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[9px] text-slate-500 mb-0.5 font-bold">اسم المرسل</label>
+                      <input
+                        type="text"
+                        required
+                        value={editOrderSenderName}
+                        onChange={(e) => setEditOrderSenderName(e.target.value)}
+                        className="w-full rounded-lg border border-slate-205 bg-white p-1.5 text-xs font-bold text-slate-800 focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[9px] text-slate-500 mb-0.5 font-bold">بلد المرسل</label>
+                      <select
+                        value={editOrderFromCountry}
+                        onChange={(e) => setEditOrderFromCountry(e.target.value)}
+                        className="w-full rounded-lg border border-slate-205 bg-white p-1.5 text-xs font-bold text-slate-800 focus:outline-none cursor-pointer"
+                      >
+                        {COUNTRIES.map((c) => (
+                          <option key={`edit-sender-country-${c.code}`} value={c.code}>
+                            {c.flag} {c.nameAr}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
@@ -8087,15 +8122,31 @@ export default function AdminPanel({
                   </div>
                 </div>
 
-                <div className="border-t border-slate-100 pt-2 text-right">
-                  <label className="block text-[10px] text-slate-500 mb-1 font-bold">اسم المستلم بالكامل</label>
-                  <input
-                    type="text"
-                    required
-                    value={editOrderRecipient}
-                    onChange={(e) => setEditOrderRecipient(e.target.value)}
-                    className="w-full rounded-lg border border-slate-205 bg-slate-50 p-2 text-xs font-bold text-slate-800"
-                  />
+                <div className="border-t border-slate-100 pt-2 text-right grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[10px] text-slate-500 mb-1 font-bold">اسم المستلم بالكامل</label>
+                    <input
+                      type="text"
+                      required
+                      value={editOrderRecipient}
+                      onChange={(e) => setEditOrderRecipient(e.target.value)}
+                      className="w-full rounded-lg border border-slate-205 bg-slate-50 p-2 text-xs font-bold text-slate-800"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] text-slate-500 mb-1 font-bold">بلد المستلم</label>
+                    <select
+                      value={editOrderToCountry}
+                      onChange={(e) => setEditOrderToCountry(e.target.value)}
+                      className="w-full rounded-lg border border-slate-205 bg-slate-50 p-2 text-xs font-bold text-slate-800 cursor-pointer"
+                    >
+                      {COUNTRIES.map((c) => (
+                        <option key={`edit-recipient-country-${c.code}`} value={c.code}>
+                          {c.flag} {c.nameAr}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">

@@ -2054,6 +2054,8 @@ export default function App() {
     couponCode?: string;
     discountAmount?: number;
     paymentMethod?: 'bank' | 'card' | 'wallet';
+    senderCountry?: string;
+    recipientCountry?: string;
   }) => {
     if (!user) return;
 
@@ -2079,8 +2081,8 @@ export default function App() {
     const newOrder: ShippingOrder = {
       id: `SG-ORD-${1000 + orders.length + 1}`,
       userEmail: user.email,
-      fromCountry: estimate.fromCountry,
-      toCountry: estimate.toCountry,
+      fromCountry: orderData.senderCountry || estimate.fromCountry,
+      toCountry: orderData.recipientCountry || estimate.toCountry,
       recipientName: orderData.recipientName,
       recipientPhone: orderData.recipientPhone,
       recipientAddress: orderData.recipientAddress,
@@ -2894,8 +2896,8 @@ export default function App() {
                         <History className="h-4.5 w-4.5 animate-pulse" />
                       </div>
                       <div>
-                        <h4 className="text-sm font-black text-slate-800">طلبات الشحن وبوليسات التأكيد لحسابك</h4>
-                        <p className="text-[11px] text-slate-400 leading-none">تتبع حالة تأكيد الحوالات البنكية وتحميل البوليسات الجاهزة لطرودك.</p>
+                        <h4 className="text-sm font-black text-slate-800">طلبات الشحن وبوليصات التأكيد لحسابك</h4>
+                        <p className="text-[11px] text-slate-400 leading-none">تتبع حالة تأكيد الحوالات البنكية وتحميل البوليصات الجاهزة لطرودك.</p>
                       </div>
                     </div>
                     <span className="text-[10px] font-mono font-bold text-slate-500 bg-slate-50 border border-slate-150 px-2 py-1 rounded max-w-fit self-start sm:self-auto leading-none">
@@ -4780,7 +4782,7 @@ export default function App() {
                   <div className="space-y-2">
                     <h3 className="text-base font-black text-slate-800 font-sans">تسجيل الدخول لتتبع طرودك وعناوينك</h3>
                     <p className="text-xs text-slate-455 leading-relaxed font-sans max-w-sm mx-auto">
-                      جميع طلبات الشحن وبوليسات التأكيد لحساباتكم والرموز الوطنية وعناوين عملائكم يتم مزامنتها سحابياً بطرق مشفرة وآمنة بالكامل للوصول من أي مكان.
+                      جميع طلبات الشحن وبوليصات التأكيد لحساباتكم والرموز الوطنية وعناوين عملائكم يتم مزامنتها سحابياً بطرق مشفرة وآمنة بالكامل للوصول من أي مكان.
                     </p>
                   </div>
                   <div className="pt-2">
