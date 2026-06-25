@@ -983,12 +983,28 @@ export default function AdminPanel({
           notes: editUserNotes,
           status: editUserStatus,
           password: updatedPassword,
+          resetRequested: false,
+          resetRequestedAt: undefined
         };
       }
       return acc;
     }));
     
     setEditingUser(null);
+  };
+
+  const clearPasswordResetRequest = (email: string) => {
+    setUserAccounts(prev => prev.map(acc => {
+      if (acc.email === email) {
+        return {
+          ...acc,
+          resetRequested: false,
+          resetRequestedAt: undefined
+        };
+      }
+      return acc;
+    }));
+    triggerAlert(`تم إلغاء وإزالة طلب استرداد كلمة المرور للعميل ذو البريد ${email} بنجاح!`);
   };
 
   const handleDeleteUserAccount = (email: string) => {
@@ -5204,13 +5220,20 @@ export default function AdminPanel({
                             {client.email}
                           </span>
                         </div>
-                        <span className={`px-2 py-0.5 text-[9px] font-bold rounded-lg ${
-                          client.status === 'suspended'
-                            ? 'bg-red-50 text-red-600 border border-red-100'
-                            : 'bg-emerald-50 text-emerald-700 border border-emerald-100'
-                        }`}>
-                          {client.status === 'suspended' ? '🚫 معطل وموقف' : '✅ نشط فعال'}
-                        </span>
+                        <div className="flex flex-col items-end gap-1">
+                          <span className={`px-2 py-0.5 text-[9px] font-bold rounded-lg ${
+                            client.status === 'suspended'
+                              ? 'bg-red-50 text-red-600 border border-red-100'
+                              : 'bg-emerald-50 text-emerald-700 border border-emerald-100'
+                          }`}>
+                            {client.status === 'suspended' ? '🚫 معطل وموقف' : '✅ نشط فعال'}
+                          </span>
+                          {client.resetRequested && (
+                            <span className="px-2 py-0.5 text-[9px] font-black rounded-lg bg-amber-100 text-amber-800 border border-amber-200 animate-pulse">
+                              ⚠️ طلب استعادة كلمة مرور
+                            </span>
+                          )}
+                        </div>
                       </div>
 
                       <div className="grid grid-cols-2 gap-2 mt-3.5 pt-2.5 border-t border-slate-100/60 text-[10px] text-slate-500 font-sans">
@@ -5232,7 +5255,17 @@ export default function AdminPanel({
                       )}
 
                       {/* Control buttons */}
-                      <div className="flex gap-1.5 justify-end mt-3 border-t border-slate-100/40 pt-2.5" onClick={e => e.stopPropagation()}>
+                      <div className="flex gap-1.5 justify-end mt-3 border-t border-slate-100/40 pt-2.5 flex-wrap" onClick={e => e.stopPropagation()}>
+                        {client.resetRequested && (
+                          <button
+                            type="button"
+                            onClick={() => clearPasswordResetRequest(client.email)}
+                            className="p-1 px-2 rounded-lg border border-amber-200 bg-amber-50 hover:bg-amber-100 text-[10px] font-black text-amber-700 flex items-center gap-1 cursor-pointer"
+                          >
+                            <Check className="h-3 w-3 text-amber-600" />
+                            <span>تم الحل / مسح الطلب</span>
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => handleEditUserClick(client)}

@@ -5,7 +5,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { User, SavedUserRecord } from '../types';
-import { Mail, Shield, User as UserIcon, X, Lock, Eye, EyeOff, Sparkles, Phone } from 'lucide-react';
+import { Mail, Shield, User as UserIcon, X, Lock, Eye, EyeOff, Sparkles, Phone, MessageSquare, Check, HelpCircle } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import Logo from './Logo';
 import { initializeApp, getApps, getApp } from 'firebase/app';
@@ -51,6 +51,8 @@ export default function AuthModal({
   const [recoveryNewPassword, setRecoveryNewPassword] = useState('');
   const [recoveryConfirmPassword, setRecoveryConfirmPassword] = useState('');
   const [recoveryShowPassword, setRecoveryShowPassword] = useState(false);
+  const [recoveryMethodsVisible, setRecoveryMethodsVisible] = useState(false);
+  const [recoveryRequestLogged, setRecoveryRequestLogged] = useState(false);
   
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -258,6 +260,8 @@ export default function AuthModal({
     setRecoveryNewPassword('');
     setRecoveryConfirmPassword('');
     setRecoveryShowPassword(false);
+    setRecoveryMethodsVisible(false);
+    setRecoveryRequestLogged(false);
   };
 
   const isCurrentInputAdmin = checkIsAdmin(email);
@@ -293,21 +297,21 @@ export default function AuthModal({
           </button>
 
           {isRecovering ? (
-            /* Simple custom Firebase Auth password reset screen */
+            /* Custom secure password recovery screen */
             <>
               <div className="mb-6 mt-2 text-center">
                 <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
-                  <Mail className="h-5 w-5 animate-pulse" />
+                  <Shield className="h-5 w-5 animate-pulse" />
                 </div>
                 <h2 className="mt-3 text-sm font-black text-slate-850">
-                  استعادة كلمة المرور عبر البريد الإلكتروني
+                  استعادة كلمة المرور للحساب
                 </h2>
                 <p className="mt-1.5 text-2xs text-slate-400 leading-normal max-w-xs mx-auto">
-                  أدخل بريدك الإلكتروني المسجل وسيقوم نظام Firebase بإرسال رابط آمن ومباشر لإعادة تعيين كلمة المرور الخاصة بك فوراً.
+                  أدخل بريدك الإلكتروني المسجل لتقديم طلب استعادة كلمة المرور الخاص بك وتعيين كلمة مرور جديدة عبر الدعم أو لوحة التحكم.
                 </p>
               </div>
 
-              <div className="space-y-4">
+              <div className="space-y-4 text-right">
                 {error && (
                   <div className="rounded-xl bg-red-50 p-3 text-2xs font-bold text-red-600 border border-red-100/60 leading-relaxed">
                     ⚠️ {error}
@@ -320,66 +324,138 @@ export default function AuthModal({
                   </div>
                 )}
 
-                <div>
-                  <label className="block text-2xs font-bold text-slate-550 mb-1">البريد الإلكتروني للتعافي</label>
-                  <div className="relative">
-                    <input
-                      type="email"
-                      placeholder="name@example.com"
-                      value={recoveryEmail}
-                      onChange={(e) => setRecoveryEmail(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-4 pr-10 text-xs font-mono font-bold text-slate-800 transition-all focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
-                      required
-                    />
-                    <div className="absolute inset-y-0 right-3 flex items-center pointer-events-none text-slate-400">
-                      <Mail className="h-4 w-4" />
+                {!recoveryMethodsVisible ? (
+                  <>
+                    <div>
+                      <label className="block text-2xs font-bold text-slate-550 mb-1">البريد الإلكتروني المسجل</label>
+                      <div className="relative">
+                        <input
+                          type="email"
+                          placeholder="name@example.com"
+                          value={recoveryEmail}
+                          onChange={(e) => setRecoveryEmail(e.target.value)}
+                          className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-4 pr-10 text-xs font-mono font-bold text-slate-800 transition-all focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-100"
+                          required
+                        />
+                        <div className="absolute inset-y-0 right-3 flex items-center pointer-events-none text-slate-400">
+                          <Mail className="h-4 w-4" />
+                        </div>
+                      </div>
                     </div>
+
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setError('');
+                        setSuccess('');
+                        const emailTrimmed = recoveryEmail.trim().toLowerCase();
+                        if (!emailTrimmed || !emailTrimmed.includes('@')) {
+                          setError('يرجى كتابة بريد إلكتروني صحيح للبحث عنه.');
+                          return;
+                        }
+
+                        // Search custom accounts
+                        const matched = userAccounts.find(u => u.email.toLowerCase() === emailTrimmed);
+                        if (!matched) {
+                          setError('عذراً، البريد الإلكتروني المدخل غير مسجل لدينا كعميل في النظام.');
+                          return;
+                        }
+
+                        // Mark request locally and trigger sync
+                        const updated = userAccounts.map(u => {
+                          if (u.email.toLowerCase() === emailTrimmed) {
+                            return {
+                              ...u,
+                              resetRequested: true,
+                              resetRequestedAt: new Date().toISOString()
+                            };
+                          }
+                          return u;
+                        });
+                        setUserAccounts(updated);
+
+                        setRecoveryMethodsVisible(true);
+                        setSuccess('رائع! لقد وجدنا حسابك بنجاح. نظراً لأن الخصوصية والأمان تدار بالكامل محلياً ومشفرة، يرجى اختيار إحدى الطرق السريعة التالية لاستعادة كلمة المرور فوراً:');
+                      }}
+                      className="w-full rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 py-3 text-xs font-bold text-white shadow-md hover:from-amber-600 hover:to-amber-700 transition duration-200 cursor-pointer"
+                    >
+                      التحقق من البريد ومتابعة الاستعادة 🔍
+                    </button>
+                  </>
+                ) : (
+                  <div className="space-y-3 pt-1">
+                    {/* Option 1: WhatsApp Support Direct */}
+                    <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-3 text-right">
+                      <span className="block text-[10px] font-extrabold text-slate-400 mb-2">الخيار الأول: الاستعادة الفورية عبر الواتساب</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const adminWhatsApp = localStorage.getItem('shipgate_admin_whatsapp') || '966552222222';
+                          const cleanPhone = adminWhatsApp.replace(/[\s\+\-]/g, '');
+                          const msg = `مرحباً دعم شِب قيت، لقد فقدت كلمة المرور لحسابي المسجل بالبريد: ${recoveryEmail.trim().toLowerCase()}. أرجو تزويدي بكلمة مرور مؤقتة لإعادة تعيينها. شكراً لكم.`;
+                          const url = `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(msg)}`;
+                          window.open(url, '_blank', 'noopener,noreferrer');
+                        }}
+                        className="w-full rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold py-2 px-3 text-2xs transition flex items-center justify-center gap-2 cursor-pointer shadow-sm"
+                      >
+                        <MessageSquare className="h-4 w-4" />
+                        <span>تواصل فوري مع الدعم عبر WhatsApp 💬</span>
+                      </button>
+                    </div>
+
+                    {/* Option 2: Internal request */}
+                    <div className="rounded-xl border border-slate-100 bg-slate-50/50 p-3 text-right">
+                      <span className="block text-[10px] font-extrabold text-slate-400 mb-2">الخيار الثاني: إرسال تنبيه إلكتروني للوحة الإدارة</span>
+                      
+                      {recoveryRequestLogged ? (
+                        <div className="rounded-lg bg-indigo-50 border border-indigo-100 p-2 text-center text-3xs font-bold text-indigo-800 flex items-center justify-center gap-1.5">
+                          <Check className="h-3.5 w-3.5 text-indigo-600" />
+                          <span>تم تسجيل وإرسال طلب التنبيه بنجاح إلى لوحة الإدارة!</span>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRecoveryRequestLogged(true);
+                            // We already set resetRequested: true on search step
+                          }}
+                          className="w-full rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-extrabold py-2 px-3 text-2xs transition flex items-center justify-center gap-2 cursor-pointer shadow-sm"
+                        >
+                          <Check className="h-4 w-4" />
+                          <span>إرسال طلب استعادة إلكتروني للإدارة 🖥️</span>
+                        </button>
+                      )}
+                      <p className="text-[9px] text-slate-400 mt-2 leading-relaxed">
+                        عند إرسال الطلب، سيظهر تنبيه وامض باللون الذهبي بجانب اسمك في لوحة تحكم الإدارة لتقوم الإدارة فوراً بتعيين كلمة مرور مؤقتة والتواصل معك هاتفياً.
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRecoveryMethodsVisible(false);
+                        setRecoveryRequestLogged(false);
+                        setError('');
+                        setSuccess('');
+                      }}
+                      className="w-full text-center text-2xs font-bold text-slate-500 hover:text-slate-700 transition"
+                    >
+                      ← الرجوع وإدخال بريد إلكتروني آخر
+                    </button>
                   </div>
-                </div>
+                )}
 
-                <button
-                  type="button"
-                  onClick={async () => {
-                    setError('');
-                    setSuccess('');
-                    const emailTrimmed = recoveryEmail.trim().toLowerCase();
-                    if (!emailTrimmed || !emailTrimmed.includes('@')) {
-                      setError('يرجى كتابة بريد إلكتروني صحيح للبحث عنه.');
-                      return;
-                    }
-
-                    const firebaseAuth = getFirebaseAuthInstance();
-                    if (!firebaseAuth) {
-                      setError('عذراً، فشل الاتصال بنظام المصادقة حالياً.');
-                      return;
-                    }
-
-                    try {
-                      await sendPasswordResetEmail(firebaseAuth, emailTrimmed);
-                      setSuccess('رائع! تمت العملية بنجاح. تم إرسال رابط آمن لإعادة تعيين كلمة المرور إلى بريدكم المسجل 📬 (يرجى التحقق من البريد الوارد أو البريد المهمل).');
-                    } catch (err: any) {
-                      console.error("[Firebase Auth] Password reset email failed:", err);
-                      if (err.code === 'auth/user-not-found') {
-                        setError('عذراً، البريد الإلكتروني المدخل غير مسجل لدينا.');
-                      } else {
-                        setError(`فشل إرسال رابط إعادة التعيين: ${err.message || err}`);
-                      }
-                    }
-                  }}
-                  className="w-full rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 py-3 text-xs font-bold text-white shadow-md hover:from-amber-600 hover:to-amber-700 transition duration-200 cursor-pointer"
-                >
-                  إرسال رابط الاستعادة الآمن 📬
-                </button>
-
-                <div className="text-center pt-2">
+                <div className="text-center pt-2 border-t border-slate-50 mt-4">
                   <button
                     type="button"
                     onClick={() => {
                       setIsRecovering(false);
                       setError('');
                       setSuccess('');
+                      setRecoveryMethodsVisible(false);
+                      setRecoveryRequestLogged(false);
                     }}
-                    className="text-2xs font-extrabold text-blue-600 hover:underline cursor-pointer"
+                    className="text-2xs font-extrabold text-blue-600 hover:underline cursor-pointer animate-pulse"
                   >
                     تراجع والعودة لتسجيل الدخول
                   </button>

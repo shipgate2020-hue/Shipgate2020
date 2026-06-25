@@ -193,6 +193,8 @@ export interface SavedUserRecord {
   isGoogleUser?: boolean;
   recoveryCode?: string;
   recoveryRequestedAt?: string;
+  resetRequested?: boolean;
+  resetRequestedAt?: string;
   walletBalance?: number;
 }
 
