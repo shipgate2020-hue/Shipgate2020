@@ -5,12 +5,19 @@ service cloud.firestore {
     // Helper function to check if the current user is an administrator or assistant administrator
     function isAdmin() {
       return request.auth != null && request.auth.token.email != null && (
-        request.auth.token.email.lower() == 'shipgate2020@gmail.com' ||
-        request.auth.token.email.lower() == 'mazenphone@gmail.com' ||
-        (exists(/databases/$(database)/documents/config/sharedStore) && (
-          request.auth.token.email.lower() == get(/databases/$(database)/documents/config/sharedStore).data.get('shipgate_admin_email', 'shipgate2020@gmail.com').lower() ||
-          request.auth.token.email.lower() in get(/databases/$(database)/documents/config/sharedStore).data.get('shipgate_assistant_admins', [])
-        ))
+        request.auth.token.email == 'shipgate2020@gmail.com' ||
+        request.auth.token.email == 'mazenphone@gmail.com' ||
+        request.auth.token.email == 'Mazenphone@gmail.com' ||
+        isDynamicAdmin()
+      );
+    }
+
+    function isDynamicAdmin() {
+      return exists(/databases/$(database)/documents/config/sharedStore) && (
+        ('shipgate_admin_email' in get(/databases/$(database)/documents/config/sharedStore).data && 
+         request.auth.token.email == get(/databases/$(database)/documents/config/sharedStore).data.shipgate_admin_email) ||
+        ('shipgate_assistant_admins' in get(/databases/$(database)/documents/config/sharedStore).data && 
+         request.auth.token.email in get(/databases/$(database)/documents/config/sharedStore).data.shipgate_assistant_admins)
       );
     }
 
