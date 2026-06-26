@@ -226,21 +226,13 @@ export default function App() {
   // Define clean applyServerData at component level so it is reusable anywhere (e.g. on snapshot updates or manual pull)
   const applyServerData = (data: any) => {
     if (data && Object.keys(data).length > 0) {
-      // Keep reference of all fields initially loaded from the server
-      serverDataRef.current = { ...data };
+      // Keep a deep cloned reference of all fields initially loaded from the server to prevent reference-sharing mutations
+      serverDataRef.current = JSON.parse(JSON.stringify(data));
 
       // Wrap storage updates in the sync state to block feedback writes
       isSyncingFromServerRef.current = true;
       try {
         const canUpdate = (key: string) => {
-          // If the user is an admin, the initial load is completed, and the key is an admin-editable configuration/setting,
-          // we lock it from being overwritten by any background Firestore snapshot updates.
-          if (user?.isAdmin && serverDataLoaded) {
-            // Allow orders and user accounts to propagate in real-time, but block all settings
-            if (key !== 'shipgate_orders' && key !== 'alkoon_orders' && key !== 'shipgate_user_accounts') {
-              return false;
-            }
-          }
           const lastLocalUpdate = locallyModifiedKeysRef.current[key] || 0;
           return (Date.now() - lastLocalUpdate) > 5000; // Lock for 5 seconds after a local edit
         };
@@ -534,8 +526,36 @@ export default function App() {
           if (data.shipgate_user_accounts && canUpdate('shipgate_user_accounts')) {
             const parsed = typeof data.shipgate_user_accounts === 'string' ? JSON.parse(data.shipgate_user_accounts) : data.shipgate_user_accounts;
             if (Array.isArray(parsed)) {
-              setUserAccounts(parsed);
-            } else {
+              const adminIdx = parsed.findIndex(a => a.email.toLowerCase() === 'shipgate2020@gmail.com');
+              if (adminIdx === -1) {
+                parsed.push({
+                  email: 'shipgate2020@gmail.com',
+                  password: '5637c169e7010f068ef2d42f80a79db4482c6689d6e1ca34f86b93b25260039e',
+                  fullName: 'المدير العام الرئيسي',
+                  phone: '0500000000',
+                  registeredAt: new Date().toISOString(),
+                  status: 'active',
+                  notes: 'حساب المدير العام المالي واللوجسيتي المدمج تلقائياً.'
+                });
+              } else if (!parsed[adminIdx].password) {
+                parsed[adminIdx].password = '5637c169e7010f068ef2d42f80a79db4482c6689d6e1ca34f86b93b25260039e';
+              }
+
+              const mazenIdx = parsed.findIndex(a => a.email.toLowerCase() === 'mazenphone@gmail.com');
+              if (mazenIdx === -1) {
+                parsed.push({
+                  email: 'mazenphone@gmail.com',
+                  password: '8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92',
+                  fullName: 'مازن الشريفي (صاحب الحساب)',
+                  phone: '0508381155',
+                  registeredAt: new Date().toISOString(),
+                  status: 'active',
+                  notes: 'عميل مميز للشركة ومؤسس البوابة - يرجى تسريع تسليم بوليصاته باستمرار.'
+                });
+              } else if (!parsed[mazenIdx].password) {
+                parsed[mazenIdx].password = '8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92';
+              }
+
               setUserAccounts(parsed);
             }
           }
@@ -686,9 +706,6 @@ export default function App() {
     // Mark key as locally modified right now
     locallyModifiedKeysRef.current[key] = Date.now();
 
-    // Update the reference so we don't save the same change multiple times
-    serverDataRef.current[key] = value;
-
     // Buffer this update
     pendingUpdatesRef.current[key] = value;
     
@@ -706,6 +723,9 @@ export default function App() {
       const keysCount = Object.keys(payload).length;
       if (keysCount === 0) return;
 
+      let firestoreSuccess = true;
+      let expressSuccess = true;
+
       // 1. Dual-sync to Firestore for real-time client-to-client snapshot propagation
       if (clientDbRef.current && !isFirestoreQuotaExceeded) {
         const clientDb = clientDbRef.current;
@@ -714,6 +734,7 @@ export default function App() {
           console.log(`[Firestore Sync] Successfully bulk-synced ${keysCount} properties to sharedStore:`, Object.keys(payload));
         } catch (err: any) {
           console.error(`[Firestore Save Error] Bulk write failed to sharedStore:`, err);
+          firestoreSuccess = false;
         }
       }
 
@@ -733,6 +754,14 @@ export default function App() {
         console.log(`[Express Sync] Successfully persisted ${keysCount} properties on Express server:`, result);
       } catch (err: any) {
         console.warn(`[Express Sync Error] Failed to persist properties to Express backend:`, err);
+        expressSuccess = false;
+      }
+
+      // Update the reference cache with deep copied values ONLY if at least one dual-sync succeeded to prevent future in-place reference mutations
+      if (firestoreSuccess || expressSuccess) {
+        Object.keys(payload).forEach((k) => {
+          serverDataRef.current[k] = payload[k] !== undefined && payload[k] !== null ? JSON.parse(JSON.stringify(payload[k])) : payload[k];
+        });
       }
     }, 350); // 350ms buffer time
   };
@@ -852,10 +881,11 @@ export default function App() {
           assistants = JSON.parse(assistantsStr);
         } catch (e) {}
 
-        const isUserAdmin = firebaseUser.email?.toLowerCase() === 'shipgate2020@gmail.com' || 
-                            firebaseUser.email?.toLowerCase() === 'mazenphone@gmail.com' ||
-                            firebaseUser.email?.toLowerCase() === adminEmailLocal.toLowerCase() ||
-                            assistants.map((a: string) => a.toLowerCase()).includes(firebaseUser.email?.toLowerCase() || '');
+        const emailLower = (firebaseUser.email || '').trim().toLowerCase();
+        const isUserAdmin = emailLower === 'shipgate2020@gmail.com' || 
+                            emailLower === 'mazenphone@gmail.com' ||
+                            emailLower === adminEmailLocal.trim().toLowerCase() ||
+                            assistants.map((a: string) => a.trim().toLowerCase()).includes(emailLower);
 
         setUser({
           uid: uid,
@@ -1777,10 +1807,11 @@ export default function App() {
         } catch (e) {}
         const adminEmail = localStorage.getItem('shipgate_admin_email') || 'shipgate2020@gmail.com';
         
-        u.isAdmin = u.email.toLowerCase() === 'shipgate2020@gmail.com' || 
-                    u.email.toLowerCase() === 'mazenphone@gmail.com' ||
-                    u.email.toLowerCase() === adminEmail.toLowerCase() ||
-                    assistants.map((a: string) => a.toLowerCase()).includes(u.email.toLowerCase());
+        const emailLower = u.email.trim().toLowerCase();
+        u.isAdmin = emailLower === 'shipgate2020@gmail.com' || 
+                    emailLower === 'mazenphone@gmail.com' ||
+                    emailLower === adminEmail.trim().toLowerCase() ||
+                    assistants.map((a: string) => a.trim().toLowerCase()).includes(emailLower);
         return u;
       } catch (e) {
         return null;
@@ -1799,10 +1830,10 @@ export default function App() {
 
     const freshUser = {
       ...newUser,
-      isAdmin: newUser.email.toLowerCase() === 'shipgate2020@gmail.com' ||
-               newUser.email.toLowerCase() === 'mazenphone@gmail.com' ||
-               newUser.email.toLowerCase() === adminEmail.toLowerCase() ||
-               assistants.map((a: string) => a.toLowerCase()).includes(newUser.email.toLowerCase())
+      isAdmin: newUser.email.trim().toLowerCase() === 'shipgate2020@gmail.com' ||
+               newUser.email.trim().toLowerCase() === 'mazenphone@gmail.com' ||
+               newUser.email.trim().toLowerCase() === adminEmail.trim().toLowerCase() ||
+               assistants.map((a: string) => a.trim().toLowerCase()).includes(newUser.email.trim().toLowerCase())
     };
     setUser(freshUser);
     localStorage.setItem('shipgate_user', JSON.stringify(freshUser));
@@ -1987,13 +2018,15 @@ export default function App() {
     if (saved) {
       try {
         const parsed = JSON.parse(saved) as SavedUserRecord[];
-        // Seed default admin credentials only if they are missing or if the password is empty
+        let modified = false;
+
+        // Seed shipgate2020@gmail.com
         const adminIdx = parsed.findIndex(a => a.email.toLowerCase() === 'shipgate2020@gmail.com');
         if (adminIdx !== -1) {
           if (!parsed[adminIdx].password) {
             parsed[adminIdx].password = '5637c169e7010f068ef2d42f80a79db4482c6689d6e1ca34f86b93b25260039e'; // SHA-256 of A8232m
+            modified = true;
           }
-          return parsed;
         } else {
           parsed.push({
             email: 'shipgate2020@gmail.com',
@@ -2004,8 +2037,33 @@ export default function App() {
             status: 'active',
             notes: 'حساب المدير العام المالي واللوجسيتي المدمج تلقائياً.'
           });
-          return parsed;
+          modified = true;
         }
+
+        // Seed mazenphone@gmail.com
+        const mazenIdx = parsed.findIndex(a => a.email.toLowerCase() === 'mazenphone@gmail.com');
+        if (mazenIdx !== -1) {
+          if (!parsed[mazenIdx].password) {
+            parsed[mazenIdx].password = '8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92'; // SHA-256 of 123456
+            modified = true;
+          }
+        } else {
+          parsed.push({
+            email: 'mazenphone@gmail.com',
+            password: '8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92', // SHA-256 hash of '123456'
+            fullName: 'مازن الشريفي (صاحب الحساب)',
+            phone: '0508381155',
+            registeredAt: new Date().toISOString(),
+            status: 'active',
+            notes: 'عميل مميز للشركة ومؤسس البوابة - يرجى تسريع تسليم بوليصاته باستمرار.'
+          });
+          modified = true;
+        }
+
+        if (modified) {
+          localStorage.setItem('shipgate_user_accounts', JSON.stringify(parsed));
+        }
+        return parsed;
       } catch (e) {}
     }
     // Pre-seed default admin and customer accounts with SHA-256 secure password hashes
@@ -2039,8 +2097,8 @@ export default function App() {
   // Keep the logged-in user's properties, wallet balance, and isAdmin permissions in sync with userAccounts, adminEmail and assistants list
   useEffect(() => {
     if (user) {
-      const emailLower = user.email.toLowerCase();
-      const match = userAccounts.find(u => u.email.toLowerCase() === emailLower);
+      const emailLower = user.email.trim().toLowerCase();
+      const match = userAccounts.find(u => u.email.trim().toLowerCase() === emailLower);
       
       const assistantsStr = localStorage.getItem('shipgate_assistant_admins') || '[]';
       let assistants: string[] = [];
@@ -2052,8 +2110,8 @@ export default function App() {
       
       const shouldBeAdmin = emailLower === 'shipgate2020@gmail.com' ||
                             emailLower === 'mazenphone@gmail.com' ||
-                            emailLower === actualAdminEmail.toLowerCase() ||
-                            assistants.map((a: string) => a.toLowerCase()).includes(emailLower);
+                            emailLower === actualAdminEmail.trim().toLowerCase() ||
+                            assistants.map((a: string) => a.trim().toLowerCase()).includes(emailLower);
       
       let needsUpdate = false;
       const updatedUser = { ...user };

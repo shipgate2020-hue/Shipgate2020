@@ -104,7 +104,31 @@ export default function RateCalculator({
 
   // Filter or match rate for a specific carrier
   const calculateCarrierPrice = (carrierObj: Carrier, targetRatedWeight = ratedWeight) => {
-    // 1. Try Zone-to-Zone Lookup First
+    // 1. Try Direct Manual Country-to-Country Rate first (highest priority / specifically added by admin)
+    const directRate = rates.find(
+      (r) =>
+        r.fromCountry.trim().toUpperCase() === fromCountry.trim().toUpperCase() &&
+        r.toCountry.trim().toUpperCase() === toCountry.trim().toUpperCase() &&
+        r.carrier.trim().toLowerCase() === carrierObj.id.trim().toLowerCase()
+    );
+
+    if (directRate) {
+      const extraWeight = Math.max(0, targetRatedWeight - 1);
+      const surcharge = extraWeight * directRate.pricePerKg;
+      const finalPrice = directRate.basePrice + surcharge;
+      return {
+        basePrice: directRate.basePrice,
+        pricePerKg: directRate.pricePerKg,
+        surcharge: parseFloat(surcharge.toFixed(2)),
+        finalPrice: parseFloat(finalPrice.toFixed(2)),
+        days: directRate.estimatedDays,
+        isFallback: false,
+        matchedByZone: false,
+        noZonePrice: false,
+      };
+    }
+
+    // 2. Try Zone-to-Zone Lookup First
     const fromZone = countryZones.find((cz) => cz.countryCode === fromCountry)?.zone;
     const toZone = countryZones.find((cz) => cz.countryCode === toCountry)?.zone;
 
@@ -162,8 +186,8 @@ export default function RateCalculator({
       }
     }
 
-    // Since standard country-to-country CSV pricing is removed, we only keep Zone-to-Zone pricing.
-    // If not matched on zones above, we return 0 price and noZonePrice: true
+    // Since standard country-to-country CSV pricing is removed, we only keep Zone-to-Zone pricing or direct manual rates.
+    // If not matched on zones above or direct rates, we return 0 price and noZonePrice: true
     return {
       basePrice: 0,
       pricePerKg: 0,
