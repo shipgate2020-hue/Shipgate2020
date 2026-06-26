@@ -1066,6 +1066,20 @@ export default function AdminPanel({
     return c ? `${c.flag} ${c.nameAr}` : code;
   };
 
+  // Carrier ID to name helper
+  const getCarrierDisplayName = (carrierId: string) => {
+    if (!carrierId) return '';
+    const found = carriers.find(c => c.id.toLowerCase().trim() === carrierId.toLowerCase().trim());
+    if (found) return found.name;
+    const lower = carrierId.toLowerCase().trim();
+    if (lower === 'aramex') return 'أرامكس (Aramex)';
+    if (lower === 'fedex') return 'فيدكس (FedEx)';
+    if (lower === 'dhl') return 'دي اتش ال (DHL Express)';
+    if (lower === 'fastlo') return 'فاستلو (Fastlo)';
+    if (lower === 'oto') return 'بوابة OTO';
+    return carrierId;
+  };
+
   // 1. Rates CMS inline triggers
   const startEdit = (rate: ShippingRate) => {
     setEditingRateId(rate.id);
@@ -2626,14 +2640,14 @@ export default function AdminPanel({
                           <td className="p-4 whitespace-nowrap">
                             <span
                               className={`rounded-md px-2 py-0.5 text-[10px] font-black uppercase inline-block ${
-                                rate.carrier === 'aramex'
+                                rate.carrier.toLowerCase().trim() === 'aramex'
                                   ? 'bg-red-50 text-red-700 border border-red-100'
-                                  : rate.carrier === 'fedex'
+                                  : rate.carrier.toLowerCase().trim() === 'fedex'
                                   ? 'bg-indigo-50 text-indigo-700 border border-indigo-150'
                                   : 'bg-amber-50 text-amber-700 border border-amber-200'
                               }`}
                             >
-                              {rate.carrier}
+                              {getCarrierDisplayName(rate.carrier)}
                             </span>
                           </td>
                           <td className="p-4 whitespace-nowrap font-mono">
@@ -3192,7 +3206,7 @@ export default function AdminPanel({
                           </td>
                           <td className="p-3 whitespace-nowrap">
                             <span className="rounded px-2 py-0.5 font-bold uppercase text-[9px] bg-slate-100 text-slate-650 border font-sans">
-                              {rate.carrier}
+                              {getCarrierDisplayName(rate.carrier)}
                             </span>
                           </td>
                           <td className="p-3 whitespace-nowrap font-mono">
