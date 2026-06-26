@@ -232,158 +232,330 @@ export default function App() {
       // Wrap storage updates in the sync state to block feedback writes
       isSyncingFromServerRef.current = true;
       try {
-        // Put inside local storage
-        Object.keys(data).forEach((key) => {
-          if (key.startsWith('shipgate_saved_addresses') || key.startsWith('alkoon_saved_addresses')) {
-            return;
+        const canUpdate = (key: string) => {
+          // If the user is an admin, the initial load is completed, and the key is an admin-editable configuration/setting,
+          // we lock it from being overwritten by any background Firestore snapshot updates.
+          if (user?.isAdmin && serverDataLoaded) {
+            // Allow orders and user accounts to propagate in real-time, but block all settings
+            if (key !== 'shipgate_orders' && key !== 'alkoon_orders' && key !== 'shipgate_user_accounts') {
+              return false;
+            }
           }
-          const val = data[key];
-          const strVal = typeof val === 'object' ? JSON.stringify(val) : String(val);
-          localStorage.setItem(key, strVal);
+          const lastLocalUpdate = locallyModifiedKeysRef.current[key] || 0;
+          return (Date.now() - lastLocalUpdate) > 5000; // Lock for 5 seconds after a local edit
+        };
+
+        // Put inside local storage with safety try/catch
+        Object.keys(data).forEach((key) => {
+          try {
+            if (key.startsWith('shipgate_saved_addresses') || key.startsWith('alkoon_saved_addresses')) {
+              return;
+            }
+            if (!canUpdate(key)) {
+              return;
+            }
+            const val = data[key];
+            const strVal = typeof val === 'object' ? JSON.stringify(val) : String(val);
+            localStorage.setItem(key, strVal);
+          } catch (storageErr) {
+            console.error(`[Storage Sync Error] Failed to write key ${key} to local storage:`, storageErr);
+          }
         });
 
-        // Sync into state
-        if (data.shipgate_admin_whatsapp) setAdminWhatsApp(data.shipgate_admin_whatsapp);
-        if (data.shipgate_admin_email) setAdminEmail(data.shipgate_admin_email);
-        if (data.shipgate_google_analytics_id) setGoogleAnalyticsId(data.shipgate_google_analytics_id);
-        if (data.shipgate_bank_name) setBankName(data.shipgate_bank_name);
-        if (data.shipgate_bank_acc_name) setBankAccountName(data.shipgate_bank_acc_name);
-        if (data.shipgate_bank_acc_num) setBankAccountNumber(data.shipgate_bank_acc_num);
-        if (data.shipgate_bank_iban) setBankIban(data.shipgate_bank_iban);
-        if (data.shipgate_profit_margin !== undefined) {
-          setProfitMargin(Number(data.shipgate_profit_margin));
-        }
-        if (data.shipgate_bank_transfer_enabled !== undefined) {
-          setIsBankTransferEnabled(data.shipgate_bank_transfer_enabled === 'true' || data.shipgate_bank_transfer_enabled === true);
-        }
-        if (data.shipgate_card_payment_enabled !== undefined) {
-          setIsCardPaymentEnabled(data.shipgate_card_payment_enabled === 'true' || data.shipgate_card_payment_enabled === true);
-        }
-        if (data.shipgate_wallet_payment_enabled !== undefined) {
-          setIsWalletPaymentEnabled(data.shipgate_wallet_payment_enabled === 'true' || data.shipgate_wallet_payment_enabled === true);
-        }
-        if (data.shipgate_maintenance_mode_enabled !== undefined) {
-          setIsMaintenanceModeEnabled(data.shipgate_maintenance_mode_enabled === 'true' || data.shipgate_maintenance_mode_enabled === true);
-        }
+        // Sync into state with isolated try/catch safety boundaries
+        try {
+          if (data.shipgate_admin_whatsapp && canUpdate('shipgate_admin_whatsapp')) setAdminWhatsApp(data.shipgate_admin_whatsapp);
+        } catch (e) { console.error('Sync error for admin_whatsapp:', e); }
 
-        if (data.shipgate_oto_api_key !== undefined) {
-          setOtoApiKey(data.shipgate_oto_api_key);
-        }
-        if (data.shipgate_spl_national_address_api_key !== undefined) {
-          setSplNationalAddressApiKey(data.shipgate_spl_national_address_api_key);
-        }
-        if (data.shipgate_oto_enabled !== undefined) {
-          setOtoEnabled(data.shipgate_oto_enabled === 'true' || data.shipgate_oto_enabled === true);
-        }
-        if (data.shipgate_oto_markup_type !== undefined) {
-          setOtoMarkupType(data.shipgate_oto_markup_type as any);
-        }
-        if (data.shipgate_oto_markup_value !== undefined) {
-          setOtoMarkupValue(Number(data.shipgate_oto_markup_value));
-        }
-        
-        if (data.shipgate_promo_banner_active !== undefined) {
-          setPromoBannerActive(data.shipgate_promo_banner_active === 'true' || data.shipgate_promo_banner_active === true);
-        }
-        if (data.shipgate_promo_banner_image) setPromoBannerImage(data.shipgate_promo_banner_image);
-        if (data.shipgate_promo_banner_link) setPromoBannerLink(data.shipgate_promo_banner_link);
-        if (data.shipgate_promo_banner_title) setPromoBannerTitle(data.shipgate_promo_banner_title);
-        if (data.shipgate_promo_banner_subtitle) setPromoBannerSubtitle(data.shipgate_promo_banner_subtitle);
+        try {
+          if (data.shipgate_admin_email && canUpdate('shipgate_admin_email')) setAdminEmail(data.shipgate_admin_email);
+        } catch (e) { console.error('Sync error for admin_email:', e); }
 
-        if (data.shipgate_hero_badge_text) setHeroBadgeText(data.shipgate_hero_badge_text);
-        if (data.shipgate_hero_title) setHeroTitle(data.shipgate_hero_title);
-        if (data.shipgate_hero_desc) setHeroDesc(data.shipgate_hero_desc);
-        if (data.shipgate_hero_image) setHeroImage(data.shipgate_hero_image);
-        if (data.shipgate_hero_feature_1) setHeroFeature1(data.shipgate_hero_feature_1);
-        if (data.shipgate_hero_feature_2) setHeroFeature2(data.shipgate_hero_feature_2);
-        if (data.shipgate_hero_feature_3) setHeroFeature3(data.shipgate_hero_feature_3);
-        if (data.shipgate_hero_stat_1_number) setHeroStat1Number(data.shipgate_hero_stat_1_number);
-        if (data.shipgate_hero_stat_1_label) setHeroStat1Label(data.shipgate_hero_stat_1_label);
-        if (data.shipgate_hero_stat_2_number) setHeroStat2Number(data.shipgate_hero_stat_2_number);
-        if (data.shipgate_hero_stat_2_label) setHeroStat2Label(data.shipgate_hero_stat_2_label);
+        try {
+          if (data.shipgate_google_analytics_id && canUpdate('shipgate_google_analytics_id')) setGoogleAnalyticsId(data.shipgate_google_analytics_id);
+        } catch (e) { console.error('Sync error for google_analytics_id:', e); }
 
-        if (data.shipgate_footer_col1_title) setFooterCol1Title(data.shipgate_footer_col1_title);
-        if (data.shipgate_footer_col1_desc) setFooterCol1Desc(data.shipgate_footer_col1_desc);
-        if (data.shipgate_footer_col2_title) setFooterCol2Title(data.shipgate_footer_col2_title);
-        if (data.shipgate_footer_col2_b1) setFooterCol2Bullet1(data.shipgate_footer_col2_b1);
-        if (data.shipgate_footer_col2_b2) setFooterCol2Bullet2(data.shipgate_footer_col2_b2);
-        if (data.shipgate_footer_col2_b3) setFooterCol2Bullet3(data.shipgate_footer_col2_b3);
-        if (data.shipgate_footer_col3_title) setFooterCol3Title(data.shipgate_footer_col3_title);
-        if (data.shipgate_footer_col3_desc) setFooterCol3Desc(data.shipgate_footer_col3_desc);
-        if (data.shipgate_footer_col3_contact) setFooterCol3Contact(data.shipgate_footer_col3_contact);
-        if (data.shipgate_footer_copyright) setFooterCopyright(data.shipgate_footer_copyright);
+        try {
+          if (data.shipgate_bank_name && canUpdate('shipgate_bank_name')) setBankName(data.shipgate_bank_name);
+        } catch (e) { console.error('Sync error for bank_name:', e); }
 
-        // Objects or arrays
-        if (data.shipgate_custom_rates) {
-          const parsed = typeof data.shipgate_custom_rates === 'string' ? JSON.parse(data.shipgate_custom_rates) : data.shipgate_custom_rates;
-          setRates(parsed);
-        }
-        if (data.shipgate_saved_carriers) {
-          const parsed = typeof data.shipgate_saved_carriers === 'string' ? JSON.parse(data.shipgate_saved_carriers) : data.shipgate_saved_carriers;
-          const updated = [...(parsed || [])];
-          
-          // Merge OTO if missing in database
-          const defaultOto = DEFAULT_CARRIERS.find(c => c.id === 'oto');
-          if (defaultOto && !updated.some((c: any) => c.id === 'oto')) {
-            updated.push(defaultOto);
+        try {
+          if (data.shipgate_bank_acc_name && canUpdate('shipgate_bank_acc_name')) setBankAccountName(data.shipgate_bank_acc_name);
+        } catch (e) { console.error('Sync error for bank_acc_name:', e); }
+
+        try {
+          if (data.shipgate_bank_acc_num && canUpdate('shipgate_bank_acc_num')) setBankAccountNumber(data.shipgate_bank_acc_num);
+        } catch (e) { console.error('Sync error for bank_acc_num:', e); }
+
+        try {
+          if (data.shipgate_bank_iban && canUpdate('shipgate_bank_iban')) setBankIban(data.shipgate_bank_iban);
+        } catch (e) { console.error('Sync error for bank_iban:', e); }
+
+        try {
+          if (data.shipgate_profit_margin !== undefined && canUpdate('shipgate_profit_margin')) {
+            setProfitMargin(Number(data.shipgate_profit_margin));
           }
+        } catch (e) { console.error('Sync error for profit_margin:', e); }
 
-          const mapped = updated.map((c: any) => {
-            if (c.id === 'oto') {
-              return {
-                ...c,
-                name: 'شحن داخلي (بوابة أوتو OTO / TOT)',
-                subtitle: 'بوابة الشحن الموحدة لتفعيل وحساب تسعيرة شركات النقل المتعددة لحظياً (أوتو OTO / TOT)',
-                logoChar: 'O'
-              };
+        try {
+          if (data.shipgate_bank_transfer_enabled !== undefined && canUpdate('shipgate_bank_transfer_enabled')) {
+            setIsBankTransferEnabled(data.shipgate_bank_transfer_enabled === 'true' || data.shipgate_bank_transfer_enabled === true);
+          }
+        } catch (e) { console.error('Sync error for bank_transfer_enabled:', e); }
+
+        try {
+          if (data.shipgate_card_payment_enabled !== undefined && canUpdate('shipgate_card_payment_enabled')) {
+            setIsCardPaymentEnabled?.(data.shipgate_card_payment_enabled === 'true' || data.shipgate_card_payment_enabled === true);
+          }
+        } catch (e) { console.error('Sync error for card_payment_enabled:', e); }
+
+        try {
+          if (data.shipgate_wallet_payment_enabled !== undefined && canUpdate('shipgate_wallet_payment_enabled')) {
+            setIsWalletPaymentEnabled(data.shipgate_wallet_payment_enabled === 'true' || data.shipgate_wallet_payment_enabled === true);
+          }
+        } catch (e) { console.error('Sync error for wallet_payment_enabled:', e); }
+
+        try {
+          if (data.shipgate_maintenance_mode_enabled !== undefined && canUpdate('shipgate_maintenance_mode_enabled')) {
+            setIsMaintenanceModeEnabled(data.shipgate_maintenance_mode_enabled === 'true' || data.shipgate_maintenance_mode_enabled === true);
+          }
+        } catch (e) { console.error('Sync error for maintenance_mode_enabled:', e); }
+
+        try {
+          if (data.shipgate_oto_api_key !== undefined && canUpdate('shipgate_oto_api_key')) {
+            setOtoApiKey(data.shipgate_oto_api_key);
+          }
+        } catch (e) { console.error('Sync error for oto_api_key:', e); }
+
+        try {
+          if (data.shipgate_spl_national_address_api_key !== undefined && canUpdate('shipgate_spl_national_address_api_key')) {
+            setSplNationalAddressApiKey(data.shipgate_spl_national_address_api_key);
+          }
+        } catch (e) { console.error('Sync error for spl_national_address_api_key:', e); }
+
+        try {
+          if (data.shipgate_oto_enabled !== undefined && canUpdate('shipgate_oto_enabled')) {
+            setOtoEnabled(data.shipgate_oto_enabled === 'true' || data.shipgate_oto_enabled === true);
+          }
+        } catch (e) { console.error('Sync error for oto_enabled:', e); }
+
+        try {
+          if (data.shipgate_oto_markup_type !== undefined && canUpdate('shipgate_oto_markup_type')) {
+            setOtoMarkupType(data.shipgate_oto_markup_type as any);
+          }
+        } catch (e) { console.error('Sync error for oto_markup_type:', e); }
+
+        try {
+          if (data.shipgate_oto_markup_value !== undefined && canUpdate('shipgate_oto_markup_value')) {
+            setOtoMarkupValue(Number(data.shipgate_oto_markup_value));
+          }
+        } catch (e) { console.error('Sync error for oto_markup_value:', e); }
+
+        try {
+          if (data.shipgate_promo_banner_active !== undefined && canUpdate('shipgate_promo_banner_active')) {
+            setPromoBannerActive(data.shipgate_promo_banner_active === 'true' || data.shipgate_promo_banner_active === true);
+          }
+        } catch (e) { console.error('Sync error for promo_banner_active:', e); }
+
+        try {
+          if (data.shipgate_promo_banner_image && canUpdate('shipgate_promo_banner_image')) setPromoBannerImage(data.shipgate_promo_banner_image);
+        } catch (e) { console.error('Sync error for promo_banner_image:', e); }
+
+        try {
+          if (data.shipgate_promo_banner_link && canUpdate('shipgate_promo_banner_link')) setPromoBannerLink(data.shipgate_promo_banner_link);
+        } catch (e) { console.error('Sync error for promo_banner_link:', e); }
+
+        try {
+          if (data.shipgate_promo_banner_title && canUpdate('shipgate_promo_banner_title')) setPromoBannerTitle(data.shipgate_promo_banner_title);
+        } catch (e) { console.error('Sync error for promo_banner_title:', e); }
+
+        try {
+          if (data.shipgate_promo_banner_subtitle && canUpdate('shipgate_promo_banner_subtitle')) setPromoBannerSubtitle(data.shipgate_promo_banner_subtitle);
+        } catch (e) { console.error('Sync error for promo_banner_subtitle:', e); }
+
+        try {
+          if (data.shipgate_hero_badge_text && canUpdate('shipgate_hero_badge_text')) setHeroBadgeText(data.shipgate_hero_badge_text);
+        } catch (e) { console.error('Sync error for hero_badge_text:', e); }
+
+        try {
+          if (data.shipgate_hero_title && canUpdate('shipgate_hero_title')) setHeroTitle(data.shipgate_hero_title);
+        } catch (e) { console.error('Sync error for hero_title:', e); }
+
+        try {
+          if (data.shipgate_hero_desc && canUpdate('shipgate_hero_desc')) setHeroDesc(data.shipgate_hero_desc);
+        } catch (e) { console.error('Sync error for hero_desc:', e); }
+
+        try {
+          if (data.shipgate_hero_image && canUpdate('shipgate_hero_image')) setHeroImage(data.shipgate_hero_image);
+        } catch (e) { console.error('Sync error for hero_image:', e); }
+
+        try {
+          if (data.shipgate_hero_feature_1 && canUpdate('shipgate_hero_feature_1')) setHeroFeature1(data.shipgate_hero_feature_1);
+        } catch (e) { console.error('Sync error for hero_feature_1:', e); }
+
+        try {
+          if (data.shipgate_hero_feature_2 && canUpdate('shipgate_hero_feature_2')) setHeroFeature2(data.shipgate_hero_feature_2);
+        } catch (e) { console.error('Sync error for hero_feature_2:', e); }
+
+        try {
+          if (data.shipgate_hero_feature_3 && canUpdate('shipgate_hero_feature_3')) setHeroFeature3(data.shipgate_hero_feature_3);
+        } catch (e) { console.error('Sync error for hero_feature_3:', e); }
+
+        try {
+          if (data.shipgate_hero_stat_1_number && canUpdate('shipgate_hero_stat_1_number')) setHeroStat1Number(data.shipgate_hero_stat_1_number);
+        } catch (e) { console.error('Sync error for hero_stat_1_number:', e); }
+
+        try {
+          if (data.shipgate_hero_stat_1_label && canUpdate('shipgate_hero_stat_1_label')) setHeroStat1Label(data.shipgate_hero_stat_1_label);
+        } catch (e) { console.error('Sync error for hero_stat_1_label:', e); }
+
+        try {
+          if (data.shipgate_hero_stat_2_number && canUpdate('shipgate_hero_stat_2_number')) setHeroStat2Number(data.shipgate_hero_stat_2_number);
+        } catch (e) { console.error('Sync error for hero_stat_2_number:', e); }
+
+        try {
+          if (data.shipgate_hero_stat_2_label && canUpdate('shipgate_hero_stat_2_label')) setHeroStat2Label(data.shipgate_hero_stat_2_label);
+        } catch (e) { console.error('Sync error for hero_stat_2_label:', e); }
+
+        try {
+          if (data.shipgate_footer_col1_title && canUpdate('shipgate_footer_col1_title')) setFooterCol1Title(data.shipgate_footer_col1_title);
+        } catch (e) { console.error('Sync error for footer_col1_title:', e); }
+
+        try {
+          if (data.shipgate_footer_col1_desc && canUpdate('shipgate_footer_col1_desc')) setFooterCol1Desc(data.shipgate_footer_col1_desc);
+        } catch (e) { console.error('Sync error for footer_col1_desc:', e); }
+
+        try {
+          if (data.shipgate_footer_col2_title && canUpdate('shipgate_footer_col2_title')) setFooterCol2Title(data.shipgate_footer_col2_title);
+        } catch (e) { console.error('Sync error for footer_col2_title:', e); }
+
+        try {
+          if (data.shipgate_footer_col2_b1 && canUpdate('shipgate_footer_col2_b1')) setFooterCol2Bullet1(data.shipgate_footer_col2_b1);
+        } catch (e) { console.error('Sync error for footer_col2_b1:', e); }
+
+        try {
+          if (data.shipgate_footer_col2_b2 && canUpdate('shipgate_footer_col2_b2')) setFooterCol2Bullet2(data.shipgate_footer_col2_b2);
+        } catch (e) { console.error('Sync error for footer_col2_b2:', e); }
+
+        try {
+          if (data.shipgate_footer_col2_b3 && canUpdate('shipgate_footer_col2_b3')) setFooterCol2Bullet3(data.shipgate_footer_col2_b3);
+        } catch (e) { console.error('Sync error for footer_col2_b3:', e); }
+
+        try {
+          if (data.shipgate_footer_col3_title && canUpdate('shipgate_footer_col3_title')) setFooterCol3Title(data.shipgate_footer_col3_title);
+        } catch (e) { console.error('Sync error for footer_col3_title:', e); }
+
+        try {
+          if (data.shipgate_footer_col3_desc && canUpdate('shipgate_footer_col3_desc')) setFooterCol3Desc(data.shipgate_footer_col3_desc);
+        } catch (e) { console.error('Sync error for footer_col3_desc:', e); }
+
+        try {
+          if (data.shipgate_footer_col3_contact && canUpdate('shipgate_footer_col3_contact')) setFooterCol3Contact(data.shipgate_footer_col3_contact);
+        } catch (e) { console.error('Sync error for footer_col3_contact:', e); }
+
+        try {
+          if (data.shipgate_footer_copyright && canUpdate('shipgate_footer_copyright')) setFooterCopyright(data.shipgate_footer_copyright);
+        } catch (e) { console.error('Sync error for footer_copyright:', e); }
+
+        // Objects or arrays with parsed safety boundaries
+        try {
+          if (data.shipgate_custom_rates && canUpdate('shipgate_custom_rates')) {
+            const parsed = typeof data.shipgate_custom_rates === 'string' ? JSON.parse(data.shipgate_custom_rates) : data.shipgate_custom_rates;
+            setRates(parsed);
+          }
+        } catch (e) { console.error('Sync error for custom_rates:', e); }
+
+        try {
+          if (data.shipgate_saved_carriers && canUpdate('shipgate_saved_carriers')) {
+            const parsed = typeof data.shipgate_saved_carriers === 'string' ? JSON.parse(data.shipgate_saved_carriers) : data.shipgate_saved_carriers;
+            const updated = [...(parsed || [])];
+            
+            // Merge OTO if missing in database
+            const defaultOto = DEFAULT_CARRIERS.find(c => c.id === 'oto');
+            if (defaultOto && !updated.some((c: any) => c.id === 'oto')) {
+              updated.push(defaultOto);
             }
-            return c;
-          });
-          
-          // Sort to put 'oto' first
-          mapped.sort((a: any, b: any) => {
-            if (a.id === 'oto') return -1;
-            if (b.id === 'oto') return 1;
-            return 0;
-          });
-          setCarriers(mapped);
-        }
-        if (data.shipgate_saved_shipments) {
-          const parsed = typeof data.shipgate_saved_shipments === 'string' ? JSON.parse(data.shipgate_saved_shipments) : data.shipgate_saved_shipments;
-          setSavedShipments(parsed);
-        }
-        if (data.shipgate_country_zones) {
-          const parsed = typeof data.shipgate_country_zones === 'string' ? JSON.parse(data.shipgate_country_zones) : data.shipgate_country_zones;
-          setCountryZones(parsed);
-        }
-        if (data.shipgate_zone_rates) {
-          const parsed = typeof data.shipgate_zone_rates === 'string' ? JSON.parse(data.shipgate_zone_rates) : data.shipgate_zone_rates;
-          setZoneRates(parsed);
-        }
-        if (data.shipgate_orders) {
-          const parsed = typeof data.shipgate_orders === 'string' ? JSON.parse(data.shipgate_orders) : data.shipgate_orders;
-          if (Array.isArray(parsed)) {
-            setOrders(parsed);
-          } else {
-            setOrders(parsed);
+
+            const mapped = updated.map((c: any) => {
+              if (c.id === 'oto') {
+                return {
+                  ...c,
+                  name: 'شحن داخلي (بوابة أوتو OTO / TOT)',
+                  subtitle: 'بوابة الشحن الموحدة لتفعيل وحساب تسعيرة شركات النقل المتعددة لحظياً (أوتو OTO / TOT)',
+                  logoChar: 'O'
+                };
+              }
+              return c;
+            });
+            
+            // Sort to put 'oto' first
+            mapped.sort((a: any, b: any) => {
+              if (a.id === 'oto') return -1;
+              if (b.id === 'oto') return 1;
+              return 0;
+            });
+            setCarriers(mapped);
           }
-        }
-        if (data.shipgate_user_accounts) {
-          const parsed = typeof data.shipgate_user_accounts === 'string' ? JSON.parse(data.shipgate_user_accounts) : data.shipgate_user_accounts;
-          if (Array.isArray(parsed)) {
-            setUserAccounts(parsed);
-          } else {
-            setUserAccounts(parsed);
+        } catch (e) { console.error('Sync error for saved_carriers:', e); }
+
+        try {
+          if (data.shipgate_saved_shipments && canUpdate('shipgate_saved_shipments')) {
+            const parsed = typeof data.shipgate_saved_shipments === 'string' ? JSON.parse(data.shipgate_saved_shipments) : data.shipgate_saved_shipments;
+            setSavedShipments(parsed);
           }
-        }
-        if (data.shipgate_global_saved_addresses) {
-          const parsed = typeof data.shipgate_global_saved_addresses === 'string' ? JSON.parse(data.shipgate_global_saved_addresses) : data.shipgate_global_saved_addresses;
-          setGlobalSavedAddresses(parsed);
-        }
-        if (data.shipgate_discount_coupons) {
-          const parsed = typeof data.shipgate_discount_coupons === 'string' ? JSON.parse(data.shipgate_discount_coupons) : data.shipgate_discount_coupons;
-          setCouponsList(parsed);
-        }
+        } catch (e) { console.error('Sync error for saved_shipments:', e); }
+
+        try {
+          if (data.shipgate_country_zones && canUpdate('shipgate_country_zones')) {
+            const parsed = typeof data.shipgate_country_zones === 'string' ? JSON.parse(data.shipgate_country_zones) : data.shipgate_country_zones;
+            setCountryZones(parsed);
+          }
+        } catch (e) { console.error('Sync error for country_zones:', e); }
+
+        try {
+          if (data.shipgate_zone_rates && canUpdate('shipgate_zone_rates')) {
+            const parsed = typeof data.shipgate_zone_rates === 'string' ? JSON.parse(data.shipgate_zone_rates) : data.shipgate_zone_rates;
+            setZoneRates(parsed);
+          }
+        } catch (e) { console.error('Sync error for zone_rates:', e); }
+
+        try {
+          if (data.shipgate_orders && canUpdate('shipgate_orders')) {
+            const parsed = typeof data.shipgate_orders === 'string' ? JSON.parse(data.shipgate_orders) : data.shipgate_orders;
+            if (Array.isArray(parsed)) {
+              setOrders(parsed);
+            } else {
+              setOrders(parsed);
+            }
+          }
+        } catch (e) { console.error('Sync error for orders:', e); }
+
+        try {
+          if (data.shipgate_user_accounts && canUpdate('shipgate_user_accounts')) {
+            const parsed = typeof data.shipgate_user_accounts === 'string' ? JSON.parse(data.shipgate_user_accounts) : data.shipgate_user_accounts;
+            if (Array.isArray(parsed)) {
+              setUserAccounts(parsed);
+            } else {
+              setUserAccounts(parsed);
+            }
+          }
+        } catch (e) { console.error('Sync error for user_accounts:', e); }
+
+        try {
+          if (data.shipgate_global_saved_addresses && canUpdate('shipgate_global_saved_addresses')) {
+            const parsed = typeof data.shipgate_global_saved_addresses === 'string' ? JSON.parse(data.shipgate_global_saved_addresses) : data.shipgate_global_saved_addresses;
+            setGlobalSavedAddresses(parsed);
+          }
+        } catch (e) { console.error('Sync error for global_saved_addresses:', e); }
+
+        try {
+          if (data.shipgate_discount_coupons && canUpdate('shipgate_discount_coupons')) {
+            const parsed = typeof data.shipgate_discount_coupons === 'string' ? JSON.parse(data.shipgate_discount_coupons) : data.shipgate_discount_coupons;
+            setCouponsList(parsed);
+          }
+        } catch (e) { console.error('Sync error for discount_coupons:', e); }
+      } catch (err) {
+        console.error('[Critical Sync Failure] applyServerData crashed:', err);
       } finally {
         isSyncingFromServerRef.current = false;
       }
@@ -476,6 +648,7 @@ export default function App() {
 
   const [serverDataLoaded, setServerDataLoaded] = useState(false);
   const serverDataRef = useRef<Record<string, any>>({});
+  const locallyModifiedKeysRef = useRef<Record<string, number>>({});
   const isSyncingFromServerRef = useRef(false);
   const isReadyForUploadRef = useRef(false);
 
@@ -509,6 +682,9 @@ export default function App() {
       // Still in stabilization phase, don't write back to server
       return;
     }
+
+    // Mark key as locally modified right now
+    locallyModifiedKeysRef.current[key] = Date.now();
 
     // Update the reference so we don't save the same change multiple times
     serverDataRef.current[key] = value;

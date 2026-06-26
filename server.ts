@@ -220,7 +220,8 @@ const ALLOWED_STORE_KEYS = new Set([
   "shipgate_saved_shipments",
   "alkoon_saved_addresses",
   "shipgate_saved_addresses",
-  "shipgate_assistant_admins"
+  "shipgate_assistant_admins",
+  "shipgate_countries_list"
 ]);
 
 // Helper to strip script tags and basic HTML sanitization recursively
