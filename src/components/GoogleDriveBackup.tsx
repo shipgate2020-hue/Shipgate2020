@@ -174,14 +174,19 @@ export default function GoogleDriveBackup({
 
   // Monitor Auth state changes to maintain Google instance (if any)
   useEffect(() => {
+    const savedToken = localStorage.getItem('shipgate_gdrive_access_token');
+    if (savedToken) {
+      setAccessToken(savedToken);
+    }
     const auth = getAuth();
     const unsub = onAuthStateChanged(auth, (user) => {
       if (user) {
-        // If logged in via Firebase G-auth provider, we might already have credentials or obtain them.
         setGoogleUser(user);
       } else {
         setGoogleUser(null);
         setAccessToken(null);
+        localStorage.removeItem('shipgate_gdrive_access_token');
+        localStorage.removeItem('shipgate_gdrive_user_email');
       }
     });
     return unsub;
@@ -203,6 +208,8 @@ export default function GoogleDriveBackup({
       if (token) {
         setAccessToken(token);
         setGoogleUser(result.user);
+        localStorage.setItem('shipgate_gdrive_access_token', token);
+        localStorage.setItem('shipgate_gdrive_user_email', result.user.email || '');
         setSyncStatus({ type: 'success', text: `تم الاتصال بحساب Google Drive كـ ${result.user.email} بنجاح ✅` });
         fetchBackups(token);
       } else {

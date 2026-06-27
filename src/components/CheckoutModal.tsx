@@ -761,6 +761,7 @@ export default function CheckoutModal({
   }, [isOpen, user?.email, globalSavedAddresses]);
 
   const [receiptImage, setReceiptImage] = useState<string>('');
+  const [isUploading, setIsUploading] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const [copyFeedback, setCopyFeedback] = useState(false);
   const [error, setError] = useState('');
@@ -771,6 +772,8 @@ export default function CheckoutModal({
     if (isOpen) {
       setError('');
       setSuccess('');
+      setReceiptImage('');
+      setIsUploading(false);
       setShipmentContent('');
       setItemsCost('');
       setCouponCodeInput('');
@@ -1003,19 +1006,80 @@ export default function CheckoutModal({
     }
   };
 
-  const processImageFile = (file: File) => {
-    if (file.size > 4 * 1024 * 1024) {
-      setError('حجم إيصال الحوالة يتجاوز 4 ميجابايت. يرجى توفير ملف أصغر.');
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      if (e.target?.result) {
-        setReceiptImage(e.target.result as string);
+  const compressImage = (file: File, maxWidth = 1000, maxHeight = 1000, quality = 0.75): Promise<string> => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.readAsDataURL(file);
+      reader.onload = (event) => {
+        const img = new Image();
+        img.src = event.target?.result as string;
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          let width = img.width;
+          let height = img.height;
+
+          if (width > height) {
+            if (width > maxWidth) {
+              height = Math.round((height * maxWidth) / width);
+              width = maxWidth;
+            }
+          } else {
+            if (height > maxHeight) {
+              width = Math.round((width * maxHeight) / height);
+              height = maxHeight;
+            }
+          }
+
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve(event.target?.result as string);
+            return;
+          }
+          ctx.drawImage(img, 0, 0, width, height);
+          const dataUrl = canvas.toDataURL('image/jpeg', quality);
+          resolve(dataUrl);
+        };
+        img.onerror = () => {
+          resolve(event.target?.result as string);
+        };
+      };
+      reader.onerror = (err) => {
+        reject(err);
+      };
+    });
+  };
+
+  const processImageFile = async (file: File) => {
+    setError('');
+    setIsUploading(true);
+    try {
+      if (file.type.startsWith('image/')) {
+        const compressedBase64 = await compressImage(file);
+        setReceiptImage(compressedBase64);
         setError('');
+      } else {
+        if (file.size > 8 * 1024 * 1024) {
+          setError('حجم مستند الـ PDF يتجاوز 8 ميجابايت. يرجى توفير ملف أصغر.');
+          setIsUploading(false);
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          if (e.target?.result) {
+            setReceiptImage(e.target.result as string);
+            setError('');
+          }
+        };
+        reader.readAsDataURL(file);
       }
-    };
-    reader.readAsDataURL(file);
+    } catch (err) {
+      console.error('Error compressing image:', err);
+      setError('حدث خطأ أثناء معالجة الصورة. يرجى المحاولة مجدداً.');
+    } finally {
+      setIsUploading(false);
+    }
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -2388,7 +2452,12 @@ export default function CheckoutModal({
                       className="hidden"
                     />
                     
-                    {receiptImage ? (
+                    {isUploading ? (
+                      <div className="space-y-3 py-4" onClick={(e) => e.stopPropagation()}>
+                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
+                        <div className="text-xs text-slate-600 font-bold">جاري ضغط ومعالجة الصورة لضمان شحن فائق السرعة...</div>
+                      </div>
+                    ) : receiptImage ? (
                       <div className="space-y-3" onClick={(e) => e.stopPropagation()}>
                         {receiptImage.startsWith('data:application/pdf') ? (
                           <div className="relative mx-auto max-w-xs overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-4 shadow-sm flex flex-col items-center gap-2">

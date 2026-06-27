@@ -29,6 +29,9 @@ import {
   Info,
   CreditCard,
   CheckCircle2,
+  Cloud,
+  Loader2,
+  ExternalLink,
   XCircle,
   Clock,
   Eye,
@@ -400,6 +403,13 @@ export default function AdminPanel({
   const [waybillFileInputBase64, setWaybillFileInputBase64] = useState('');
   const [waybillFileName, setWaybillFileName] = useState('');
   const waybillUploadRef = useRef<HTMLInputElement>(null);
+  const [isConfirmingOrderLoading, setIsConfirmingOrderLoading] = useState(false);
+
+  // Google Drive states for receipts
+  const [gdriveLoadingOrderId, setGdriveLoadingOrderId] = useState<string | null>(null);
+  const [isBulkUploading, setIsBulkUploading] = useState(false);
+  const [bulkUploadProgress, setBulkUploadProgress] = useState(0);
+  const [bulkUploadTotal, setBulkUploadTotal] = useState(0);
 
   // Editing Order details State
   const [editingOrder, setEditingOrder] = useState<ShippingOrder | null>(null);
@@ -1337,12 +1347,101 @@ export default function AdminPanel({
     setWaybillFileName(order.waybillFile ? 'بوليصة_مرفوعة.png' : '');
   };
 
-  const handleConfirmOrderSubmit = (e: React.FormEvent) => {
+  const uploadOrderReceiptToGDrive = async (order: ShippingOrder) => {
+    const token = localStorage.getItem('shipgate_gdrive_access_token');
+    if (!token) {
+      triggerAlert('يرجى الاتصال بحساب Google Drive أولاً من تبويب الإعدادات -> النسخ الاحتياطي.');
+      return;
+    }
+    if (!order.receiptImage || !order.receiptImage.startsWith('data:')) {
+      triggerAlert('الإيصال مرفوع بالفعل على Google Drive أو غير موجود.');
+      return;
+    }
+
+    setGdriveLoadingOrderId(order.id);
+    try {
+      const { uploadReceiptToDrive } = await import('../utils/googleDrive');
+      const result = await uploadReceiptToDrive(token, order.receiptImage, order.id, order.createdAt);
+      
+      setOrders(prev => 
+        prev.map(o => o.id === order.id ? { ...o, receiptImage: result.webViewLink } : o)
+      );
+      triggerAlert(`تم رفع الإيصال للطلب ${order.id} بنجاح إلى Google Drive وحفظ المساحة! 🎉`);
+    } catch (err: any) {
+      console.error(err);
+      triggerAlert(`فشل الرفع إلى Google Drive: ${err.message || 'خطأ غير معروف'}`);
+    } finally {
+      setGdriveLoadingOrderId(null);
+    }
+  };
+
+  const handleBulkUploadReceiptsToGDrive = async () => {
+    const token = localStorage.getItem('shipgate_gdrive_access_token');
+    if (!token) {
+      triggerAlert('يرجى الاتصال بحساب Google Drive أولاً من إعدادات النسخ الاحتياطي.');
+      return;
+    }
+
+    const localReceiptOrders = orders.filter(o => o.receiptImage && o.receiptImage.startsWith('data:'));
+    if (localReceiptOrders.length === 0) {
+      triggerAlert('كافة إيصالات الطلبات مرفوعة بالفعل على Google Drive أو لا توجد إيصالات للرفع!');
+      return;
+    }
+
+    setIsBulkUploading(true);
+    setBulkUploadTotal(localReceiptOrders.length);
+    setBulkUploadProgress(0);
+
+    let successCount = 0;
+    let failedCount = 0;
+
+    try {
+      const { uploadReceiptToDrive } = await import('../utils/googleDrive');
+      let currentOrders = [...orders];
+
+      for (let i = 0; i < localReceiptOrders.length; i++) {
+        const order = localReceiptOrders[i];
+        try {
+          const result = await uploadReceiptToDrive(token, order.receiptImage, order.id, order.createdAt);
+          currentOrders = currentOrders.map(o => o.id === order.id ? { ...o, receiptImage: result.webViewLink } : o);
+          successCount++;
+        } catch (err) {
+          console.error(`Failed to upload receipt for order ${order.id}:`, err);
+          failedCount++;
+        }
+        setBulkUploadProgress(i + 1);
+      }
+
+      setOrders(currentOrders);
+      triggerAlert(`اكتملت العملية! تم رفع ${successCount} إيصال بنجاح إلى Google Drive. ${failedCount > 0 ? `فشل رفع ${failedCount} إيصال.` : ''}`);
+    } catch (err: any) {
+      console.error(err);
+      triggerAlert(`حدث خطأ أثناء الرفع الجماعي: ${err.message}`);
+    } finally {
+      setIsBulkUploading(false);
+    }
+  };
+
+  const handleConfirmOrderSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!confirmingOrder) return;
     if (!waybillNumInput.trim()) {
       triggerAlert('الرجاء كتابة رقم البوليصة.');
       return;
+    }
+
+    setIsConfirmingOrderLoading(true);
+    let finalReceiptImage = '';
+
+    const token = localStorage.getItem('shipgate_gdrive_access_token');
+    if (token && confirmingOrder.receiptImage && confirmingOrder.receiptImage.startsWith('data:')) {
+      try {
+        const { uploadReceiptToDrive } = await import('../utils/googleDrive');
+        const uploadResult = await uploadReceiptToDrive(token, confirmingOrder.receiptImage, confirmingOrder.id, confirmingOrder.createdAt);
+        finalReceiptImage = uploadResult.webViewLink;
+      } catch (err) {
+        console.error('Auto-upload receipt to GDrive failed:', err);
+      }
     }
 
     setOrders((prev) => 
@@ -1353,27 +1452,92 @@ export default function AdminPanel({
               status: 'confirmed',
               waybillNumber: waybillNumInput.trim(),
               waybillFile: waybillFileInputBase64 || undefined,
+              ...(finalReceiptImage ? { receiptImage: finalReceiptImage } : {})
             }
           : ord
       )
     );
 
     const targetOrderId = confirmingOrder.id;
+    setIsConfirmingOrderLoading(false);
     setConfirmingOrder(null);
-    triggerAlert(`تم تأكيد الطلب ${targetOrderId} بنجاح وإصدار بوليصة شحن رقم (${waybillNumInput})!`);
+    triggerAlert(`تم تأكيد الطلب ${targetOrderId} بنجاح وإصدار بوليصة شحن رقم (${waybillNumInput})!${finalReceiptImage ? ' وتم نقل إيصال الدفع تلقائياً إلى حساب Google Drive الخاص بك لحفظ المساحة والأمان ☁️' : ''}`);
   };
 
-  const handleWaybillDocUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const compressImage = (file: File, maxWidth = 1000, maxHeight = 1000, quality = 0.75): Promise<string> => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.readAsDataURL(file);
+      reader.onload = (event) => {
+        const img = new Image();
+        img.src = event.target?.result as string;
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          let width = img.width;
+          let height = img.height;
+
+          if (width > height) {
+            if (width > maxWidth) {
+              height = Math.round((height * maxWidth) / width);
+              width = maxWidth;
+            }
+          } else {
+            if (height > maxHeight) {
+              width = Math.round((width * maxHeight) / height);
+              height = maxHeight;
+            }
+          }
+
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve(event.target?.result as string);
+            return;
+          }
+          ctx.drawImage(img, 0, 0, width, height);
+          const dataUrl = canvas.toDataURL('image/jpeg', quality);
+          resolve(dataUrl);
+        };
+        img.onerror = () => {
+          resolve(event.target?.result as string);
+        };
+      };
+      reader.onerror = (err) => {
+        reject(err);
+      };
+    });
+  };
+
+  const handleWaybillDocUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
       setWaybillFileName(file.name);
-      const reader = new FileReader();
-      reader.onload = (loadEvent) => {
-        if (loadEvent.target?.result) {
-          setWaybillFileInputBase64(loadEvent.target.result as string);
+      
+      try {
+        if (file.type.startsWith('image/')) {
+          const compressed = await compressImage(file);
+          setWaybillFileInputBase64(compressed);
+        } else {
+          const reader = new FileReader();
+          reader.onload = (loadEvent) => {
+            if (loadEvent.target?.result) {
+              setWaybillFileInputBase64(loadEvent.target.result as string);
+            }
+          };
+          reader.readAsDataURL(file);
         }
-      };
-      reader.readAsDataURL(file);
+      } catch (err) {
+        console.error('Error compressing waybill image:', err);
+        // Fallback
+        const reader = new FileReader();
+        reader.onload = (loadEvent) => {
+          if (loadEvent.target?.result) {
+            setWaybillFileInputBase64(loadEvent.target.result as string);
+          }
+        };
+        reader.readAsDataURL(file);
+      }
     }
   };
 
@@ -3304,6 +3468,56 @@ export default function AdminPanel({
             </span>
           </div>
 
+          {/* Google Drive Status & Control Banner */}
+          {(() => {
+            const token = localStorage.getItem('shipgate_gdrive_access_token');
+            const email = localStorage.getItem('shipgate_gdrive_user_email');
+            const localReceiptOrdersCount = orders.filter(o => o.receiptImage && o.receiptImage.startsWith('data:')).length;
+            
+            if (!token) return null;
+            return (
+              <div className="bg-gradient-to-r from-indigo-50 to-blue-50 border border-indigo-100 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 select-none">
+                <div className="flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-full bg-white flex items-center justify-center text-indigo-600 border border-indigo-100 shadow-sm shrink-0">
+                    <Cloud className="h-5 w-5 animate-pulse" />
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-black text-slate-800 flex items-center gap-1.5">
+                      <span>محفظة Google Drive الذكية نشطة ☁️</span>
+                      <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-1.5 py-0.5 rounded-full" dir="ltr">متصل: {email}</span>
+                    </h4>
+                    <p className="text-[10px] text-slate-500 mt-0.5">
+                      {localReceiptOrdersCount > 0 
+                        ? `لديك عدد (${localReceiptOrdersCount}) إيصالات حوالات مخزنة محلياً في المتصفح. يمكنك ترحيلها فوراً لحسابك السحابي لحفظ المساحة والأمان.` 
+                        : 'تهانينا! كافة إيصالات الحوالات مخزنة ومحمية بشكل آمن في حساب Google Drive الخاص بك.'}
+                    </p>
+                  </div>
+                </div>
+
+                {localReceiptOrdersCount > 0 && (
+                  <button
+                    type="button"
+                    disabled={isBulkUploading}
+                    onClick={handleBulkUploadReceiptsToGDrive}
+                    className="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 py-2.5 text-xs transition flex items-center gap-1.5 shadow-sm shrink-0 disabled:bg-indigo-400"
+                  >
+                    {isBulkUploading ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        <span>جاري ترحيل الإيصالات ({bulkUploadProgress}/{bulkUploadTotal})...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Cloud className="h-3.5 w-3.5" />
+                        <span>ترحيل كافة الإيصالات ({localReceiptOrdersCount}) لدرايف ↗</span>
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
+            );
+          })()}
+
           {/* التقويم التفاعلي لمتابعة وتصفية شحنات اليوم */}
           <OrdersCalendar
             orders={orders}
@@ -3506,16 +3720,53 @@ export default function AdminPanel({
                       {/* Bank Receipt (Interactive Lightbox) */}
                       <td className="p-4 whitespace-nowrap">
                         {order.receiptImage ? (
-                          <div className="relative group overflow-hidden h-12 w-16 rounded border border-slate-200 bg-slate-50 cursor-zoom-in" onClick={() => setLightboxImageUrl(order.receiptImage)}>
-                            <img
-                              src={order.receiptImage}
-                              alt="إيصال"
-                              referrerPolicy="no-referrer"
-                              className="h-full w-full object-cover group-hover:scale-105 transition"
-                            />
-                            <div className="absolute inset-0 bg-slate-900/10 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
-                              <Eye className="h-4.5 w-4.5 text-white drop-shadow-sm" />
+                          <div className="flex flex-col items-center gap-1.5">
+                            <div className="relative group overflow-hidden h-12 w-16 rounded border border-slate-200 bg-slate-50 cursor-zoom-in" onClick={() => setLightboxImageUrl(order.receiptImage)}>
+                              {order.receiptImage.startsWith('http') ? (
+                                <div className="h-full w-full flex flex-col items-center justify-center bg-indigo-50 text-indigo-600">
+                                  <Cloud className="h-5 w-5" />
+                                  <span className="text-[7.5px] font-bold mt-0.5 text-indigo-700">سحابي</span>
+                                </div>
+                              ) : (
+                                <img
+                                  src={order.receiptImage}
+                                  alt="إيصال"
+                                  referrerPolicy="no-referrer"
+                                  className="h-full w-full object-cover group-hover:scale-105 transition"
+                                />
+                              )}
+                              <div className="absolute inset-0 bg-slate-900/10 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
+                                <Eye className="h-4.5 w-4.5 text-white drop-shadow-sm" />
+                              </div>
                             </div>
+
+                            {/* GDrive individual upload button if not already uploaded & GDrive is connected */}
+                            {!order.receiptImage.startsWith('http') && localStorage.getItem('shipgate_gdrive_access_token') && (
+                              <button
+                                type="button"
+                                disabled={gdriveLoadingOrderId === order.id}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  uploadOrderReceiptToGDrive(order);
+                                }}
+                                className="inline-flex items-center gap-0.5 rounded bg-indigo-50 border border-indigo-150 text-indigo-600 px-1.5 py-0.5 text-[9px] font-black hover:bg-indigo-100 transition"
+                                title="رفع هذا الإيصال يدوياً إلى Google Drive"
+                              >
+                                {gdriveLoadingOrderId === order.id ? (
+                                  <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                                ) : (
+                                  <Cloud className="h-2.5 w-2.5" />
+                                )}
+                                <span>رفع لدرايف</span>
+                              </button>
+                            )}
+
+                            {order.receiptImage.startsWith('http') && (
+                              <span className="text-[8px] font-bold text-emerald-600 bg-emerald-50 border border-emerald-100 px-1.5 py-0.5 rounded flex items-center gap-0.5">
+                                <CheckCircle2 className="h-2 w-2" />
+                                <span>مخزن سحابياً</span>
+                              </span>
+                            )}
                           </div>
                         ) : (
                           <div className="text-[10px] text-red-500 font-bold border border-red-100 bg-red-50 py-1 px-2 rounded max-w-fit leading-none">لا يوجد إيصال!</div>
@@ -7923,32 +8174,62 @@ export default function AdminPanel({
       {lightboxImageUrl && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm" onClick={() => setLightboxImageUrl(null)}>
           <div className="relative max-w-3xl w-full rounded-2xl overflow-hidden bg-white p-4 shadow-2xl" onClick={(e) => e.stopPropagation()}>
-            {lightboxImageUrl.startsWith('data:application/pdf') ? (
-              <div className="w-full h-[75vh] flex flex-col justify-between">
-                <iframe
-                  src={lightboxImageUrl}
-                  title="معاينة ملف PDF"
-                  className="w-full flex-1 rounded border border-slate-200"
-                />
-                <div className="flex justify-center pt-3 gap-2">
-                  <a
-                    href={lightboxImageUrl}
-                    download="Shippment_Receipt_Or_Waybill.pdf"
-                    className="px-5 py-2.5 bg-slate-800 hover:bg-slate-700 text-white text-xs font-black rounded-xl transition flex items-center gap-1.5"
-                  >
-                    <FileText className="h-4 w-4" />
-                    <span>تحميل ملف PDF المرفق</span>
-                  </a>
-                </div>
-              </div>
-            ) : (
-              <img
-                src={lightboxImageUrl}
-                alt="معاينة المستند"
-                referrerPolicy="no-referrer"
-                className="max-h-[80vh] w-full object-contain mx-auto rounded"
-              />
-            )}
+            {(() => {
+              const isGDrive = lightboxImageUrl.startsWith('http') && lightboxImageUrl.includes('drive.google.com');
+              if (isGDrive) {
+                const embedUrl = lightboxImageUrl.replace(/\/view\?usp=drivesdk|\/view/g, '/preview');
+                return (
+                  <div className="w-full h-[75vh] flex flex-col justify-between">
+                    <iframe
+                      src={embedUrl}
+                      title="معاينة Google Drive"
+                      className="w-full flex-1 rounded border border-slate-200"
+                      allow="autoplay"
+                    />
+                    <div className="flex justify-center pt-3 gap-2">
+                      <a
+                        href={lightboxImageUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black rounded-xl transition flex items-center gap-1.5"
+                      >
+                        <ExternalLink className="h-4 w-4" />
+                        <span>فتح في Google Drive ↗</span>
+                      </a>
+                    </div>
+                  </div>
+                );
+              } else if (lightboxImageUrl.startsWith('data:application/pdf')) {
+                return (
+                  <div className="w-full h-[75vh] flex flex-col justify-between">
+                    <iframe
+                      src={lightboxImageUrl}
+                      title="معاينة ملف PDF"
+                      className="w-full flex-1 rounded border border-slate-200"
+                    />
+                    <div className="flex justify-center pt-3 gap-2">
+                      <a
+                        href={lightboxImageUrl}
+                        download="Shippment_Receipt_Or_Waybill.pdf"
+                        className="px-5 py-2.5 bg-slate-800 hover:bg-slate-700 text-white text-xs font-black rounded-xl transition flex items-center gap-1.5"
+                      >
+                        <FileText className="h-4 w-4" />
+                        <span>تحميل ملف PDF المرفق</span>
+                      </a>
+                    </div>
+                  </div>
+                );
+              } else {
+                return (
+                  <img
+                    src={lightboxImageUrl}
+                    alt="معاينة المستند"
+                    referrerPolicy="no-referrer"
+                    className="max-h-[80vh] w-full object-contain mx-auto rounded"
+                  />
+                );
+              }
+            })()}
             <button
               id="close-lightbox-btn"
               type="button"
@@ -8045,13 +8326,16 @@ export default function AdminPanel({
                   <button
                     id="submit-confirmation-btn"
                     type="submit"
-                    className="flex-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 text-xs transition"
+                    disabled={isConfirmingOrderLoading}
+                    className="flex-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 text-xs transition flex items-center justify-center gap-2 disabled:bg-emerald-400"
                   >
-                    تأكيد الطلب وإرسال البوليصة
+                    {isConfirmingOrderLoading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    <span>{isConfirmingOrderLoading ? 'جاري تأكيد الطلب وحفظ الإيصال سحابياً...' : 'تأكيد الطلب وإرسال البوليصة'}</span>
                   </button>
                   <button
                     id="cancel-payment-disclaim-btn"
                     type="button"
+                    disabled={isConfirmingOrderLoading}
                     onClick={() => setConfirmingOrder(null)}
                     className="rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 px-4 text-xs font-semibold transition"
                   >
