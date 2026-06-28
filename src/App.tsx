@@ -2964,7 +2964,7 @@ export default function App() {
                         <div className="mt-4 flex flex-wrap gap-2 justify-center sm:justify-start">
                           <span className={`text-xs font-bold px-2.5 py-1 rounded-lg ${
                             currentTab === 'local-shipping' ? 'bg-white/10 text-emerald-200' : 'bg-emerald-50 text-emerald-700'
-                          }`}>أسعار تبدأ من 25 ريال شامل الضريبة 🪙</span>
+                          }`}>أسعار تبدأ من 25 ريال فقط 🪙</span>
                         </div>
                       </div>
                     </div>
@@ -5137,18 +5137,17 @@ export default function App() {
               <div className="space-y-1">
                 <div className="flex items-center gap-2 bg-[#163A6E] text-white px-3 py-1.5 rounded-xl max-w-fit font-black font-sans text-sm">
                   <span>⚓</span>
-                  <span>شِب قيت لوجستيكس</span>
+                <span>شِب قيت لوجستيكس</span>
                 </div>
                 <p className="text-[10px] text-slate-400 font-bold">بوابة مقارنة الأسعار وحجز الشحنات الدولية والمحلية</p>
-                <p className="text-[10px] text-slate-400 font-mono">الرقم الضريبي م ر: 310129382900003</p>
               </div>
 
-              {/* Simulated QR Code & Tax Label */}
+              {/* Simulated QR Code & Document Label */}
               <div className="flex items-center gap-3 bg-slate-50 p-2.5 rounded-2xl border border-slate-150">
                 <div className="text-right space-y-0.5">
-                  <h4 className="text-[10px] font-black text-[#163A6E] font-sans">فاتورة ضريبية مبسطة</h4>
-                  <p className="text-[9px] text-slate-450 font-medium font-sans">مطابقة لهيئة الزكاة والضريبة والجمارك</p>
-                  <p className="text-[9px] font-mono text-slate-500 font-bold">الريد: {invoiceOrder.id}</p>
+                  <h4 className="text-[10px] font-black text-[#163A6E] font-sans">إيصال سداد شحن إلكتروني</h4>
+                  <p className="text-[9px] text-slate-450 font-medium font-sans">فاتورة حجز معتمدة وموثقة</p>
+                  <p className="text-[9px] font-mono text-slate-500 font-bold">الرقم المرجعي: {invoiceOrder.id}</p>
                 </div>
                 {/* Visual custom QR box */}
                 <div className="w-14 h-14 bg-white p-1 border rounded-lg flex flex-col justify-between">
@@ -5226,19 +5225,11 @@ export default function App() {
                       <span className="block text-[10px] text-slate-400 mt-0.5">الناقل: {invoiceOrder.carrier.toUpperCase()} | الوزن المعتمد: {invoiceOrder.weight} كجم</span>
                     </td>
                     <td className="p-3 text-center font-mono">1</td>
-                    <td className="p-3 text-left font-mono">{(invoiceOrder.price / 1.15).toFixed(2)} ر.س</td>
-                  </tr>
-                  <tr className="bg-slate-50/30 font-bold text-slate-800">
-                    <td className="p-3" colSpan={2}>المجموع الفرعي (غير شامل الضريبة):</td>
-                    <td className="p-3 text-left font-mono">{(invoiceOrder.price / 1.15).toFixed(2)} ر.س</td>
-                  </tr>
-                  <tr className="bg-slate-50/30 font-bold text-slate-600">
-                    <td className="p-3" colSpan={2}>ضريبة القيمة المضافة (15%):</td>
-                    <td className="p-3 text-left font-mono">{(invoiceOrder.price * 0.15 / 1.15).toFixed(2)} ر.س</td>
+                    <td className="p-3 text-left font-mono">{invoiceOrder.price.toFixed(2)} ر.س</td>
                   </tr>
                   <tr className="bg-[#163A6E] text-white font-black text-sm">
                     <td className="p-3" colSpan={2}>الإجمالي النهائي المستحق والمدفوع:</td>
-                    <td className="p-3 text-left font-mono">{(invoiceOrder.price).toFixed(2)} ر.س</td>
+                    <td className="p-3 text-left font-mono">{invoiceOrder.price.toFixed(2)} ر.س</td>
                   </tr>
                 </tbody>
               </table>

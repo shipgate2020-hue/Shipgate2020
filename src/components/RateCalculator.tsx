@@ -747,7 +747,7 @@ export default function RateCalculator({
                       </div>
                       <div className="flex items-center justify-between text-xs">
                         <span className="text-slate-400">ميزة تسعير الوجهة</span>
-                        <span className="text-slate-600 font-sans">مسار مباشر ⇄ شامل الدعم والضريبة</span>
+                        <span className="text-slate-600 font-sans">مسار مباشر ⇄ شامل الدعم والخدمة</span>
                       </div>
                       {carrier.hazardSurcharge > 0 && (
                         <div className="flex items-center justify-between text-xs bg-amber-50 text-amber-800 p-1.5 rounded border border-amber-200/50 font-sans font-bold">

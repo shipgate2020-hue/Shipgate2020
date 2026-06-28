@@ -70,8 +70,8 @@ export default function MonthlyInvoiceModal({ isOpen, onClose, orders, user }: M
       totalWeight += order.weight || 0;
     });
 
-    const subTotal = totalValue / 1.15; // 15% VAT base calculation
-    const vatAmount = totalValue - subTotal;
+    const subTotal = totalValue;
+    const vatAmount = 0;
 
     return {
       count: filteredOrders.length,
@@ -91,7 +91,7 @@ export default function MonthlyInvoiceModal({ isOpen, onClose, orders, user }: M
     }
     
     let csvContent = 'data:text/csv;charset=utf-8,\uFEFF';
-    csvContent += 'رقم الشحنة,التاريخ,شركة الشحن,رقم البوليصة,المستلم,الوجهة,محتوى الشحنة,قيمة الأغراض الحقيقية,الوزن,السعر شامل الضريبة\n';
+    csvContent += 'رقم الشحنة,التاريخ,شركة الشحن,رقم البوليصة,المستلم,الوجهة,محتوى الشحنة,قيمة الأغراض الحقيقية,الوزن,السعر الإجمالي\n';
     
     filteredOrders.forEach((o) => {
       csvContent += `"${o.id}","${new Date(o.createdAt).toLocaleDateString('ar-SA')}","${o.carrier}","${o.waybillNumber || 'غير مصدر بعد'}","${o.recipientName}","${o.toCountry}","${o.shipmentContent || 'بضائع لوجستية عامة'}","${o.itemsCost ? `${o.itemsCost} ر.س` : 'غير محدد'}","${o.weight} كجم","${o.price} ر.س"\n`;
@@ -239,14 +239,13 @@ export default function MonthlyInvoiceModal({ isOpen, onClose, orders, user }: M
                 <span>شِب قيت لوجستيكس</span>
               </div>
               <p className="text-[10px] text-slate-400 font-bold">بوابة مقارنة الأسعار وحجز الشحنات الدولية والمحلية الموحدة</p>
-              <p className="text-[10px] text-slate-400 font-mono">الرقم الضريبي م ر: 310129382900003</p>
             </div>
 
-            {/* Tax Box */}
+            {/* Document Box */}
             <div className="flex items-center gap-3 bg-slate-50 p-2.5 rounded-2xl border border-slate-150">
               <div className="text-right space-y-0.5">
-                <h4 className="text-[10px] font-black text-[#163A6E] font-sans">فاتورة ضريبية مجمعة شهرية</h4>
-                <p className="text-[9px] text-slate-450 font-medium font-sans">مطابقة لهيئة الزكاة والضريبة والجمارك</p>
+                <h4 className="text-[10px] font-black text-[#163A6E] font-sans">كشف حساب شهري مجمع للعميل</h4>
+                <p className="text-[9px] text-slate-450 font-medium font-sans">فاتورة إلكترونية معتمدة للموثوقية</p>
                 <p className="text-[9px] font-mono text-slate-500 font-bold">العميل: {user?.email}</p>
               </div>
               <div className="w-12 h-12 bg-white p-1 border rounded-lg flex flex-col justify-between">
@@ -355,16 +354,8 @@ export default function MonthlyInvoiceModal({ isOpen, onClose, orders, user }: M
                 <div className="border rounded-3xl overflow-hidden font-sans">
                   <table className="w-full text-right text-xs">
                     <tbody className="divide-y text-slate-650">
-                      <tr className="bg-slate-55/40 font-bold text-slate-800">
-                        <td className="p-3">المجموع الفرعي الإجمالي (غير شامل الضريبة):</td>
-                        <td className="p-3 text-left font-mono">{summary.subTotal.toFixed(2)} ر.س</td>
-                      </tr>
-                      <tr className="bg-slate-55/40 font-bold text-slate-600">
-                        <td className="p-3">مجموع ضريبة القيمة المضافة الإجمالية (15%):</td>
-                        <td className="p-3 text-left font-mono">{summary.vatAmount.toFixed(2)} ر.س</td>
-                      </tr>
                       <tr className="bg-[#163A6E] text-white font-black text-sm">
-                        <td className="p-3">الإجمالي النهائي المسدد شامل الضريبة:</td>
+                        <td className="p-3">الإجمالي النهائي المسدد:</td>
                         <td className="p-3 text-left font-mono">{summary.totalValue.toFixed(2)} ر.س</td>
                       </tr>
                     </tbody>
@@ -377,8 +368,8 @@ export default function MonthlyInvoiceModal({ isOpen, onClose, orders, user }: M
           {/* Footer stamp */}
           <div className="flex justify-between items-center bg-slate-50 p-4 rounded-3xl border border-slate-150 text-[10px]">
             <div className="space-y-1">
-              <span className="font-black text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-lg inline-block">كشف سداد معتمد ومطابق للهيئة</span>
-              <p className="text-slate-450 leading-relaxed font-medium">كشف حساب شهري مجمع بالعمليات اللوجستية وتوزيعات الضرائب الصادرة آلياً عبر خوادم شب قيت للعميل الموضح أعلاه.</p>
+              <span className="font-black text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-lg inline-block">كشف سداد معتمد وموثق</span>
+              <p className="text-slate-450 leading-relaxed font-medium">كشف حساب شهري مجمع بالعمليات اللوجستية الصادرة آلياً عبر خوادم شب قيت للعميل الموضح أعلاه.</p>
             </div>
             <div className="relative w-14 h-14 rounded-full border border-emerald-600/30 flex items-center justify-center text-center p-0.5 select-none rotate-6">
               <span className="text-[7px] font-bold text-emerald-600/80 uppercase tracking-tighter leading-none">
