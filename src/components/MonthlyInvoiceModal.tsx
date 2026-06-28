@@ -91,10 +91,10 @@ export default function MonthlyInvoiceModal({ isOpen, onClose, orders, user }: M
     }
     
     let csvContent = 'data:text/csv;charset=utf-8,\uFEFF';
-    csvContent += 'رقم الشحنة,التاريخ,شركة الشحن,رقم البوليصة,المستلم,الوجهة,الوزن,السعر شامل الضريبة\n';
+    csvContent += 'رقم الشحنة,التاريخ,شركة الشحن,رقم البوليصة,المستلم,الوجهة,محتوى الشحنة,قيمة الأغراض الحقيقية,الوزن,السعر شامل الضريبة\n';
     
     filteredOrders.forEach((o) => {
-      csvContent += `"${o.id}","${new Date(o.createdAt).toLocaleDateString('ar-SA')}","${o.carrier}","${o.waybillNumber || 'غير مصدر بعد'}","${o.recipientName}","${o.toCountry}","${o.weight} كجم","${o.price} ر.س"\n`;
+      csvContent += `"${o.id}","${new Date(o.createdAt).toLocaleDateString('ar-SA')}","${o.carrier}","${o.waybillNumber || 'غير مصدر بعد'}","${o.recipientName}","${o.toCountry}","${o.shipmentContent || 'بضائع لوجستية عامة'}","${o.itemsCost ? `${o.itemsCost} ر.س` : 'غير محدد'}","${o.weight} كجم","${o.price} ر.س"\n`;
     });
 
     const encodedUri = encodeURI(csvContent);
@@ -298,6 +298,8 @@ export default function MonthlyInvoiceModal({ isOpen, onClose, orders, user }: M
                       <th className="p-2.5">شركة النقل</th>
                       <th className="p-2.5">بوليصة التتبع</th>
                       <th className="p-2.5">المستلم والوجهة</th>
+                      <th className="p-2.5">محتويات الشحنة</th>
+                      <th className="p-2.5">قيمة الأغراض</th>
                       <th className="p-2.5">الوزن</th>
                       <th className="p-2.5 text-left">السعر الإجمالي</th>
                     </tr>
@@ -316,6 +318,12 @@ export default function MonthlyInvoiceModal({ isOpen, onClose, orders, user }: M
                         <td className="p-2.5">
                           <span className="font-semibold block text-slate-800">{o.recipientName}</span>
                           <span className="text-[9px] text-slate-400 block font-mono">{o.toCountry}</span>
+                        </td>
+                        <td className="p-2.5 font-medium text-slate-650 max-w-[150px] truncate" title={o.shipmentContent}>
+                          {o.shipmentContent || 'بضائع لوجستية عامة'}
+                        </td>
+                        <td className="p-2.5 font-mono text-slate-500">
+                          {o.itemsCost ? `${o.itemsCost} ر.س` : 'غير محدد'}
                         </td>
                         <td className="p-2.5 font-mono text-slate-500">{o.weight} كجم</td>
                         <td className="p-2.5 text-left font-mono font-bold text-slate-800">{o.price.toFixed(2)} ر.س</td>

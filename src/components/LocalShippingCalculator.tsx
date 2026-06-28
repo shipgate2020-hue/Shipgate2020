@@ -165,7 +165,6 @@ export default function LocalShippingCalculator({
   const resolvedSenderCity = isCustomSender ? customSenderCity.trim() : senderCity;
   const resolvedRecipientCity = isCustomRecipient ? customRecipientCity.trim() : recipientCity;
 
-  // Search local rate results via OTO API Proxy
   const handleQueryLocalRates = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!resolvedSenderCity) {
@@ -182,163 +181,213 @@ export default function LocalShippingCalculator({
     setRates(null);
 
     try {
-      const otoCarrier = carriers?.find((c) => c.id === 'oto');
-      let rawEnabledSubCarriers = otoCarrier?.otoSubCarriersConfig 
-        ? otoCarrier.otoSubCarriersConfig.filter(sc => sc.isEnabled).map(sc => sc.id)
-        : otoCarrier?.otoEnabledCarriers;
-      if (!Array.isArray(rawEnabledSubCarriers) || rawEnabledSubCarriers.length === 0) {
-        rawEnabledSubCarriers = ['aramex', 'dhl', 'smsa', 'spl', 'fedex', 'fastlo'];
-      }
-      
-      const activeCarriersMap = new Map(carriers.map(c => [c.id.toLowerCase(), c.isActive]));
-      let enabledSubCarriers: string[] = rawEnabledSubCarriers
-        .map(code => String(code).toLowerCase())
-        .filter(code => {
-          const activeStatus = activeCarriersMap.get(code);
-          return activeStatus !== false;
-        });
+      // 1. Calculate manual/custom domestic carrier prices first
+      const localManualCarriers = carriers.filter(c => c.isActive && c.id !== 'oto' && (c.visibility === 'local' || c.visibility === 'both'));
+      const manualResults = localManualCarriers.map(c => {
+        const basePrice = c.defaultBasePrice || 0;
+        const pricePerKg = c.defaultPricePerKg || 0;
+        const extraWeight = Math.max(0, totalRatedWeight - 1);
+        const standardExtraCost = extraWeight * pricePerKg;
+        
+        let heavySurcharge = 0;
+        if (c.heavyWeightActive) {
+          const threshold = c.heavyWeightThreshold ?? 15;
+          const unitSize = c.heavyWeightUnit ?? 1;
+          const fee = c.heavyWeightFee ?? 0;
+          
+          if (totalRatedWeight > threshold && unitSize > 0) {
+            const extraHeavyWeight = totalRatedWeight - threshold;
+            const blocks = Math.ceil(extraHeavyWeight / unitSize);
+            heavySurcharge = blocks * fee;
+          }
+        }
+        
+        const finalPrice = Math.round((basePrice + standardExtraCost + heavySurcharge) * 105) / 105;
+        
+        return {
+          id: c.id,
+          carrier_code: c.id,
+          carrier_name: c.name,
+          name: c.name,
+          logoChar: c.logoChar || c.name.substring(0, 1).toUpperCase(),
+          color: c.color || '#10b981',
+          price: finalPrice,
+          delivery_fee: finalPrice,
+          expected_delivery: c.defaultEstimatedDays || '2-4 أيام عمل',
+          customEstimatedDays: c.defaultEstimatedDays,
+          heavyWeightSurcharge: heavySurcharge,
+          isManual: true
+        };
+      });
 
-      if (enabledSubCarriers.length === 0) {
-        enabledSubCarriers = ['aramex', 'dhl', 'smsa', 'spl', 'fedex', 'fastlo'];
-      }
-
+      // 2. Fetch OTO API live results if configured
       let fetchedResults: any[] = [];
+      let otoFetchError: string | null = null;
+      let enabledSubCarriers: string[] = [];
 
-      if (fetchOTORates) {
-        // Parent dynamic fetch integrates fail-safe and manual fallbacks seamlessly
-        fetchedResults = await fetchOTORates({
-          sender_city: resolvedSenderCity,
-          delivery_city: resolvedRecipientCity,
-          weight: totalRatedWeight,
-          actualWeight: totalActualWeight,
-          length: boxes[0]?.length || 20,
-          width: boxes[0]?.width || 20,
-          height: boxes[0]?.height || 15,
-          sender_country: 'SA',
-          delivery_country: 'SA'
-        });
-      } else {
-        // Inline fallback proxy
-        const res = await fetch('/api/oto/rates', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
+      try {
+        const otoCarrier = carriers?.find((c) => c.id === 'oto');
+        let rawEnabledSubCarriers = otoCarrier?.otoSubCarriersConfig 
+          ? otoCarrier.otoSubCarriersConfig.filter(sc => sc.isEnabled).map(sc => sc.id)
+          : otoCarrier?.otoEnabledCarriers;
+        if (!Array.isArray(rawEnabledSubCarriers) || rawEnabledSubCarriers.length === 0) {
+          rawEnabledSubCarriers = ['aramex', 'dhl', 'smsa', 'spl', 'fedex', 'fastlo'];
+        }
+        
+        const activeCarriersMap = new Map(carriers.map(c => [c.id.toLowerCase(), c.isActive]));
+        enabledSubCarriers = rawEnabledSubCarriers
+          .map(code => String(code).toLowerCase())
+          .filter(code => {
+            const activeStatus = activeCarriersMap.get(code);
+            return activeStatus !== false;
+          });
+
+        if (enabledSubCarriers.length === 0) {
+          enabledSubCarriers = ['aramex', 'dhl', 'smsa', 'spl', 'fedex', 'fastlo'];
+        }
+
+        if (fetchOTORates) {
+          fetchedResults = await fetchOTORates({
             sender_city: resolvedSenderCity,
-            sender_country: 'SA',
             delivery_city: resolvedRecipientCity,
-            delivery_country: 'SA',
             weight: totalRatedWeight,
             actualWeight: totalActualWeight,
             length: boxes[0]?.length || 20,
             width: boxes[0]?.width || 20,
             height: boxes[0]?.height || 15,
-            packages: boxesCalculated,
-            payment_method: 'paid',
-            amount: 0,
-            apiKey: otoApiKey || otoCarrier?.apiKey || '',
-          }),
-        });
-
-        const data = await res.json();
-        if (res.ok && data.success) {
-          const allResults = data.results || [];
-          const applyMarkup = (p: number, carrierCode: string) => {
-            const subConfigs = otoCarrier?.otoSubCarriersConfig || [];
-            const subConfig = subConfigs.find(sc => sc.id.toLowerCase() === carrierCode.toLowerCase() || carrierCode.toLowerCase().includes(sc.id.toLowerCase()));
-            
-            const pType = subConfig ? subConfig.markupType : (otoMarkupType || 'percentage');
-            const pVal = subConfig ? subConfig.markupValue : (otoMarkupValue !== undefined ? otoMarkupValue : profitMargin);
-            
-            if (pType === 'percentage') {
-              return p + (p * (pVal / 100));
-            } else {
-              return p + pVal;
-            }
-          };
-
-          fetchedResults = allResults.map((r: any) => {
-            const baseCost = Number(r.price || r.delivery_fee) || 25;
-            const cCode = (r.carrier_code || '').toLowerCase().trim();
-            const markupPrice = applyMarkup(baseCost, cCode);
-            const subConfig = (otoCarrier?.otoSubCarriersConfig || []).find(sc => sc.id.toLowerCase() === cCode || cCode.includes(sc.id.toLowerCase()));
-            
-            // 1. Calculate Rated Weight based on subcarrier rules
-            const subDivisor = subConfig?.volumetricDivisor !== undefined ? subConfig.volumetricDivisor : 5000;
-            const subUseVol = subConfig?.useVolumetricWeight !== false;
-            
-            let calculatedVolWeight = 0;
-            const firstBox = boxes[0];
-            if (subUseVol && firstBox) {
-              const lCm = unit === 'inch' ? firstBox.length * 2.54 : firstBox.length;
-              const wCm = unit === 'inch' ? firstBox.width * 2.54 : firstBox.width;
-              const hCm = unit === 'inch' ? firstBox.height * 2.54 : firstBox.height;
-              calculatedVolWeight = parseFloat(((lCm * wCm * hCm) / subDivisor).toFixed(2));
-            }
-            const currentSubRatedWeight = parseFloat(Math.max(totalActualWeight, calculatedVolWeight).toFixed(2));
-
-            // 2. Calculate Heavy Weight Surcharge based on subcarrier rules or global OTO settings
-            let subHeavySurcharge = 0;
-            const isHeavyActive = subConfig?.heavyWeightActive !== undefined 
-              ? subConfig.heavyWeightActive 
-              : (otoCarrier?.otoHeavyWeightActive || false);
-
-            if (isHeavyActive) {
-              const threshold = subConfig?.heavyWeightThreshold !== undefined 
-                ? subConfig.heavyWeightThreshold 
-                : (otoCarrier?.otoHeavyWeightThreshold !== undefined ? otoCarrier.otoHeavyWeightThreshold : 15);
-              const extraUnit = subConfig?.heavyWeightUnit !== undefined 
-                ? subConfig.heavyWeightUnit 
-                : (otoCarrier?.otoHeavyWeightUnit !== undefined ? otoCarrier.otoHeavyWeightUnit : 5);
-              const fee = subConfig?.heavyWeightFee !== undefined 
-                ? subConfig.heavyWeightFee 
-                : (otoCarrier?.otoHeavyWeightFee !== undefined ? otoCarrier.otoHeavyWeightFee : 5);
-
-              if (currentSubRatedWeight > threshold && extraUnit > 0) {
-                const extraWeight = currentSubRatedWeight - threshold;
-                const blocks = Math.ceil(extraWeight / extraUnit);
-                subHeavySurcharge = blocks * fee;
-              }
-            }
-
-            const finalPrice = Math.round((markupPrice + subHeavySurcharge) * 105) / 105; // precise rounding to keep matching formatting
-            
-            return {
-              ...r,
-              id: `oto-${r.carrier_code}`,
-              originalPrice: baseCost,
-              markupAmount: finalPrice - baseCost,
-              heavyWeightSurcharge: subHeavySurcharge,
-              profitType: subConfig ? subConfig.markupType : (otoMarkupType || 'percentage'),
-              profitValue: subConfig ? subConfig.markupValue : (otoMarkupValue !== undefined ? otoMarkupValue : profitMargin),
-              price: finalPrice,
-              delivery_fee: finalPrice,
-              customEstimatedDays: subConfig?.estimatedDays
-            };
+            sender_country: 'SA',
+            delivery_country: 'SA'
           });
         } else {
-          throw new Error(data.error || 'فشل جلب عروض الأسعار من خادم OTO');
+          // Inline fallback proxy
+          const res = await fetch('/api/oto/rates', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              sender_city: resolvedSenderCity,
+              sender_country: 'SA',
+              delivery_city: resolvedRecipientCity,
+              delivery_country: 'SA',
+              weight: totalRatedWeight,
+              actualWeight: totalActualWeight,
+              length: boxes[0]?.length || 20,
+              width: boxes[0]?.width || 20,
+              height: boxes[0]?.height || 15,
+              packages: boxesCalculated,
+              payment_method: 'paid',
+              amount: 0,
+              apiKey: otoApiKey || otoCarrier?.apiKey || '',
+            }),
+          });
+
+          const data = await res.json();
+          if (res.ok && data.success) {
+            const allResults = data.results || [];
+            const applyMarkup = (p: number, carrierCode: string) => {
+              const subConfigs = otoCarrier?.otoSubCarriersConfig || [];
+              const subConfig = subConfigs.find(sc => sc.id.toLowerCase() === carrierCode.toLowerCase() || carrierCode.toLowerCase().includes(sc.id.toLowerCase()));
+              
+              const pType = subConfig ? subConfig.markupType : (otoMarkupType || 'percentage');
+              const pVal = subConfig ? subConfig.markupValue : (otoMarkupValue !== undefined ? otoMarkupValue : profitMargin);
+              
+              if (pType === 'percentage') {
+                return p + (p * (pVal / 100));
+              } else {
+                return p + pVal;
+              }
+            };
+
+            fetchedResults = allResults.map((r: any) => {
+              const baseCost = Number(r.price || r.delivery_fee) || 25;
+              const cCode = (r.carrier_code || '').toLowerCase().trim();
+              const markupPrice = applyMarkup(baseCost, cCode);
+              const subConfig = (otoCarrier?.otoSubCarriersConfig || []).find(sc => sc.id.toLowerCase() === cCode || cCode.includes(sc.id.toLowerCase()));
+              
+              const subDivisor = subConfig?.volumetricDivisor !== undefined ? subConfig.volumetricDivisor : 5000;
+              const subUseVol = subConfig?.useVolumetricWeight !== false;
+              
+              let calculatedVolWeight = 0;
+              const firstBox = boxes[0];
+              if (subUseVol && firstBox) {
+                const lCm = unit === 'inch' ? firstBox.length * 2.54 : firstBox.length;
+                const wCm = unit === 'inch' ? firstBox.width * 2.54 : firstBox.width;
+                const hCm = unit === 'inch' ? firstBox.height * 2.54 : firstBox.height;
+                calculatedVolWeight = parseFloat(((lCm * wCm * hCm) / subDivisor).toFixed(2));
+              }
+              const currentSubRatedWeight = parseFloat(Math.max(totalActualWeight, calculatedVolWeight).toFixed(2));
+
+              let subHeavySurcharge = 0;
+              const isHeavyActive = subConfig?.heavyWeightActive !== undefined 
+                ? subConfig.heavyWeightActive 
+                : (otoCarrier?.otoHeavyWeightActive || false);
+
+              if (isHeavyActive) {
+                const threshold = subConfig?.heavyWeightThreshold !== undefined 
+                  ? subConfig.heavyWeightThreshold 
+                  : (otoCarrier?.otoHeavyWeightThreshold !== undefined ? otoCarrier.otoHeavyWeightThreshold : 15);
+                const extraUnit = subConfig?.heavyWeightUnit !== undefined 
+                  ? subConfig.heavyWeightUnit 
+                  : (otoCarrier?.otoHeavyWeightUnit !== undefined ? otoCarrier.otoHeavyWeightUnit : 5);
+                const fee = subConfig?.heavyWeightFee !== undefined 
+                  ? subConfig.heavyWeightFee 
+                  : (otoCarrier?.otoHeavyWeightFee !== undefined ? otoCarrier.otoHeavyWeightFee : 5);
+
+                if (currentSubRatedWeight > threshold && extraUnit > 0) {
+                  const extraWeight = currentSubRatedWeight - threshold;
+                  const blocks = Math.ceil(extraWeight / extraUnit);
+                  subHeavySurcharge = blocks * fee;
+                }
+              }
+
+              const finalPrice = Math.round((markupPrice + subHeavySurcharge) * 105) / 105;
+              
+              return {
+                ...r,
+                id: `oto-${r.carrier_code}`,
+                originalPrice: baseCost,
+                markupAmount: finalPrice - baseCost,
+                heavyWeightSurcharge: subHeavySurcharge,
+                profitType: subConfig ? subConfig.markupType : (otoMarkupType || 'percentage'),
+                profitValue: subConfig ? subConfig.markupValue : (otoMarkupValue !== undefined ? otoMarkupValue : profitMargin),
+                price: finalPrice,
+                delivery_fee: finalPrice,
+                customEstimatedDays: subConfig?.estimatedDays
+              };
+            });
+          } else {
+            throw new Error(data.error || 'فشل جلب عروض الأسعار من خادم OTO');
+          }
         }
+      } catch (err: any) {
+        console.warn('OTO API fetch failed or skipped, falling back to local carriers:', err);
+        otoFetchError = err?.message || 'فشل الاتصال الفوري ببوابة OTO';
       }
 
-      // Filter rates to match enabled sub-carriers chosen by system configuration
-      let filtered = fetchedResults.filter((r: any) => {
-        const code = (r.carrier_code || r.carrier_name || r.name || '').toLowerCase();
-        return enabledSubCarriers.some(enabledCode => code.includes(enabledCode));
-      });
-
-      if (filtered.length === 0 && fetchedResults.length > 0) {
-        filtered = fetchedResults;
+      // Filter OTO rates to match enabled sub-carriers chosen by system configuration
+      let filtered = fetchedResults;
+      if (enabledSubCarriers.length > 0) {
+        filtered = fetchedResults.filter((r: any) => {
+          const code = (r.carrier_code || r.carrier_name || r.name || '').toLowerCase();
+          return enabledSubCarriers.some(enabledCode => code.includes(enabledCode));
+        });
       }
 
-      setRates(filtered);
-      if (filtered.length === 0) {
-        setError('لا توجد عروض أسعار تفصيلية متطابقة لهذا المسار حالياً. يرجى مراجعة مدينة الإرسال والاستلام.');
+      const combined = [...manualResults, ...filtered];
+
+      setRates(combined);
+
+      if (combined.length === 0) {
+        if (otoFetchError) {
+          setError(`فشل الاتصال الفوري ببوابة OTO (${otoFetchError})، ولا توجد شركات شحن داخلي مخصصة ومفعلة حالياً.`);
+        } else {
+          setError('لا توجد عروض أسعار تفصيلية متطابقة لهذا المسار حالياً. يرجى مراجعة مدينة الإرسال والاستلام.');
+        }
       }
     } catch (err: any) {
       console.error('Error fetching domestic rates:', err);
-      setError(err?.message || 'فشل الاتصال اللحظي ببوابة الشحن الداخلي. تحقق من اتصالك أو جرب لاحقاً.');
+      setError(err?.message || 'فشل معالجة عروض الأسعار للشحن الداخلي.');
     } finally {
       setLoading(false);
     }

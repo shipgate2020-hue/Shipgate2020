@@ -52,6 +52,8 @@ import {
   Calendar,
   AlertCircle,
   Truck,
+  Printer,
+  Download,
   User as UserIcon
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
@@ -4122,9 +4124,10 @@ export default function App() {
                                 <button
                                   type="button"
                                   onClick={() => setMonthlyInvoiceModalOpen(true)}
-                                  className="bg-[#163A6E] hover:bg-slate-800 text-white font-extrabold text-xs px-4 py-2.5 rounded-2xl cursor-pointer transition flex items-center justify-center gap-1.5 shadow-3xs whitespace-nowrap font-sans"
+                                  className="bg-[#163A6E] hover:bg-slate-800 text-white font-extrabold text-xs px-4 py-2.5 rounded-2xl cursor-pointer transition flex items-center justify-center gap-2 shadow-3xs whitespace-nowrap font-sans"
                                 >
-                                  <span>🧾 طباعة فاتورة شهرية موحدة</span>
+                                  <Printer className="h-4 w-4" />
+                                  <span>طباعة فاتورة شهرية موحدة</span>
                                 </button>
                                 <button
                                   type="button"
@@ -4147,9 +4150,10 @@ export default function App() {
                                     link.click();
                                     document.body.removeChild(link);
                                   }}
-                                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs px-4 py-2.5 rounded-2xl cursor-pointer transition flex items-center justify-center gap-1.5 shadow-3xs whitespace-nowrap font-sans"
+                                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs px-4 py-2.5 rounded-2xl cursor-pointer transition flex items-center justify-center gap-2 shadow-3xs whitespace-nowrap font-sans"
                                 >
-                                  <span>📥 تصدير جميع الطلبات لـ Excel (CSV)</span>
+                                  <Download className="h-4 w-4" />
+                                  <span>تصدير جميع الطلبات لـ Excel (CSV)</span>
                                 </button>
                               </div>
                             </div>
@@ -4256,9 +4260,10 @@ export default function App() {
                                           <button
                                             type="button"
                                             onClick={() => setInvoiceOrder(order)}
-                                            className="rounded-xl bg-slate-55/60 hover:bg-[#163A6E] text-slate-700 hover:text-white font-extrabold px-2.5 py-1 text-[10px] transition flex items-center gap-1 cursor-pointer font-sans border border-slate-150 shadow-3xs"
+                                            className="rounded-xl bg-slate-100 hover:bg-[#163A6E] text-slate-700 hover:text-white font-extrabold px-3 py-1.5 text-[10px] transition flex items-center gap-1.5 cursor-pointer font-sans border border-slate-200 shadow-3xs"
                                           >
-                                            <span>🧾 طباعة الفاتورة</span>
+                                            <Printer className="h-3.5 w-3.5" />
+                                            <span>طباعة الفاتورة</span>
                                           </button>
                                           <div className="text-[10px] text-slate-400 font-mono font-medium">
                                             تاريخ الطلب: {order.createdAt}
@@ -4342,28 +4347,6 @@ export default function App() {
                                                 <span>نسخ</span>
                                               </button>
 
-                                              {/* Live API tracking on demand */}
-                                              {order.waybillNumber && (
-                                                <button
-                                                  type="button"
-                                                  onClick={() => fetchOrderLiveTracking(order.id, order.carrier, order.waybillNumber!)}
-                                                  disabled={ordersLiveTracking[order.id]?.loading}
-                                                  className="bg-emerald-600 hover:bg-emerald-700 text-white p-1 rounded transition flex items-center gap-1 text-[10px] font-sans font-extrabold shadow-sm px-2.5 cursor-pointer disabled:opacity-50"
-                                                  title="الاستعلام الفوري المباشر عن حالة الطرد من شركة الشحن"
-                                                >
-                                                  {ordersLiveTracking[order.id]?.loading ? (
-                                                    <>
-                                                      <span className="animate-spin h-2.5 w-2.5 border-2 border-white border-t-transparent rounded-full inline-block"></span>
-                                                      <span>تحديث...</span>
-                                                    </>
-                                                  ) : (
-                                                    <>
-                                                      <span>📡 تحديث حي للناقل</span>
-                                                    </>
-                                                  )}
-                                                </button>
-                                              )}
-
                                               {/* External Carrier Site Track */}
                                               {order.waybillNumber && (
                                                 <a
@@ -4398,118 +4381,71 @@ export default function App() {
                                             </div>
                                           </div>
 
-                                          {/* Horizontal Timeline / Live Timeline container */}
-                                          <div className="pt-2">
-                                            {ordersLiveTracking[order.id]?.data ? (
-                                              <div className="space-y-3 bg-white p-3.5 rounded-2xl border border-emerald-100/50">
-                                                <div className="flex flex-col sm:flex-row justify-between sm:items-center text-[10px] md:text-[11px] border-b pb-2 gap-2">
-                                                  <div className="text-slate-800 font-bold flex items-center gap-1 font-sans">
-                                                    <span>📡 تتبع حي متكامل عبر الناقل:</span>
-                                                    <span className="text-[10px] text-emerald-700 bg-emerald-50 border border-emerald-150 px-2 py-0.5 rounded font-black font-sans">
-                                                      {ordersLiveTracking[order.id].data.statusAr}
-                                                    </span>
-                                                  </div>
-                                                  <div className="text-[10px] font-sans font-extrabold text-slate-500 text-right">
-                                                    موعد التوصيل المتوقع: <span className="text-[#163A6E] font-black">{ordersLiveTracking[order.id].data.estimatedDelivery}</span>
-                                                  </div>
-                                                </div>
-
-                                                <div className="relative border-r border-slate-200 pr-5 mr-3 py-1 space-y-4">
-                                                  {ordersLiveTracking[order.id].data.checkpoints?.map((cp: any, idx: number) => {
-                                                    const isDelivered = cp.status === 'delivered';
-                                                    const isOut = cp.status === 'out_for_delivery';
-                                                    return (
-                                                      <div key={idx} className="relative text-right">
-                                                        <div className={`absolute -right-[23.5px] top-1.5 h-2.5 w-2.5 rounded-full border bg-white ${
-                                                          isDelivered ? 'border-emerald-500 bg-emerald-500' : isOut ? 'border-blue-500 bg-blue-500' : 'border-slate-300'
-                                                        }`} />
-                                                        <div className="space-y-0.5">
-                                                          <div className="flex flex-wrap items-center gap-2">
-                                                            <span className="text-[9px] font-mono font-bold text-slate-400 bg-slate-50 border px-1 rounded">
-                                                              {cp.date}
-                                                            </span>
-                                                            <span className="text-[10px] font-black text-[#163A6E] font-sans">
-                                                              📍 {cp.location}
-                                                            </span>
-                                                          </div>
-                                                          <p className="text-[11px] text-slate-600 font-medium font-sans">
-                                                            {cp.description}
-                                                          </p>
-                                                        </div>
-                                                      </div>
-                                                    );
-                                                  })}
+                                          {/* Horizontal Timeline */}
+                                          <div className="pt-3 pb-1 border-t border-slate-100 mt-2">
+                                            <div className="text-[10px] text-slate-800 block font-bold mb-3.5 font-sans">
+                                              📍 مسار تتبع حالة الطلب والشحنة:
+                                            </div>
+                                            
+                                            {/* Stepper pipeline visuals */}
+                                            <div className="relative pl-2 font-sans text-xs flex flex-col md:flex-row md:items-start justify-between gap-4 md:gap-2">
+                                              
+                                              {/* Step 1: Received */}
+                                              <div className="flex md:flex-col items-center text-right md:text-center flex-1 gap-2.5">
+                                                <div className="h-6 w-6 rounded-full bg-emerald-500 text-white text-[10px] flex items-center justify-center font-bold">✓</div>
+                                                <div>
+                                                  <div className="font-extrabold text-[#163A6E] text-[11px]">تم استلام الطلب</div>
+                                                  <span className="text-[9px] text-slate-400 block font-mono">تأكيد الدفع والاستلام</span>
                                                 </div>
                                               </div>
-                                            ) : (
-                                              <>
-                                                <div className="text-[10px] text-slate-800 block font-bold mb-3 font-sans">
-                                                  📍 مسار تتبع الشحنة المباشر (انقر على "تحديث حي للناقل" للربط الفوري بالخوادم):
+
+                                              {/* Timeline separator line */}
+                                              <div className="hidden md:block h-0.5 bg-emerald-400 flex-1 mt-3"></div>
+
+                                              {/* Step 2: Under Processing */}
+                                              {order.status === 'confirmed' || order.waybillNumber ? (
+                                                <div className="flex md:flex-col items-center text-right md:text-center flex-1 gap-2.5">
+                                                  <div className="h-6 w-6 rounded-full bg-emerald-500 text-white text-[10px] flex items-center justify-center font-bold">✓</div>
+                                                  <div>
+                                                    <div className="font-extrabold text-[#163A6E] text-[11px]">تحت المعالجة</div>
+                                                    <span className="text-[9px] text-slate-400 block font-mono">تم تدقيق وتجهيز البيانات</span>
+                                                  </div>
                                                 </div>
-                                                
-                                                {/* Stepper pipeline visuals */}
-                                                <div className="relative pl-2 font-sans text-xs flex flex-col md:flex-row md:items-start justify-between gap-4 md:gap-2">
-                                                  
-                                                  {/* Step 1: Received */}
-                                                  <div className="flex md:flex-col items-center text-right md:text-center flex-1 gap-2.5">
-                                                    <div className="h-6 w-6 rounded-full bg-emerald-500 text-white text-[10px] flex items-center justify-center font-bold">✓</div>
-                                                    <div>
-                                                      <div className="font-extrabold text-[#163A6E] text-[11px]">تم استلام ودفع الطلب</div>
-                                                      <span className="text-[9px] text-slate-440 block font-mono">خطوتنا الأولى</span>
-                                                    </div>
+                                              ) : (
+                                                <div className="flex md:flex-col items-center text-right md:text-center flex-1 gap-2.5">
+                                                  <div className="h-6 w-6 rounded-full bg-blue-600 text-white text-[10px] flex items-center justify-center font-bold animate-pulse">⏳</div>
+                                                  <div>
+                                                    <div className="font-extrabold text-[#163A6E] text-[11px]">تحت المعالجة</div>
+                                                    <span className="text-[9px] text-blue-600 font-bold block bg-blue-50 border border-blue-105 rounded px-1 max-w-fit mx-auto animate-pulse">جاري التجهيز والتدقيق</span>
                                                   </div>
-
-                                                  {/* Timeline separator line */}
-                                                  <div className="hidden md:block h-0.5 bg-emerald-400 flex-1 mt-3"></div>
-
-                                                  {/* Step 2: Waybill generated */}
-                                                  <div className="flex md:flex-col items-center text-right md:text-center flex-1 gap-2.5">
-                                                    <div className="h-6 w-6 rounded-full bg-emerald-500 text-white text-[10px] flex items-center justify-center font-bold">✓</div>
-                                                    <div>
-                                                      <div className="font-extrabold text-[#163A6E] text-[11px]">توليد البوليصة الرسمية</div>
-                                                      <span className="text-[9px] text-slate-440 block font-mono">طقم التراسل جاهز</span>
-                                                    </div>
-                                                  </div>
-
-                                                  {/* Timeline separator line */}
-                                                  <div className="hidden md:block h-0.5 bg-blue-300 flex-1 mt-3"></div>
-
-                                                  {/* Step 3: Handed over */}
-                                                  <div className="flex md:flex-col items-center text-right md:text-center flex-1 gap-2.5">
-                                                    <div className="h-6 w-6 rounded-full bg-blue-600 text-white text-[10px] flex items-center justify-center font-bold animate-pulse">🚚</div>
-                                                    <div>
-                                                      <div className="font-extrabold text-[#163A6E] text-[11px]">قيد التسليم للناقل اللوجستي</div>
-                                                      <span className="text-[9px] text-blue-600 font-bold block bg-blue-50 border border-blue-105 rounded px-1 max-w-fit mx-auto animate-pulse">جاري الاستدعاء ⏳</span>
-                                                    </div>
-                                                  </div>
-
-                                                  {/* Timeline separator line */}
-                                                  <div className="hidden md:block h-0.5 bg-slate-200 flex-1 mt-3"></div>
-
-                                                  {/* Step 4: Transit */}
-                                                  <div className="flex md:flex-col items-center text-right md:text-center flex-1 gap-2.5">
-                                                    <div className="h-6 w-6 rounded-full bg-slate-200 text-slate-400 text-[10px] flex items-center justify-center font-bold">4</div>
-                                                    <div>
-                                                      <div className="font-semibold text-slate-450 text-[11px]">قيد الشحن والترانزيت</div>
-                                                      <span className="text-[9px] text-slate-440 block font-mono">في الطريق للمستودع</span>
-                                                    </div>
-                                                  </div>
-
-                                                  {/* Timeline separator line */}
-                                                  <div className="hidden md:block h-0.5 bg-slate-200 flex-1 mt-3"></div>
-
-                                                  {/* Step 5: Delivered */}
-                                                  <div className="flex md:flex-col items-center text-right md:text-center flex-1 gap-2.5">
-                                                    <div className="h-6 w-6 rounded-full bg-slate-200 text-slate-400 text-[10px] flex items-center justify-center font-bold">5</div>
-                                                    <div>
-                                                      <div className="font-semibold text-slate-450 text-[11px]">تم التوصيل للعميل</div>
-                                                      <span className="text-[9px] text-slate-440 block font-mono">الانتهاء اللوجستي</span>
-                                                    </div>
-                                                  </div>
-
                                                 </div>
-                                              </>
-                                            )}
+                                              )}
+
+                                              {/* Timeline separator line */}
+                                              <div className={`hidden md:block h-0.5 flex-1 mt-3 ${
+                                                order.waybillNumber ? 'bg-emerald-400' : 'bg-slate-200'
+                                              }`}></div>
+
+                                              {/* Step 3: Waybill issued */}
+                                              {order.waybillNumber ? (
+                                                <div className="flex md:flex-col items-center text-right md:text-center flex-1 gap-2.5">
+                                                  <div className="h-6 w-6 rounded-full bg-emerald-500 text-white text-[10px] flex items-center justify-center font-bold">✓</div>
+                                                  <div>
+                                                    <div className="font-extrabold text-[#163A6E] text-[11px]">تم اصدار البوليصه</div>
+                                                    <span className="text-[9px] text-emerald-600 font-bold block bg-emerald-50 border border-emerald-105 rounded px-1 max-w-fit mx-auto">البوليصة جاهزة ومسلمة</span>
+                                                  </div>
+                                                </div>
+                                              ) : (
+                                                <div className="flex md:flex-col items-center text-right md:text-center flex-1 gap-2.5">
+                                                  <div className="h-6 w-6 rounded-full bg-slate-200 text-slate-400 text-[10px] flex items-center justify-center font-bold">3</div>
+                                                  <div>
+                                                    <div className="font-semibold text-slate-400 text-[11px]">تم اصدار البوليصه</div>
+                                                    <span className="text-[9px] text-slate-400 block font-mono">بانتظار صدور التتبع</span>
+                                                  </div>
+                                                </div>
+                                              )}
+
+                                            </div>
                                           </div>
 
                                           {/* Download/Preview waybill file document in browser if uploaded */}
@@ -5109,17 +5045,41 @@ export default function App() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-905/60 backdrop-blur-sm shadow-2xl overflow-y-auto" onClick={() => setInvoiceOrder(null)}>
           <style>{`
             @media print {
+              html, body {
+                height: auto !important;
+                min-height: auto !important;
+                overflow: visible !important;
+                background: white !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+              }
               body > *:not(#print-invoice-root) {
                 display: none !important;
               }
               #print-invoice-root {
-                position: fixed;
-                inset: 0;
-                background: white !important;
-                z-index: 99999;
+                position: relative !important;
+                inset: auto !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                height: auto !important;
+                min-height: auto !important;
+                border: none !important;
+                box-shadow: none !important;
+                padding: 24px !important;
+                margin: 0 auto !important;
                 overflow: visible !important;
-                padding: 0 !important;
-                margin: 0 !important;
+                display: block !important;
+                background: white !important;
+              }
+              tr, p, div, table {
+                page-break-inside: avoid !important;
+                break-inside: avoid !important;
+              }
+              table {
+                width: 100% !important;
+                border-collapse: collapse !important;
               }
               .no-print {
                 display: none !important;
@@ -5140,7 +5100,8 @@ export default function App() {
                   onClick={() => window.print()}
                   className="rounded-xl bg-[#163A6E] hover:bg-slate-800 text-white font-black px-4 py-2 text-xs shadow-md transition flex items-center gap-1.5 cursor-pointer font-sans"
                 >
-                  <span>🖨️ طباعة الفاتورة</span>
+                  <Printer className="h-3.5 w-3.5" />
+                  <span>طباعة الفاتورة</span>
                 </button>
                 <button
                   type="button"
@@ -5156,9 +5117,10 @@ export default function App() {
                     link.click();
                     document.body.removeChild(link);
                   }}
-                  className="rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-850 font-black px-3 py-2 text-xs transition flex items-center gap-1 cursor-pointer font-sans"
+                  className="rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-850 font-black px-3 py-2 text-xs transition flex items-center gap-1.5 cursor-pointer font-sans"
                 >
-                  <span>📥 تصدير CSV</span>
+                  <Download className="h-3.5 w-3.5" />
+                  <span>تصدير CSV</span>
                 </button>
               </div>
               <button
@@ -5239,6 +5201,7 @@ export default function App() {
                 <h4 className="font-black text-slate-800 border-b pb-1">📦 تفاصيل الشحنة (Cargo):</h4>
                 <div className="space-y-1 font-sans">
                   <div><strong>محتوى الطرد:</strong> {invoiceOrder.shipmentContent || 'بضائع لوجستية عامة'}</div>
+                  <div><strong>قيمة الأغراض الحقيقية:</strong> {invoiceOrder.itemsCost ? `${invoiceOrder.itemsCost} ر.س` : 'غير محدد'}</div>
                   <div><strong>الوزن الإجمالي:</strong> {invoiceOrder.weight} كجم</div>
                   <div><strong>مسار الشحن:</strong> {invoiceOrder.fromCountry} ⇄ {invoiceOrder.toCountry}</div>
                   <div><strong>رقم البوليصة:</strong> <span className="font-mono font-black text-blue-900 uppercase text-[11px] bg-blue-50 px-1 py-0.5 rounded">{invoiceOrder.waybillNumber || ' SG-WAYBILL'}</span></div>

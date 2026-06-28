@@ -308,6 +308,10 @@ export default function AdminPanel({
   const [editCarrierPricePerKg, setEditCarrierPricePerKg] = useState(10);
   const [editCarrierEstimatedDays, setEditCarrierEstimatedDays] = useState('3-5 أيام');
   const [editCarrierVisibility, setEditCarrierVisibility] = useState<'both' | 'local' | 'international'>('both');
+  const [editCarrierHeavyWeightActive, setEditCarrierHeavyWeightActive] = useState(false);
+  const [editCarrierHeavyWeightThreshold, setEditCarrierHeavyWeightThreshold] = useState(15);
+  const [editCarrierHeavyWeightUnit, setEditCarrierHeavyWeightUnit] = useState(5);
+  const [editCarrierHeavyWeightFee, setEditCarrierHeavyWeightFee] = useState(5);
 
   const handleStartEditCarrier = (carrier: Carrier) => {
     setEditingCarrierId(carrier.id);
@@ -319,6 +323,10 @@ export default function AdminPanel({
     setEditCarrierPricePerKg(carrier.defaultPricePerKg || 0);
     setEditCarrierEstimatedDays(carrier.defaultEstimatedDays || '');
     setEditCarrierVisibility(carrier.visibility || 'both');
+    setEditCarrierHeavyWeightActive(carrier.heavyWeightActive || false);
+    setEditCarrierHeavyWeightThreshold(carrier.heavyWeightThreshold || 15);
+    setEditCarrierHeavyWeightUnit(carrier.heavyWeightUnit || 5);
+    setEditCarrierHeavyWeightFee(carrier.heavyWeightFee || 5);
   };
 
   const handleSaveCarrierDetails = (e: React.FormEvent) => {
@@ -338,6 +346,10 @@ export default function AdminPanel({
               defaultPricePerKg: editCarrierPricePerKg,
               defaultEstimatedDays: editCarrierEstimatedDays.trim(),
               visibility: editCarrierVisibility,
+              heavyWeightActive: editCarrierHeavyWeightActive,
+              heavyWeightThreshold: editCarrierHeavyWeightThreshold,
+              heavyWeightUnit: editCarrierHeavyWeightUnit,
+              heavyWeightFee: editCarrierHeavyWeightFee,
             }
           : c
       )
@@ -429,6 +441,8 @@ export default function AdminPanel({
   const [editOrderWaybillNum, setEditOrderWaybillNum] = useState('');
   const [editOrderFromCountry, setEditOrderFromCountry] = useState('');
   const [editOrderToCountry, setEditOrderToCountry] = useState('');
+  const [editOrderShipmentContent, setEditOrderShipmentContent] = useState('');
+  const [editOrderItemsCost, setEditOrderItemsCost] = useState<number | ''>('');
 
   // ================= ADMIN CUSTOMERS & INVOICES MANAGEMENT STATES =================
 
@@ -1169,6 +1183,10 @@ export default function AdminPanel({
   const [newCarrierPricePerKg, setNewCarrierPricePerKg] = useState(10);
   const [newCarrierEstimatedDays, setNewCarrierEstimatedDays] = useState('3-5 أيام');
   const [newCarrierVisibility, setNewCarrierVisibility] = useState<'both' | 'local' | 'international'>('both');
+  const [newCarrierHeavyWeightActive, setNewCarrierHeavyWeightActive] = useState(false);
+  const [newCarrierHeavyWeightThreshold, setNewCarrierHeavyWeightThreshold] = useState(15);
+  const [newCarrierHeavyWeightUnit, setNewCarrierHeavyWeightUnit] = useState(5);
+  const [newCarrierHeavyWeightFee, setNewCarrierHeavyWeightFee] = useState(5);
   const [expandedOtoSub, setExpandedOtoSub] = useState<string | null>(null);
 
   const toggleCarrierStatus = (id: string) => {
@@ -1217,6 +1235,10 @@ export default function AdminPanel({
       defaultPricePerKg: newCarrierPricePerKg,
       defaultEstimatedDays: newCarrierEstimatedDays.trim() || '4-7 أيام',
       visibility: newCarrierVisibility,
+      heavyWeightActive: newCarrierHeavyWeightActive,
+      heavyWeightThreshold: newCarrierHeavyWeightThreshold,
+      heavyWeightUnit: newCarrierHeavyWeightUnit,
+      heavyWeightFee: newCarrierHeavyWeightFee,
     };
 
     setCarriers((prev) => [...prev, newC]);
@@ -1226,6 +1248,10 @@ export default function AdminPanel({
     setNewCarrierColor('#2563eb');
     setNewCarrierLogoChar('');
     setNewCarrierVisibility('both');
+    setNewCarrierHeavyWeightActive(false);
+    setNewCarrierHeavyWeightThreshold(15);
+    setNewCarrierHeavyWeightUnit(5);
+    setNewCarrierHeavyWeightFee(5);
     alert('تم تسجيل وإطلاق بوابة شركة الشحن الجديدة بنجاح!');
   };
 
@@ -1902,6 +1928,8 @@ export default function AdminPanel({
     setEditOrderWaybillNum(order.waybillNumber || '');
     setEditOrderFromCountry(order.fromCountry || 'SA');
     setEditOrderToCountry(order.toCountry || 'SA');
+    setEditOrderShipmentContent(order.shipmentContent || '');
+    setEditOrderItemsCost(order.itemsCost !== undefined && order.itemsCost !== null ? order.itemsCost : '');
   };
 
   const handleSaveOrderEditing = (e: React.FormEvent) => {
@@ -1924,6 +1952,8 @@ export default function AdminPanel({
               waybillNumber: editOrderWaybillNum.trim() || undefined,
               fromCountry: editOrderFromCountry,
               toCountry: editOrderToCountry,
+              shipmentContent: editOrderShipmentContent.trim() || undefined,
+              itemsCost: editOrderItemsCost !== '' ? Number(editOrderItemsCost) : undefined,
             }
           : ord
       )
@@ -4275,6 +4305,18 @@ export default function AdminPanel({
 
                       <div className="border-t border-slate-50 pt-3 space-y-1.5 select-none text-[10px]">
                         <div className="flex justify-between">
+                          <span className="text-slate-400">نطاق عمل وتغطية البوابة:</span>
+                          <span className="font-bold text-slate-700">
+                            {carrier.visibility === 'local' ? (
+                              <span className="text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-100 font-bold">الشحن المحلي (الداخلي) 🇸🇦</span>
+                            ) : carrier.visibility === 'international' ? (
+                              <span className="text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-100 font-bold">الشحن الدولي (الخارجي) 🌐</span>
+                            ) : (
+                              <span className="text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-100 font-bold">داخلي ودولي معاً 📦</span>
+                            )}
+                          </span>
+                        </div>
+                        <div className="flex justify-between">
                           <span className="text-slate-400">التسعير بالوزن الإضافي:</span>
                           <span className="font-mono font-bold text-slate-700">{carrier.defaultPricePerKg} ر.س / كجم زائد</span>
                         </div>
@@ -4286,6 +4328,17 @@ export default function AdminPanel({
                           <span className="text-slate-400">المدة التقريبية للتوصيل:</span>
                           <span className="font-bold text-slate-800">{carrier.defaultEstimatedDays}</span>
                         </div>
+                        {carrier.heavyWeightActive ? (
+                          <div className="flex justify-between items-center text-[9.5px] text-emerald-700 font-bold bg-emerald-55/10 border border-emerald-100/40 p-1.5 rounded-lg mt-1">
+                            <span>⚖️ الوزن الزائد مفعل:</span>
+                            <span>فوق {carrier.heavyWeightThreshold} كجم (+{carrier.heavyWeightFee} ر.س لكل {carrier.heavyWeightUnit} كجم)</span>
+                          </div>
+                        ) : (
+                          <div className="flex justify-between text-[9px] text-slate-400">
+                            <span>⚖️ رسوم الوزن الزائد:</span>
+                            <span>غير نشط</span>
+                          </div>
+                        )}
                       </div>
 
                       {/* API Settings Section Toggle & Collapsible form */}
@@ -5139,6 +5192,63 @@ export default function AdminPanel({
                   <option value="local">الشحن الداخلي فقط (داخل السعودية)</option>
                   <option value="international">الشحن الدولي فقط (خارجي)</option>
                 </select>
+              </div>
+
+              {/* Overweight Fee Configuration (رسوم الوزن الزائد) */}
+              <div className="border-t border-slate-100/60 pt-3.5 my-2 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] text-slate-700 font-bold flex items-center gap-1">
+                    <span>⚖️</span>
+                    <span>إعداد رسوم الوزن الزائد للشركة</span>
+                  </span>
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={newCarrierHeavyWeightActive}
+                      onChange={(e) => setNewCarrierHeavyWeightActive(e.target.checked)}
+                      className="sr-only peer"
+                    />
+                    <div className="w-9 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-600"></div>
+                  </label>
+                </div>
+
+                {newCarrierHeavyWeightActive && (
+                  <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-150 animate-fadeIn font-sans">
+                    <div>
+                      <label className="block text-[8px] text-slate-500 mb-1 leading-none font-bold">حد الوزن (كجم)</label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={newCarrierHeavyWeightThreshold}
+                        onChange={(e) => setNewCarrierHeavyWeightThreshold(Math.max(0, parseFloat(e.target.value) || 0))}
+                        className="w-full rounded-lg border border-slate-200 bg-white p-1 text-center font-mono text-[11px] font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-400"
+                        placeholder="فوق 15 كجم"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[8px] text-slate-500 mb-1 leading-none font-bold">كل وحدة زائدة (كجم)</label>
+                      <input
+                        type="number"
+                        min={1}
+                        value={newCarrierHeavyWeightUnit}
+                        onChange={(e) => setNewCarrierHeavyWeightUnit(Math.max(1, parseFloat(e.target.value) || 1))}
+                        className="w-full rounded-lg border border-slate-200 bg-white p-1 text-center font-mono text-[11px] font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-400"
+                        placeholder="مثلا لكل 5 كجم"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[8px] text-slate-500 mb-1 leading-none font-bold">رسوم الوحدة (ر.س)</label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={newCarrierHeavyWeightFee}
+                        onChange={(e) => setNewCarrierHeavyWeightFee(Math.max(0, parseFloat(e.target.value) || 0))}
+                        className="w-full rounded-lg border border-slate-200 bg-white p-1 text-center font-mono text-[11px] font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-400"
+                        placeholder="+5 ر.س"
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
 
               <button
@@ -8641,6 +8751,32 @@ export default function AdminPanel({
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
+                    <label className="block text-[10px] text-slate-500 mb-1 font-bold">محتويات الشحنة التفصيلية</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="مثال: ملابس، عطور، قطع غيار"
+                      value={editOrderShipmentContent}
+                      onChange={(e) => setEditOrderShipmentContent(e.target.value)}
+                      className="w-full rounded-lg border border-slate-205 bg-slate-50 p-2 text-xs font-bold text-slate-800"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] text-slate-500 mb-1 font-bold">القيمة الحقيقية للأغراض (ر.س)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      required
+                      placeholder="القيمة الفعلية بالريال"
+                      value={editOrderItemsCost}
+                      onChange={(e) => setEditOrderItemsCost(e.target.value === '' ? '' : Number(e.target.value))}
+                      className="w-full rounded-lg border border-slate-205 bg-slate-50 p-2 text-xs font-mono font-bold text-slate-850"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
                     <label className="block text-[10px] text-slate-500 mb-1 font-bold">حالة الطلب الإجمالية</label>
                     <select
                       value={editOrderStatus}
@@ -8808,6 +8944,63 @@ export default function AdminPanel({
                     <option value="local">الشحن الداخلي فقط (داخل السعودية)</option>
                     <option value="international">الشحن الدولي فقط (خارجي)</option>
                   </select>
+                </div>
+
+                {/* Overweight Fee Configuration (رسوم الوزن الزائد) */}
+                <div className="border-t border-slate-100/60 pt-3.5 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] text-slate-700 font-bold flex items-center gap-1">
+                      <span>⚖️</span>
+                      <span>تفعيل رسوم الوزن الزائد للشركة</span>
+                    </span>
+                    <label className="relative inline-flex items-center cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={editCarrierHeavyWeightActive}
+                        onChange={(e) => setEditCarrierHeavyWeightActive(e.target.checked)}
+                        className="sr-only peer"
+                      />
+                      <div className="w-9 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-600"></div>
+                    </label>
+                  </div>
+
+                  {editCarrierHeavyWeightActive && (
+                    <div className="grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-150 animate-fadeIn font-sans">
+                      <div>
+                        <label className="block text-[8px] text-slate-500 mb-1 leading-none font-bold">حد الوزن (كجم)</label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={editCarrierHeavyWeightThreshold}
+                          onChange={(e) => setEditCarrierHeavyWeightThreshold(Math.max(0, parseFloat(e.target.value) || 0))}
+                          className="w-full rounded-lg border border-slate-200 bg-white p-2 text-center font-mono text-[11px] font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-400"
+                          placeholder="فوق 15 كجم"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[8px] text-slate-500 mb-1 leading-none font-bold">كل وحدة زائدة (كجم)</label>
+                        <input
+                          type="number"
+                          min={1}
+                          value={editCarrierHeavyWeightUnit}
+                          onChange={(e) => setEditCarrierHeavyWeightUnit(Math.max(1, parseFloat(e.target.value) || 1))}
+                          className="w-full rounded-lg border border-slate-200 bg-white p-2 text-center font-mono text-[11px] font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-400"
+                          placeholder="مثلا لكل 5 كجم"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[8px] text-slate-500 mb-1 leading-none font-bold">رسوم الوحدة (ر.س)</label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={editCarrierHeavyWeightFee}
+                          onChange={(e) => setEditCarrierHeavyWeightFee(Math.max(0, parseFloat(e.target.value) || 0))}
+                          className="w-full rounded-lg border border-slate-200 bg-white p-2 text-center font-mono text-[11px] font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-400"
+                          placeholder="+5 ر.س"
+                        />
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
 

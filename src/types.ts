@@ -164,6 +164,10 @@ export interface Carrier {
   otoHeavyWeightThreshold?: number; // Threshold in kg (e.g. 15 kg)
   otoHeavyWeightUnit?: number; // Multiplier weight block in kg (e.g. 5 kg)
   otoHeavyWeightFee?: number; // Fee per block (e.g. 5 SAR)
+  heavyWeightActive?: boolean; // Enable excess weight calculation markup for manual carrier
+  heavyWeightThreshold?: number; // Threshold in kg
+  heavyWeightUnit?: number; // Multiplier weight block in kg
+  heavyWeightFee?: number; // Fee per block
   visibility?: 'both' | 'local' | 'international'; // Where to display: both, local, or international
 }
 
