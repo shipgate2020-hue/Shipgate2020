@@ -18,6 +18,7 @@ import OrderSuccessModal from './components/OrderSuccessModal';
 import RouteMap from './components/RouteMap';
 import SyncDiagnosticsModal from './components/SyncDiagnosticsModal';
 import LocalShippingCalculator from './components/LocalShippingCalculator';
+import MonthlyInvoiceModal from './components/MonthlyInvoiceModal';
 import { ShippingRate, User, ShipmentEstimate, ShippingOrder, Carrier, CountryZone, ZoneRate, SavedUserRecord, SavedAddress, DiscountCoupon } from './types';
 import { DEFAULT_SHIPPING_RATES, COUNTRIES, DEFAULT_COUNTRY_ZONES, DEFAULT_ZONE_RATES } from './data';
 import {
@@ -1502,6 +1503,7 @@ export default function App() {
   const [addrFormShort, setAddrFormShort] = useState<string>('');
   const [addressSearch, setAddressSearch] = useState<string>('');
   const [invoiceOrder, setInvoiceOrder] = useState<ShippingOrder | null>(null);
+  const [monthlyInvoiceModalOpen, setMonthlyInvoiceModalOpen] = useState<boolean>(false);
 
   // Google Analytics Measurement ID State & Navigation tab selection state
   const [googleAnalyticsId, setGoogleAnalyticsId] = useState<string>(() => {
@@ -3633,14 +3635,14 @@ export default function App() {
                       user={user}
                       onSaveEstimate={handleSaveEstimate}
                       onCheckoutInitiated={handleCheckoutInitiated}
-                      carriers={carriers}
+                      carriers={user?.isAdmin ? carriers : carriers.filter(c => c.id !== 'oto')}
                       countryZones={countryZones}
                       zoneRates={zoneRates}
                       profitMargin={profitMargin}
                       packages={estimate.packages}
                       fetchOTORates={fetchOTORates}
                       otoApiKey={otoApiKey}
-                      otoEnabled={otoEnabled}
+                      otoEnabled={user?.isAdmin ? otoEnabled : false}
                       otoMarkupType={otoMarkupType}
                       otoMarkupValue={otoMarkupValue}
                     />
@@ -3661,15 +3663,16 @@ export default function App() {
               className="space-y-8 w-full flex flex-col"
             >
               <LocalShippingCalculator
-                carriers={carriers}
+                carriers={user?.isAdmin ? carriers : carriers.filter(c => c.id !== 'oto')}
                 profitMargin={profitMargin}
                 otoApiKey={otoApiKey}
-                otoEnabled={otoEnabled}
+                otoEnabled={user?.isAdmin ? otoEnabled : false}
                 otoMarkupType={otoMarkupType}
                 otoMarkupValue={otoMarkupValue}
                 fetchOTORates={fetchOTORates}
                 onCheckoutInitiated={handleCheckoutInitiated}
                 setEstimate={setEstimate}
+                user={user}
               />
             </motion.div>
           )}
@@ -4115,31 +4118,40 @@ export default function App() {
                                   🔍
                                 </div>
                               </div>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const userOrders = orders.filter(o => o.userEmail === user.email);
-                                  if (userOrders.length === 0) {
-                                    alert("لا توجد شحنات لوقتك الحالي لتصدير ملف البيانات.");
-                                    return;
-                                  }
-                                  let csvContent = "data:text/csv;charset=utf-8,\uFEFF";
-                                  csvContent += "رقم الطلب,التاريخ,الناقل,المستلم,من,إلى,الوزن,السعر,الحالة\n";
-                                  userOrders.forEach(o => {
-                                    csvContent += `"${o.id}","${o.createdAt}","${o.carrier}","${o.recipientName}","${o.fromCountry}","${o.toCountry}","${o.weight} كجم","${o.price} ر.س","${o.status}"\n`;
-                                  });
-                                  const encodedUri = encodeURI(csvContent);
-                                  const link = document.createElement("a");
-                                  link.setAttribute("href", encodedUri);
-                                  link.setAttribute("download", `تقرير_شحنات_شِب_قيت_${user.email.replace(/[^a-zA-Z0-9]/g, '_')}.csv`);
-                                  document.body.appendChild(link);
-                                  link.click();
-                                  document.body.removeChild(link);
-                                }}
-                                className="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs px-4 py-2.5 rounded-2xl cursor-pointer transition flex items-center justify-center gap-1.5 shadow-3xs whitespace-nowrap font-sans"
-                              >
-                                <span>📥 تصدير جميع الطلبات لـ Excel (CSV)</span>
-                              </button>
+                              <div className="flex flex-col sm:flex-row gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setMonthlyInvoiceModalOpen(true)}
+                                  className="bg-[#163A6E] hover:bg-slate-800 text-white font-extrabold text-xs px-4 py-2.5 rounded-2xl cursor-pointer transition flex items-center justify-center gap-1.5 shadow-3xs whitespace-nowrap font-sans"
+                                >
+                                  <span>🧾 طباعة فاتورة شهرية موحدة</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const userOrders = orders.filter(o => o.userEmail === user.email);
+                                    if (userOrders.length === 0) {
+                                      alert("لا توجد شحنات لوقتك الحالي لتصدير ملف البيانات.");
+                                      return;
+                                    }
+                                    let csvContent = "data:text/csv;charset=utf-8,\uFEFF";
+                                    csvContent += "رقم الطلب,التاريخ,الناقل,المستلم,من,إلى,الوزن,السعر,الحالة\n";
+                                    userOrders.forEach(o => {
+                                      csvContent += `"${o.id}","${o.createdAt}","${o.carrier}","${o.recipientName}","${o.fromCountry}","${o.toCountry}","${o.weight} كجم","${o.price} ر.س","${o.status}"\n`;
+                                    });
+                                    const encodedUri = encodeURI(csvContent);
+                                    const link = document.createElement("a");
+                                    link.setAttribute("href", encodedUri);
+                                    link.setAttribute("download", `تقرير_شحنات_شِب_قيت_${user.email.replace(/[^a-zA-Z0-9]/g, '_')}.csv`);
+                                    document.body.appendChild(link);
+                                    link.click();
+                                    document.body.removeChild(link);
+                                  }}
+                                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs px-4 py-2.5 rounded-2xl cursor-pointer transition flex items-center justify-center gap-1.5 shadow-3xs whitespace-nowrap font-sans"
+                                >
+                                  <span>📥 تصدير جميع الطلبات لـ Excel (CSV)</span>
+                                </button>
+                              </div>
                             </div>
                           </div>
 
@@ -4240,7 +4252,19 @@ export default function App() {
                                             {order.carrier}
                                           </span>
                                         </div>
-                                        <div className="text-[10px] text-slate-400 font-mono font-medium">
+                                        <div className="flex items-center gap-2">
+                                          <button
+                                            type="button"
+                                            onClick={() => setInvoiceOrder(order)}
+                                            className="rounded-xl bg-slate-55/60 hover:bg-[#163A6E] text-slate-700 hover:text-white font-extrabold px-2.5 py-1 text-[10px] transition flex items-center gap-1 cursor-pointer font-sans border border-slate-150 shadow-3xs"
+                                          >
+                                            <span>🧾 طباعة الفاتورة</span>
+                                          </button>
+                                          <div className="text-[10px] text-slate-400 font-mono font-medium">
+                                            تاريخ الطلب: {order.createdAt}
+                                          </div>
+                                        </div>
+                                        <div className="hidden text-[10px] text-slate-400 font-mono font-medium">
                                           تاريخ الطلب: {order.createdAt}
                                         </div>
                                       </div>
@@ -4343,13 +4367,26 @@ export default function App() {
                                               {/* External Carrier Site Track */}
                                               {order.waybillNumber && (
                                                 <a
-                                                  href={
-                                                    order.carrier.toLowerCase() === 'aramex'
-                                                      ? `https://www.aramex.com/ae/ar/track/results?shipmentNumber=${order.waybillNumber}`
-                                                      : order.carrier.toLowerCase() === 'fedex'
-                                                      ? `https://www.fedex.com/apps/fedextrack/?tracknumbers=${order.waybillNumber}`
-                                                      : `https://api.whatsapp.com/send?phone=${adminWhatsApp.replace(/[\s\+\-]/g, '')}&text=${encodeURIComponent(`مرحباً أود الاستعلام وتتبع شحنتي بوليصة رقم ${order.waybillNumber}`)}`
-                                                  }
+                                                  href={(() => {
+                                                    const carrierId = order.carrier.toLowerCase();
+                                                    if (carrierId.includes('aramex') || carrierId.includes('أرامكس')) {
+                                                      return `https://www.aramex.com/ae/ar/track/results?shipmentNumber=${order.waybillNumber}`;
+                                                    } else if (carrierId.includes('fedex') || carrierId.includes('فيدكس')) {
+                                                      return `https://www.fedex.com/apps/fedextrack/?tracknumbers=${order.waybillNumber}`;
+                                                    } else if (carrierId.includes('dhl') || carrierId.includes('دي اتش ال')) {
+                                                      return `https://www.dhl.com/global-en/home/tracking/tracking-express.html?submit=1&tracking-id=${order.waybillNumber}`;
+                                                    } else if (carrierId.includes('smsa') || carrierId.includes('سمسا')) {
+                                                      return `https://www.smsaexpress.com/ar/tracking?trackId=${order.waybillNumber}`;
+                                                    } else if (carrierId.includes('spl') || carrierId.includes('سبل') || carrierId.includes('البريد')) {
+                                                      return `https://www.splonline.com.sa/ar/tracking/?tracknumber=${order.waybillNumber}`;
+                                                    } else if (carrierId.includes('fastlo') || carrierId.includes('فاستلو')) {
+                                                      return `https://fastlo.com/tracking?trackNumber=${order.waybillNumber}`;
+                                                    } else if (carrierId.includes('oto') || carrierId.includes('أوتو')) {
+                                                      return `https://api.whatsapp.com/send?phone=${adminWhatsApp.replace(/[\s\+\-]/g, '')}&text=${encodeURIComponent(`مرحباً أود الاستعلام وتتبع شحنتي بوليصة رقم ${order.waybillNumber}`)}`;
+                                                    }
+                                                    // Default fallback
+                                                    return `https://api.whatsapp.com/send?phone=${adminWhatsApp.replace(/[\s\+\-]/g, '')}&text=${encodeURIComponent(`مرحباً أود الاستعلام وتتبع شحنتي بوليصة رقم ${order.waybillNumber}`)}`;
+                                                  })()}
                                                   target="_blank"
                                                   rel="noreferrer noopener"
                                                   className="bg-[#163A6E] hover:bg-blue-800 text-white p-1 rounded transition flex items-center gap-1 text-[10px] font-sans font-extrabold shadow-sm px-2.5"
@@ -5057,6 +5094,14 @@ export default function App() {
         setGlobalSavedAddresses={setGlobalSavedAddresses}
         globalCouponsList={couponsList}
         setGlobalCouponsList={setCouponsList}
+      />
+
+      {/* 🧾 Monthly Invoice / Statement Modal */}
+      <MonthlyInvoiceModal
+        isOpen={monthlyInvoiceModalOpen}
+        onClose={() => setMonthlyInvoiceModalOpen(false)}
+        orders={orders}
+        user={user}
       />
 
       {/* 🧾 In-App Tax Invoice Modal */}

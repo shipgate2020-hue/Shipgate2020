@@ -1167,7 +1167,9 @@ export default function CheckoutModal({
       }
     }
 
-    if (!pickupDate) {
+    const isDomestic = senderCountry === 'SA' && recipientCountry === 'SA';
+
+    if (!isDomestic && !pickupDate) {
       setError('الرجاء تحديد تاريخ بيكاب الشحنة.');
       return;
     }
@@ -1296,7 +1298,7 @@ export default function CheckoutModal({
       const cleanName = carrier.replace('oto-', '').replace('carrier_', '').toUpperCase();
       return {
         id: carrier,
-        name: `${cleanName} (عبر OTO ⚡)`,
+        name: user?.isAdmin ? `${cleanName} (عبر OTO ⚡)` : `${cleanName} (شحن مباشر)`,
         subtitle: 'أسعار ربط مباشر فورية',
         color: '#163A6E',
         logoChar: cleanName[0] || 'O',
@@ -1338,6 +1340,7 @@ export default function CheckoutModal({
 
   // Dynamic conditions check
   const isSaudiShipment = recipientCountry === 'SA' || senderCountry === 'SA';
+  const isDomestic = senderCountry === 'SA' && recipientCountry === 'SA';
   // Check if multiple cartons are part of this shipment estimate
   const cartonCount = estimate.packages?.length || 1;
 
@@ -1988,39 +1991,41 @@ export default function CheckoutModal({
               </div>
 
               {/* PICKUP DETAILS (وقت بيكاب الشحنة مدمج مع المرسل) */}
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 bg-slate-50/50 p-4 rounded-2xl border border-slate-100/80 mt-2">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1.5 flex items-center gap-1">
-                    <Calendar className="h-3.5 w-3.5 text-indigo-600" />
-                    <span>تاريخ بيكاب الشحنة (استلام من موقع المرسل)</span>
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    value={pickupDate}
-                    onChange={(e) => setPickupDate(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs font-bold font-sans text-slate-800 focus:outline-none focus:border-blue-500"
-                  />
-                  <span className="text-[9px] text-slate-400 block mt-1 leading-none">* نرسل مندوب الاستلام لباب موقع المرسل الموضح أعلاه في هذا التاريخ</span>
-                </div>
+              {!isDomestic && (
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 bg-slate-50/50 p-4 rounded-2xl border border-slate-100/80 mt-2">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1.5 flex items-center gap-1">
+                      <Calendar className="h-3.5 w-3.5 text-indigo-600" />
+                      <span>تاريخ بيكاب الشحنة (استلام من موقع المرسل)</span>
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      value={pickupDate}
+                      onChange={(e) => setPickupDate(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs font-bold font-sans text-slate-800 focus:outline-none focus:border-blue-500"
+                    />
+                    <span className="text-[9px] text-slate-400 block mt-1 leading-none">* نرسل مندوب الاستلام لباب موقع المرسل الموضح أعلاه في هذا التاريخ</span>
+                  </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1.5 flex items-center gap-1">
-                    <Clock className="h-3.5 w-3.5 text-indigo-600" />
-                    <span>فترة الاستلام المفضلة من المرسل</span>
-                  </label>
-                  <select
-                    value={pickupTime}
-                    onChange={(e) => setPickupTime(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs font-bold text-slate-800 cursor-pointer focus:outline-none focus:border-blue-500 select-none"
-                  >
-                    <option value="صباحاً (9:00 ص - 12:00 م)">صباحاً (9:00 ص - 12:00 م)</option>
-                    <option value="بعد الظهر (12:00 م - 4:00 م)">بعد الظهر (12:00 م - 4:00 م)</option>
-                    <option value="مساءً (4:00 م - 8:50 م)">مساءً (4:00 م - 8:50 م)</option>
-                  </select>
-                  <span className="text-[9px] text-slate-400 block mt-1 leading-none">* ننسق مع المرسل هاتفياً لتحديد وقت دقيق مسبقاً</span>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 mb-1.5 flex items-center gap-1">
+                      <Clock className="h-3.5 w-3.5 text-indigo-600" />
+                      <span>فترة الاستلام المفضلة من المرسل</span>
+                    </label>
+                    <select
+                      value={pickupTime}
+                      onChange={(e) => setPickupTime(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs font-bold text-slate-800 cursor-pointer focus:outline-none focus:border-blue-500 select-none"
+                    >
+                      <option value="صباحاً (9:00 ص - 12:00 م)">صباحاً (9:00 ص - 12:00 م)</option>
+                      <option value="بعد الظهر (12:00 م - 4:00 م)">بعد الظهر (12:00 م - 4:00 م)</option>
+                      <option value="مساءً (4:00 م - 8:50 م)">مساءً (4:00 م - 8:50 م)</option>
+                    </select>
+                    <span className="text-[9px] text-slate-400 block mt-1 leading-none">* ننسق مع المرسل هاتفياً لتحديد وقت دقيق مسبقاً</span>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
 
             {/* Recipient Details Section */}

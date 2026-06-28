@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useMemo } from 'react';
 import { ShippingRate, ShipmentEstimate, Country, ShippingOrder, Carrier, CountryZone, ZoneRate, DiscountCoupon, SavedUserRecord, OtoSubCarrierConfig } from '../types';
 import {
   COUNTRIES,
@@ -55,6 +55,9 @@ import {
   Maximize,
   Truck,
   Scale,
+  ChevronDown,
+  ChevronUp,
+  Users,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import GoogleDriveBackup from './GoogleDriveBackup';
@@ -393,6 +396,8 @@ export default function AdminPanel({
   const [orderFilterStatus, setOrderFilterStatus] = useState<string>('');
   const [orderFilterCarrier, setOrderFilterCarrier] = useState<string>('');
   const [orderFilterDate, setOrderFilterDate] = useState<Date | null>(null);
+  const [ordersGroupMode, setOrdersGroupMode] = useState<'list' | 'customer'>('customer');
+  const [expandedCustomers, setExpandedCustomers] = useState<Record<string, boolean>>({});
   
   // Image Lightbox Overlay State
   const [lightboxImageUrl, setLightboxImageUrl] = useState<string | null>(null);
@@ -1314,30 +1319,360 @@ export default function AdminPanel({
   });
 
   // Filter orders based on state
-  const filteredOrders = orders.filter((order) => {
-    const query = orderSearchText.toLowerCase().trim();
-    const matchQuery = !query || 
-      order.id.toLowerCase().includes(query) ||
-      order.userEmail.toLowerCase().includes(query) ||
-      order.recipientName.toLowerCase().includes(query) ||
-      (order.senderName && order.senderName.toLowerCase().includes(query));
+  const filteredOrders = useMemo(() => {
+    return [...orders].filter((order) => {
+      const query = orderSearchText.toLowerCase().trim();
+      const matchQuery = !query || 
+        order.id.toLowerCase().includes(query) ||
+        order.userEmail.toLowerCase().includes(query) ||
+        order.recipientName.toLowerCase().includes(query) ||
+        (order.senderName && order.senderName.toLowerCase().includes(query));
+        
+      const matchStatus = !orderFilterStatus || order.status === orderFilterStatus;
+      const matchCarrier = !orderFilterCarrier || 
+        order.carrier.toLowerCase().includes(orderFilterCarrier.toLowerCase());
       
-    const matchStatus = !orderFilterStatus || order.status === orderFilterStatus;
-    const matchCarrier = !orderFilterCarrier || 
-      order.carrier.toLowerCase().includes(orderFilterCarrier.toLowerCase());
-    
-    let matchDate = true;
-    if (orderFilterDate && order.createdAt) {
-      const orderDate = new Date(order.createdAt);
-      matchDate = 
-        orderDate.getFullYear() === orderFilterDate.getFullYear() &&
-        orderDate.getMonth() === orderFilterDate.getMonth() &&
-        orderDate.getDate() === orderFilterDate.getDate();
-    }
-    
-    return matchQuery && matchStatus && matchCarrier && matchDate;
-  });
+      let matchDate = true;
+      if (orderFilterDate && order.createdAt) {
+        const orderDate = new Date(order.createdAt);
+        matchDate = 
+          orderDate.getFullYear() === orderFilterDate.getFullYear() &&
+          orderDate.getMonth() === orderFilterDate.getMonth() &&
+          orderDate.getDate() === orderFilterDate.getDate();
+      }
+      
+      return matchQuery && matchStatus && matchCarrier && matchDate;
+    }).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  }, [orders, orderSearchText, orderFilterStatus, orderFilterCarrier, orderFilterDate]);
 
+  // Grouping filtered orders by customer email/name
+  const groupedOrders = useMemo(() => {
+    const groups: Record<string, {
+      customerEmail: string;
+      customerName: string;
+      customerPhone: string;
+      orders: typeof filteredOrders;
+      totalSpend: number;
+    }> = {};
+
+    filteredOrders.forEach((order) => {
+      const emailKey = (order.userEmail || 'unknown-client@shipgatepro.com').trim().toLowerCase();
+      
+      if (!groups[emailKey]) {
+        // Try to find customer details from userAccounts
+        const acc = userAccounts.find(u => u.email.trim().toLowerCase() === emailKey);
+        const name = acc?.fullName || order.senderName || order.userEmail || "عميل غير مسمى";
+        const phone = acc?.phone || order.senderPhone || "بدون هاتف";
+        
+        groups[emailKey] = {
+          customerEmail: order.userEmail || emailKey,
+          customerName: name,
+          customerPhone: phone,
+          orders: [],
+          totalSpend: 0,
+        };
+      }
+      
+      groups[emailKey].orders.push(order);
+      // Clean and add price
+      const priceNum = parseFloat(String(order.price).replace(/[^0-9\.]/g, '')) || 0;
+      groups[emailKey].totalSpend += priceNum;
+    });
+
+    return Object.values(groups).sort((a, b) => b.orders.length - a.orders.length);
+  }, [filteredOrders, userAccounts]);
+
+  const renderOrderRow = (order: ShippingOrder) => {
+    return (
+      <tr key={order.id} className="hover:bg-slate-50/10 transition duration-150">
+        {/* ID & Date */}
+        <td className="p-4 whitespace-nowrap">
+          <div className="font-bold text-blue-900 leading-tight text-xs font-mono">{order.id}</div>
+          <div className="text-[10px] text-slate-400 mt-1 font-mono">
+            {new Date(order.createdAt).toLocaleString('ar-EG', {
+              hour: '2-digit',
+              minute: '2-digit',
+              year: 'numeric',
+              month: 'numeric',
+              day: 'numeric',
+            })}
+          </div>
+        </td>
+
+        {/* Customer & Recipient */}
+        <td className="p-4 whitespace-normal max-w-xs">
+          {/* Sender details */}
+          <div className="rounded-lg bg-indigo-50/40 border border-indigo-100 p-2 mb-2 space-y-0.5 text-right text-xs">
+            <span className="text-[9px] font-black text-indigo-800 block mb-0.5">📦 من (المرسل):</span>
+            {order.senderName ? (
+              <>
+                <div className="font-black text-slate-800 text-[10px] leading-tight">{order.senderName}</div>
+                <div className="text-[9.5px] text-slate-600 font-mono leading-none">{order.senderPhone}</div>
+                <div className="text-[9.5px] text-slate-500 leading-normal max-w-xs line-clamp-2" title={order.senderAddress}>{order.senderAddress}</div>
+                {order.senderShortAddress && (
+                  <div className="mt-1 font-bold text-[9px] text-sky-700 bg-sky-50 px-1.5 py-0.5 rounded border border-sky-200/40 max-w-max flex items-center gap-0.5">
+                    <span>🇸🇦 العنوان المختصر:</span>
+                    <span className="font-mono">{order.senderShortAddress}</span>
+                  </div>
+                )}
+                {order.fromCountry && (
+                  <div className="mt-1 font-bold text-[9px] text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-200/40 max-w-max flex items-center gap-1">
+                    <span>🌍 بلد المرسل:</span>
+                    <span>{getCountryName(order.fromCountry)}</span>
+                  </div>
+                )}
+              </>
+            ) : (
+              <span className="text-[9.5px] text-slate-400 italic">بدون بيانات مرسل إضافية</span>
+            )}
+            <div className="text-[9px] text-slate-400 font-mono pt-1 border-t border-slate-100 mt-1">
+              حساب المرسل: {order.userEmail}
+            </div>
+          </div>
+
+          {/* Recipient details */}
+          <div className="rounded-lg bg-blue-50/30 border border-blue-100 p-2 space-y-0.5 text-right text-xs">
+            <span className="text-[9px] font-black text-blue-800 block mb-0.5">📍 إلى (المستلم):</span>
+            <div className="font-black text-slate-800 text-[10px] leading-tight">{order.recipientName}</div>
+            <div className="text-[9.5px] text-slate-650 font-mono leading-none">{order.recipientPhone}</div>
+            <div className="text-[9.5px] text-slate-500 leading-normal max-w-xs line-clamp-2" title={order.recipientAddress}>{order.recipientAddress}</div>
+            {order.toCountry && (
+              <div className="mt-1 font-bold text-[9px] text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200/40 max-w-max flex items-center gap-1">
+                <span>🌍 بلد المستلم:</span>
+                <span>{getCountryName(order.toCountry)}</span>
+              </div>
+            )}
+          </div>
+        </td>
+
+        {/* Package and Carrier Details */}
+        <td className="p-4 whitespace-nowrap">
+          {(() => {
+            const c = carriers.find((ca) => ca.id === order.carrier);
+            const isHex = c?.color.startsWith('#');
+            const mainColor = isHex ? c?.color : undefined;
+            return (
+              <span
+                className="rounded-md px-2 py-0.5 text-[10px] font-black uppercase inline-block border pr-1.5"
+                style={{
+                  backgroundColor: isHex ? `${mainColor}10` : undefined,
+                  color: isHex ? mainColor : undefined,
+                  borderColor: isHex ? `${mainColor}25` : undefined,
+                }}
+              >
+                {c ? c.name : order.carrier.toUpperCase()}
+              </span>
+            );
+          })()}
+          
+          <div className="font-mono text-[11px] font-bold text-slate-700 mt-1.5 flex items-center gap-1">
+            <span>{order.weight} كجم</span>
+            {(order.packages && order.packages.length > 1) && (
+              <span className="text-[9px] text-blue-700 bg-blue-50 px-1 py-0.2 rounded font-sans">
+                ({order.packages.length} كرتون)
+              </span>
+            )}
+          </div>
+          {order.packages && order.packages.length > 1 ? (
+            <div className="space-y-0.5 mt-1 border-t border-slate-100 pt-1 text-[9px] text-slate-500 font-mono">
+              {order.packages.map((pkg, idx) => (
+                <div key={pkg.id}>
+                  ك{idx+1}: {pkg.weight}كج ({pkg.length}×{pkg.width}×{pkg.height} {order.unit === 'inch' ? 'إنش' : 'سم'})
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="text-[10px] text-slate-400 mt-0.5 font-sans leading-none">
+              {order.length}×{order.width}×{order.height} {order.unit === 'inch' ? 'إنش' : 'سم'}
+            </div>
+          )}
+          {order.recipientShortAddress && (
+            <div className="mt-1 font-bold text-[9px] text-sky-700 bg-sky-50 px-1.5 py-0.5 rounded border border-sky-200/40 max-w-max flex items-center gap-0.5">
+              <span>🇸🇦 العنوان المختصر:</span>
+              <span className="font-mono">{order.recipientShortAddress}</span>
+            </div>
+          )}
+          {order.pickupDate && (
+            <div className="mt-1 font-bold text-[9px] text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-150/40 max-w-max flex items-center gap-0.5">
+              <span>📅 بيكاب:</span>
+              <span>{order.pickupDate} ({order.pickupTime})</span>
+            </div>
+          )}
+          {order.shipmentContent && (
+            <div className="mt-1 font-medium text-[9.5px] text-slate-800 bg-slate-100 px-2 py-0.5 rounded border border-slate-200 max-w-max flex items-center gap-1">
+              <span className="font-bold text-slate-500">📋 المحتوى:</span>
+              <span>{order.shipmentContent}</span>
+            </div>
+          )}
+          {order.itemsCost !== undefined && order.itemsCost !== null && (
+            <div className="mt-1 font-medium text-[9.5px] text-slate-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100 max-w-max flex items-center gap-1">
+              <span className="font-bold text-emerald-600">💰 القيمة:</span>
+              <span className="font-mono font-bold text-emerald-700">{order.itemsCost} ريال</span>
+            </div>
+          )}
+        </td>
+
+        {/* Bank Receipt (Interactive Lightbox) */}
+        <td className="p-4 whitespace-nowrap">
+          {order.receiptImage ? (
+            <div className="flex flex-col items-center gap-1.5">
+              <div className="relative group overflow-hidden h-12 w-16 rounded border border-slate-200 bg-slate-50 cursor-zoom-in" onClick={() => setLightboxImageUrl(order.receiptImage)}>
+                {order.receiptImage.startsWith('http') ? (
+                  <div className="h-full w-full flex flex-col items-center justify-center bg-indigo-50 text-indigo-600">
+                    <Cloud className="h-5 w-5" />
+                    <span className="text-[7.5px] font-bold mt-0.5 text-indigo-700">سحابي</span>
+                  </div>
+                ) : (
+                  <img
+                    src={order.receiptImage}
+                    alt="إيصال"
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full object-cover group-hover:scale-105 transition"
+                  />
+                )}
+                <div className="absolute inset-0 bg-slate-900/10 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
+                  <Eye className="h-4.5 w-4.5 text-white drop-shadow-sm" />
+                </div>
+              </div>
+
+              {/* GDrive individual upload button if not already uploaded & GDrive is connected */}
+              {!order.receiptImage.startsWith('http') && localStorage.getItem('shipgate_gdrive_access_token') && (
+                <button
+                  type="button"
+                  disabled={gdriveLoadingOrderId === order.id}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    uploadOrderReceiptToGDrive(order);
+                  }}
+                  className="inline-flex items-center gap-0.5 rounded bg-indigo-50 border border-indigo-150 text-indigo-600 px-1.5 py-0.5 text-[9px] font-black hover:bg-indigo-100 transition"
+                  title="رفع هذا الإيصال يدوياً إلى Google Drive"
+                >
+                  {gdriveLoadingOrderId === order.id ? (
+                    <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                  ) : (
+                    <Cloud className="h-2.5 w-2.5" />
+                  )}
+                  <span>رفع لدرايف</span>
+                </button>
+              )}
+
+              {order.receiptImage.startsWith('http') && (
+                <span className="text-[8px] font-bold text-emerald-600 bg-emerald-50 border border-emerald-100 px-1.5 py-0.5 rounded flex items-center gap-0.5">
+                  <CheckCircle2 className="h-2 w-2" />
+                  <span>مخزن سحابياً</span>
+                </span>
+              )}
+            </div>
+          ) : (
+            <div className="text-[10px] text-red-500 font-bold border border-red-100 bg-red-50 py-1 px-2 rounded max-w-fit leading-none">لا يوجد إيصال!</div>
+          )}
+        </td>
+
+        {/* Price / Bank */}
+        <td className="p-4 whitespace-nowrap font-mono text-right">
+          <div className="font-black text-slate-800 text-xs text-[#163A6E]">{order.price} ر.س</div>
+          <div className="text-[9px] text-slate-400 font-sans mt-1 leading-normal max-w-[120px] truncate" title={order.bankAccount}>
+            {order.bankAccount ? order.bankAccount.split(' - ')[0] : ''}
+          </div>
+        </td>
+
+        {/* Status Badges and Waybill Info */}
+        <td className="p-4 whitespace-normal">
+          {order.status === 'confirmed' ? (
+            <div className="space-y-1">
+              <span className="inline-flex items-center gap-1 rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-black text-emerald-700 border border-emerald-100">
+                <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+                <span>تم التأكيد والشحن</span>
+              </span>
+              
+              {order.waybillNumber && (
+                <div className="rounded bg-slate-50 border border-slate-200 p-1 text-[10px] text-slate-700 max-w-[160px]">
+                  <div className="font-bold flex items-center justify-between gap-1 leading-none">
+                    <span className="shrink-0 text-[8px] text-slate-400">البوليصة:</span>
+                    <span className="font-mono text-slate-800 select-all font-bold">{order.waybillNumber}</span>
+                  </div>
+                  {order.waybillFile && (
+                    <button
+                      type="button"
+                      onClick={() => setLightboxImageUrl(order.waybillFile || null)}
+                      className="text-[9px] text-blue-600 hover:underline mt-1 font-bold flex items-center gap-0.5 justify-center leading-none"
+                    >
+                      <FileText className="h-2.5 w-2.5" />
+                      <span>معاينة مستند المسار</span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          ) : order.status === 'cancelled' ? (
+            <span className="inline-flex items-center gap-1 rounded bg-red-50 px-2 py-0.5 text-[10px] font-black text-red-700 border border-red-100">
+              <XCircle className="h-3 w-3 text-red-655" />
+              <span>طلب شحن ملغي</span>
+            </span>
+          ) : (
+            <div className="space-y-1">
+              <span className="inline-flex items-center gap-1 rounded bg-amber-50 px-2 py-0.5 text-[10px] font-black text-amber-700 border border-amber-100 animate-pulse">
+                <Clock className="h-3 w-3 text-amber-600" />
+                <span>بانتظار التحصيل ومراجعة الحوالة</span>
+              </span>
+            </div>
+          )}
+        </td>
+
+        {/* Interactive Controls & Waybill Management Area */}
+        <td className="p-4 whitespace-nowrap text-center">
+          <div className="flex flex-col gap-1 md:flex-row md:justify-center">
+            {/* Confirm Payment trigger */}
+            {order.status !== 'confirmed' && (
+              <button
+                type="button"
+                onClick={() => handleOpenConfirmOverlay(order)}
+                className="rounded bg-blue-600 hover:bg-blue-700 text-white py-1 px-2 text-[10px] font-bold transition flex items-center justify-center gap-1"
+              >
+                <CheckCircle2 className="h-3 w-3" />
+                <span>تأكيد وإصدار بوليصة</span>
+              </button>
+            )}
+            
+            {/* Edit Details Trigger */}
+            <button
+              type="button"
+              onClick={() => handleOpenEditOrder(order)}
+              className="rounded border border-slate-200 hover:bg-slate-50 text-slate-655 py-1 px-2 text-[10px] font-bold transition flex items-center justify-center gap-1"
+              title="تعديل تفاصيل الطلب والبوليصة"
+            >
+              <Edit2 className="h-3 w-3 text-blue-600" />
+              <span>تعديل الطلب</span>
+            </button>
+
+            {/* Cancel Order trigger */}
+            {order.status === 'pending' && (
+              <button
+                type="button"
+                onClick={() => cancelOrderPayment(order)}
+                className="rounded border border-red-150 hover:bg-red-50 text-red-500 py-1 px-2 text-[10px] font-bold transition flex items-center justify-center gap-1"
+                title="رفض الحوالة وإلغاء الطلب"
+              >
+                <XCircle className="h-3 w-3" />
+                <span>رفض وإلغاء</span>
+              </button>
+            )}
+
+            {/* Delete Order trigger */}
+            <button
+              type="button"
+              onClick={() => deleteOrder(order.id)}
+              className="rounded border border-rose-200 hover:bg-rose-50 text-rose-600 py-1 px-2 text-[10px] font-bold transition flex items-center justify-center gap-1"
+              title="حذف الطلب نهائياً من سجل النظام"
+            >
+              <Trash2 className="h-3 w-3" />
+              <span>حذف الطلب</span>
+            </button>
+          </div>
+        </td>
+      </tr>
+    );
+  };
 
   // 2. Order Confirmation Functions
   const handleOpenConfirmOverlay = (order: ShippingOrder) => {
@@ -3571,322 +3906,145 @@ export default function AdminPanel({
             </div>
           </div>
 
-          {/* Orders Table Grid */}
-          <div className="overflow-x-auto rounded-xl border border-slate-100 shadow-sm bg-white">
-            <table className="w-full text-right text-xs border-collapse">
-              <thead>
-                <tr className="bg-slate-50 text-slate-500 border-b border-slate-100">
-                  <th className="p-4 font-black">رقم وتاريخ الطلب</th>
-                  <th className="p-4 font-black">العميل والمستلم ودليل التوصيل</th>
-                  <th className="p-4 font-black">تفاصيل الطرد والناقل</th>
-                  <th className="p-4 font-black">إيصال الدفع البنكي</th>
-                  <th className="p-4 font-black">التكلفة والرسوم</th>
-                  <th className="p-4 font-black">الحالة والبوليصة</th>
-                  <th className="p-4 font-black text-center w-36">إجراءات التحكم والتدقيق</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredOrders.length > 0 ? (
-                  filteredOrders.map((order) => (
-                    <tr key={order.id} className="hover:bg-slate-50/10 transition duration-150">
-                      {/* ID & Date */}
-                      <td className="p-4 whitespace-nowrap">
-                        <div className="font-bold text-blue-900 leading-tight text-xs font-mono">{order.id}</div>
-                        <div className="text-[10px] text-slate-400 mt-1 font-mono">
-                          {new Date(order.createdAt).toLocaleString('ar-EG', {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                            year: 'numeric',
-                            month: 'numeric',
-                            day: 'numeric',
-                          })}
-                        </div>
-                      </td>
+          {/* Group Mode Toggle Bar */}
+          <div className="flex items-center justify-between bg-slate-50 border border-slate-100 rounded-xl p-3 select-none">
+            <span className="text-xs font-black text-slate-700 flex items-center gap-1.5">
+              <Users className="h-4 w-4 text-indigo-600" />
+              <span>📌 نمط فرز وعرض الطلبات:</span>
+            </span>
+            <div className="flex bg-slate-200/60 rounded-lg p-0.5 border border-slate-250">
+              <button
+                type="button"
+                onClick={() => setOrdersGroupMode('customer')}
+                className={`px-3 py-1.5 rounded-md text-xs font-black transition flex items-center gap-1.5 cursor-pointer ${
+                  ordersGroupMode === 'customer'
+                    ? 'bg-white text-indigo-900 shadow-3xs'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                <Users className="h-3.5 w-3.5 text-indigo-600" />
+                <span>فرز وتجميع تحت اسم العميل</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setOrdersGroupMode('list')}
+                className={`px-3 py-1.5 rounded-md text-xs font-black transition flex items-center gap-1.5 cursor-pointer ${
+                  ordersGroupMode === 'list'
+                    ? 'bg-white text-blue-900 shadow-3xs'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                <FileText className="h-3.5 w-3.5 text-[#163A6E]" />
+                <span>جدول موحد تفصيلي</span>
+              </button>
+            </div>
+          </div>
 
-                      {/* Customer & Recipient */}
-                      <td className="p-4 whitespace-normal max-w-xs">
-                        {/* Sender details */}
-                        <div className="rounded-lg bg-indigo-50/40 border border-indigo-100 p-2 mb-2 space-y-0.5 text-right text-xs">
-                          <span className="text-[9px] font-black text-indigo-800 block mb-0.5">📦 من (المرسل):</span>
-                          {order.senderName ? (
-                            <>
-                              <div className="font-black text-slate-800 text-[10px] leading-tight">{order.senderName}</div>
-                              <div className="text-[9.5px] text-slate-600 font-mono leading-none">{order.senderPhone}</div>
-                              <div className="text-[9.5px] text-slate-500 leading-normal max-w-xs line-clamp-2" title={order.senderAddress}>{order.senderAddress}</div>
-                              {order.senderShortAddress && (
-                                <div className="mt-1 font-bold text-[9px] text-sky-700 bg-sky-50 px-1.5 py-0.5 rounded border border-sky-200/40 max-w-max flex items-center gap-0.5">
-                                  <span>🇸🇦 العنوان المختصر:</span>
-                                  <span className="font-mono">{order.senderShortAddress}</span>
-                                </div>
-                              )}
-                              {order.fromCountry && (
-                                <div className="mt-1 font-bold text-[9px] text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-200/40 max-w-max flex items-center gap-1">
-                                  <span>🌍 بلد المرسل:</span>
-                                  <span>{getCountryName(order.fromCountry)}</span>
-                                </div>
-                              )}
-                            </>
-                          ) : (
-                            <span className="text-[9.5px] text-slate-400 italic">بدون بيانات مرسل إضافية</span>
-                          )}
-                          <div className="text-[9px] text-slate-400 font-mono pt-1 border-t border-slate-100 mt-1">
-                            حساب المرسل: {order.userEmail}
+          {ordersGroupMode === 'customer' ? (
+            /* GROUPED BY CUSTOMER VIEW */
+            <div className="space-y-4">
+              {groupedOrders.length > 0 ? (
+                groupedOrders.map((group) => {
+                  const isExpanded = !!expandedCustomers[group.customerEmail];
+                  return (
+                    <div key={`customer-group-${group.customerEmail}`} className="bg-white border border-slate-150 rounded-2xl p-4 shadow-3xs space-y-3 transition duration-155">
+                      {/* Header */}
+                      <div
+                        className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 cursor-pointer"
+                        onClick={() => setExpandedCustomers(prev => ({ ...prev, [group.customerEmail]: !prev[group.customerEmail] }))}
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="h-10 w-10 rounded-full bg-indigo-50 flex items-center justify-center text-indigo-700 border border-indigo-100 font-bold text-sm shrink-0">
+                            <span className="text-base">👤</span>
+                          </div>
+                          <div className="text-right">
+                            <h4 className="text-xs font-black text-slate-850 flex items-center gap-1.5 flex-wrap">
+                              <span>{group.customerName}</span>
+                              <span className="text-[9.5px] bg-slate-100 text-slate-500 font-medium px-2 py-0.5 rounded-full font-mono">{group.customerEmail}</span>
+                            </h4>
+                            <p className="text-[10px] text-slate-450 mt-0.5">
+                              📞 هاتف: <span className="font-mono">{group.customerPhone}</span>
+                            </p>
                           </div>
                         </div>
 
-                        {/* Recipient details */}
-                        <div className="rounded-lg bg-blue-50/30 border border-blue-100 p-2 space-y-0.5 text-right text-xs">
-                          <span className="text-[9px] font-black text-blue-800 block mb-0.5">📍 إلى (المستلم):</span>
-                          <div className="font-black text-slate-800 text-[10px] leading-tight">{order.recipientName}</div>
-                          <div className="text-[9.5px] text-slate-600 font-mono leading-none">{order.recipientPhone}</div>
-                          <div className="text-[9.5px] text-slate-500 leading-normal max-w-xs line-clamp-2" title={order.recipientAddress}>{order.recipientAddress}</div>
-                          {order.toCountry && (
-                            <div className="mt-1 font-bold text-[9px] text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200/40 max-w-max flex items-center gap-1">
-                              <span>🌍 بلد المستلم:</span>
-                              <span>{getCountryName(order.toCountry)}</span>
-                            </div>
-                          )}
-                        </div>
-
-                        {order.recipientShortAddress && (
-                          <div className="mt-1 font-bold text-[9px] text-sky-700 bg-sky-50 px-1.5 py-0.5 rounded border border-sky-200/40 max-w-max flex items-center gap-0.5">
-                            <span>🇸🇦 العنوان المختصر:</span>
-                            <span className="font-mono">{order.recipientShortAddress}</span>
+                        <div className="flex items-center justify-between sm:justify-end gap-6 border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-100">
+                          <div className="text-right select-none">
+                            <div className="text-[9px] text-slate-450 font-bold">إجمالي طلبات الشحن</div>
+                            <div className="text-xs font-black text-indigo-950 font-mono mt-0.5">{group.orders.length} شحنات</div>
                           </div>
-                        )}
-                        {order.pickupDate && (
-                          <div className="mt-1 font-bold text-[9px] text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-150/40 max-w-max flex items-center gap-0.5">
-                            <span>📅 بيكاب:</span>
-                            <span>{order.pickupDate} ({order.pickupTime})</span>
+                          <div className="text-right select-none border-r border-slate-100 pr-4">
+                            <div className="text-[9px] text-slate-450 font-bold">مجموع المدفوعات والرسوم</div>
+                            <div className="text-xs font-black text-emerald-700 font-mono mt-0.5">{group.totalSpend.toFixed(2)} ر.س</div>
                           </div>
-                        )}
-                        {order.shipmentContent && (
-                          <div className="mt-1 font-medium text-[9.5px] text-slate-800 bg-slate-100 px-2 py-0.5 rounded border border-slate-200 max-w-max flex items-center gap-1">
-                            <span className="font-bold text-slate-500">📋 المحتوى:</span>
-                            <span>{order.shipmentContent}</span>
-                          </div>
-                        )}
-                        {order.itemsCost !== undefined && order.itemsCost !== null && (
-                          <div className="mt-1 font-medium text-[9.5px] text-slate-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100 max-w-max flex items-center gap-1">
-                            <span className="font-bold text-emerald-600">💰 القيمة:</span>
-                            <span className="font-mono font-bold text-emerald-700">{order.itemsCost} ريال</span>
-                          </div>
-                        )}
-                      </td>
-
-                      {/* Package and Carrier Details */}
-                      <td className="p-4 whitespace-nowrap">
-                        {(() => {
-                          const c = carriers.find((ca) => ca.id === order.carrier);
-                          const isHex = c?.color.startsWith('#');
-                          const mainColor = isHex ? c?.color : undefined;
-                          return (
-                            <span
-                              className="rounded-md px-2 py-0.5 text-[10px] font-black uppercase inline-block border pr-1.5"
-                              style={{
-                                backgroundColor: isHex ? `${mainColor}10` : undefined,
-                                color: isHex ? mainColor : undefined,
-                                borderColor: isHex ? `${mainColor}25` : undefined,
-                              }}
-                            >
-                              {c ? c.name : order.carrier.toUpperCase()}
-                            </span>
-                          );
-                        })()}
-                        
-                        <div className="font-mono text-[11px] font-bold text-slate-700 mt-1.5 flex items-center gap-1">
-                          <span>{order.weight} كجم</span>
-                          {(order.packages && order.packages.length > 1) && (
-                            <span className="text-[9px] text-blue-700 bg-blue-50 px-1 py-0.2 rounded font-sans">
-                              ({order.packages.length} كرتون)
-                            </span>
-                          )}
-                        </div>
-                        {order.packages && order.packages.length > 1 ? (
-                          <div className="space-y-0.5 mt-1 border-t border-slate-100 pt-1 text-[9px] text-slate-500 font-mono">
-                            {order.packages.map((pkg, idx) => (
-                              <div key={pkg.id}>
-                                ك{idx+1}: {pkg.weight}كج ({pkg.length}×{pkg.width}×{pkg.height} {order.unit === 'inch' ? 'إنش' : 'سم'})
-                              </div>
-                            ))}
-                          </div>
-                        ) : (
-                          <div className="text-[10px] text-slate-400 mt-0.5 font-sans leading-none">
-                            {order.length}×{order.width}×{order.height} {order.unit === 'inch' ? 'إنش' : 'سم'}
-                          </div>
-                        )}
-                      </td>
-
-                      {/* Bank Receipt (Interactive Lightbox) */}
-                      <td className="p-4 whitespace-nowrap">
-                        {order.receiptImage ? (
-                          <div className="flex flex-col items-center gap-1.5">
-                            <div className="relative group overflow-hidden h-12 w-16 rounded border border-slate-200 bg-slate-50 cursor-zoom-in" onClick={() => setLightboxImageUrl(order.receiptImage)}>
-                              {order.receiptImage.startsWith('http') ? (
-                                <div className="h-full w-full flex flex-col items-center justify-center bg-indigo-50 text-indigo-600">
-                                  <Cloud className="h-5 w-5" />
-                                  <span className="text-[7.5px] font-bold mt-0.5 text-indigo-700">سحابي</span>
-                                </div>
-                              ) : (
-                                <img
-                                  src={order.receiptImage}
-                                  alt="إيصال"
-                                  referrerPolicy="no-referrer"
-                                  className="h-full w-full object-cover group-hover:scale-105 transition"
-                                />
-                              )}
-                              <div className="absolute inset-0 bg-slate-900/10 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
-                                <Eye className="h-4.5 w-4.5 text-white drop-shadow-sm" />
-                              </div>
-                            </div>
-
-                            {/* GDrive individual upload button if not already uploaded & GDrive is connected */}
-                            {!order.receiptImage.startsWith('http') && localStorage.getItem('shipgate_gdrive_access_token') && (
-                              <button
-                                type="button"
-                                disabled={gdriveLoadingOrderId === order.id}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  uploadOrderReceiptToGDrive(order);
-                                }}
-                                className="inline-flex items-center gap-0.5 rounded bg-indigo-50 border border-indigo-150 text-indigo-600 px-1.5 py-0.5 text-[9px] font-black hover:bg-indigo-100 transition"
-                                title="رفع هذا الإيصال يدوياً إلى Google Drive"
-                              >
-                                {gdriveLoadingOrderId === order.id ? (
-                                  <Loader2 className="h-2.5 w-2.5 animate-spin" />
-                                ) : (
-                                  <Cloud className="h-2.5 w-2.5" />
-                                )}
-                                <span>رفع لدرايف</span>
-                              </button>
-                            )}
-
-                            {order.receiptImage.startsWith('http') && (
-                              <span className="text-[8px] font-bold text-emerald-600 bg-emerald-50 border border-emerald-100 px-1.5 py-0.5 rounded flex items-center gap-0.5">
-                                <CheckCircle2 className="h-2 w-2" />
-                                <span>مخزن سحابياً</span>
-                              </span>
-                            )}
-                          </div>
-                        ) : (
-                          <div className="text-[10px] text-red-500 font-bold border border-red-100 bg-red-50 py-1 px-2 rounded max-w-fit leading-none">لا يوجد إيصال!</div>
-                        )}
-                      </td>
-
-                      {/* Price / Bank */}
-                      <td className="p-4 whitespace-nowrap font-mono text-right">
-                        <div className="font-black text-slate-800 text-xs text-[#163A6E]">{order.price} ر.س</div>
-                        <div className="text-[9px] text-slate-400 font-sans mt-1 leading-normal max-w-[120px] truncate" title={order.bankAccount}>
-                          {order.bankAccount ? order.bankAccount.split(' - ')[0] : ''}
-                        </div>
-                      </td>
-
-                      {/* Status Badges and Waybill Info */}
-                      <td className="p-4 whitespace-normal">
-                        {order.status === 'confirmed' ? (
-                          <div className="space-y-1">
-                            <span className="inline-flex items-center gap-1 rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-black text-emerald-700 border border-emerald-100">
-                              <CheckCircle2 className="h-3 w-3 text-emerald-600" />
-                              <span>تم التأكيد والشحن</span>
-                            </span>
-                            
-                            {order.waybillNumber && (
-                              <div className="rounded bg-slate-50 border border-slate-200 p-1 text-[10px] text-slate-700 max-w-[160px]">
-                                <div className="font-bold flex items-center justify-between gap-1 leading-none">
-                                  <span className="shrink-0 text-[8px] text-slate-400">البوليصة:</span>
-                                  <span className="font-mono text-slate-800 select-all font-bold">{order.waybillNumber}</span>
-                                </div>
-                                {order.waybillFile && (
-                                  <button
-                                    type="button"
-                                    onClick={() => setLightboxImageUrl(order.waybillFile || null)}
-                                    className="text-[9px] text-blue-600 hover:underline mt-1 font-bold flex items-center gap-0.5 justify-center leading-none"
-                                  >
-                                    <FileText className="h-2.5 w-2.5" />
-                                    <span>معاينة مستند المسار</span>
-                                  </button>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        ) : order.status === 'cancelled' ? (
-                          <span className="inline-flex items-center gap-1 rounded bg-red-50 px-2 py-0.5 text-[10px] font-black text-red-700 border border-red-100">
-                            <XCircle className="h-3 w-3 text-red-655" />
-                            <span>طلب شحن ملغي</span>
-                          </span>
-                        ) : (
-                          <div className="space-y-1">
-                            <span className="inline-flex items-center gap-1 rounded bg-amber-50 px-2 py-0.5 text-[10px] font-black text-amber-700 border border-amber-100 animate-pulse">
-                              <Clock className="h-3 w-3 text-amber-600" />
-                              <span>بانتظار التحصيل ومراجعة الحوالة</span>
-                            </span>
-                          </div>
-                        )}
-                      </td>
-
-                      {/* Interactive Controls & Waybill Management Area */}
-                      <td className="p-4 whitespace-nowrap text-center">
-                        <div className="flex flex-col gap-1 md:flex-row md:justify-center">
-                          {/* Confirm Payment trigger */}
-                          {order.status !== 'confirmed' && (
-                            <button
-                              type="button"
-                              onClick={() => handleOpenConfirmOverlay(order)}
-                              className="rounded bg-blue-600 hover:bg-blue-700 text-white py-1 px-2 text-[10px] font-bold transition flex items-center justify-center gap-1"
-                            >
-                              <CheckCircle2 className="h-3 w-3" />
-                              <span>تأكيد وإصدار بوليصة</span>
-                            </button>
-                          )}
-                          
-                          {/* Edit Details Trigger */}
                           <button
                             type="button"
-                            onClick={() => handleOpenEditOrder(order)}
-                            className="rounded border border-slate-200 hover:bg-slate-50 text-slate-655 py-1 px-2 text-[10px] font-bold transition flex items-center justify-center gap-1"
-                            title="تعديل تفاصيل الطلب والبوليصة"
+                            className="p-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-500 transition cursor-pointer"
                           >
-                            <Edit2 className="h-3 w-3 text-blue-600" />
-                            <span>تعديل الطلب</span>
-                          </button>
-
-                          {/* Cancel Order trigger */}
-                          {order.status === 'pending' && (
-                            <button
-                              type="button"
-                              onClick={() => cancelOrderPayment(order)}
-                              className="rounded border border-red-150 hover:bg-red-50 text-red-500 py-1 px-2 text-[10px] font-bold transition flex items-center justify-center gap-1"
-                              title="رفض الحوالة وإلغاء الطلب"
-                            >
-                              <XCircle className="h-3 w-3" />
-                              <span>رفض وإلغاء</span>
-                            </button>
-                          )}
-
-                          {/* Delete Order trigger */}
-                          <button
-                            type="button"
-                            onClick={() => deleteOrder(order.id)}
-                            className="rounded border border-rose-200 hover:bg-rose-50 text-rose-600 py-1 px-2 text-[10px] font-bold transition flex items-center justify-center gap-1"
-                            title="حذف الطلب نهائياً من سجل النظام"
-                          >
-                            <Trash2 className="h-3 w-3" />
-                            <span>حذف الطلب</span>
+                            {isExpanded ? <ChevronUp className="h-4.5 w-4.5 text-indigo-600" /> : <ChevronDown className="h-4.5 w-4.5" />}
                           </button>
                         </div>
+                      </div>
+
+                      {/* Sub-table of orders for this customer */}
+                      {isExpanded && (
+                        <div className="border-t border-slate-100 pt-3 mt-3 overflow-x-auto">
+                          <table className="w-full text-right text-xs border-collapse">
+                            <thead>
+                              <tr className="bg-slate-50/70 text-slate-500 border-b border-slate-100">
+                                <th className="p-4 font-black">رقم وتاريخ الطلب</th>
+                                <th className="p-4 font-black">المستلم ودليل التوصيل</th>
+                                <th className="p-4 font-black">تفاصيل الطرد والناقل</th>
+                                <th className="p-4 font-black">إيصال الدفع البنكي</th>
+                                <th className="p-4 font-black">التكلفة والرسوم</th>
+                                <th className="p-4 font-black">الحالة والبوليصة</th>
+                                <th className="p-4 font-black text-center w-36">إجراءات التحكم والتدقيق</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                              {group.orders.map((order) => renderOrderRow(order))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              ) : (
+                <div className="bg-white border border-slate-150 rounded-2xl p-8 text-center text-slate-400 font-bold">
+                  لا توجد طلبات جارية أو مسجلة للمطابقة حالياً.
+                </div>
+              )}
+            </div>
+          ) : (
+            /* UNIFIED TABLE VIEW */
+            <div className="overflow-x-auto rounded-xl border border-slate-100 shadow-sm bg-white">
+              <table className="w-full text-right text-xs border-collapse">
+                <thead>
+                  <tr className="bg-slate-50 text-slate-500 border-b border-slate-100">
+                    <th className="p-4 font-black">رقم وتاريخ الطلب</th>
+                    <th className="p-4 font-black">العميل والمستلم ودليل التوصيل</th>
+                    <th className="p-4 font-black">تفاصيل الطرد والناقل</th>
+                    <th className="p-4 font-black">إيصال الدفع البنكي</th>
+                    <th className="p-4 font-black">التكلفة والرسوم</th>
+                    <th className="p-4 font-black">الحالة والبوليصة</th>
+                    <th className="p-4 font-black text-center w-36">إجراءات التحكم والتدقيق</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredOrders.length > 0 ? (
+                    filteredOrders.map((order) => renderOrderRow(order))
+                  ) : (
+                    <tr>
+                      <td colSpan={7} className="p-8 text-center text-slate-400 font-bold">
+                        لا توجد طلبات محفوظة مسجلة في سجل النظام حتى الآن.
                       </td>
                     </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan={7} className="p-8 text-center text-slate-400 font-bold">
-                      لا توجد طلبات محفوظة مسجلة في سجل النظام حتى الآن.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       ) : activeTab === 'carriers' ? (
         <div className="space-y-6" dir="rtl">

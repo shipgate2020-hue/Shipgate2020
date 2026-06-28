@@ -28,6 +28,7 @@ interface LocalShippingCalculatorProps {
   }) => Promise<any[]>;
   onCheckoutInitiated: (carrier: string, price: number) => void;
   setEstimate: (est: any) => void;
+  user?: any;
 }
 
 const SAUDI_CITIES = [
@@ -69,6 +70,7 @@ export default function LocalShippingCalculator({
   fetchOTORates,
   onCheckoutInitiated,
   setEstimate,
+  user,
 }: LocalShippingCalculatorProps) {
   // Input parameters state (totally separated from international shipping)
   const [senderCity, setSenderCity] = useState('الرياض');
@@ -336,7 +338,7 @@ export default function LocalShippingCalculator({
       }
     } catch (err: any) {
       console.error('Error fetching domestic rates:', err);
-      setError(err?.message || 'فشل الاتصال اللحظي ببوابة الشحن الداخلي وبوابة OTO. تحقق من اتصالك أو جرب لاحقاً.');
+      setError(err?.message || 'فشل الاتصال اللحظي ببوابة الشحن الداخلي. تحقق من اتصالك أو جرب لاحقاً.');
     } finally {
       setLoading(false);
     }
@@ -639,7 +641,7 @@ export default function LocalShippingCalculator({
               {loading ? (
                 <>
                   <RefreshCw className="h-5 w-5 animate-spin" />
-                  <span>جاري الاتصال والتحقق من بوابة OTO...</span>
+                  <span>جاري الاتصال والتحقق من بوابة الشحن...</span>
                 </>
               ) : (
                 <>
@@ -691,7 +693,7 @@ export default function LocalShippingCalculator({
                   <span className="font-extrabold block">⚠️ إشعار الاستعلام:</span>
                   <p className="leading-relaxed font-sans">{error}</p>
                   <div>
-                    {(!otoApiKey || !otoEnabled) && (
+                    {user?.isAdmin && (!otoApiKey || !otoEnabled) && (
                       <p className="text-[10px] text-rose-400/80 leading-normal border-t border-rose-900/40 pt-2 mt-1 font-sans">
                         تلميح: تأكد من تفعيل بوابة OTO وإدراج مفتاح API السري الخاص بك بشكل صحيح في لوحة التحكم.
                       </p>
@@ -711,7 +713,7 @@ export default function LocalShippingCalculator({
                     const cCode = (rate.carrier_code || rate.carrier_name || rate.name || 'oto').toLowerCase();
                     let logoChar = 'O';
                     let bgLogo = 'bg-emerald-600';
-                    let cName = rate.carrier_name || rate.name || rate.carrier_code || 'ناقل OTO';
+                    let cName = rate.carrier_name || rate.name || rate.carrier_code || (user?.isAdmin ? 'ناقل OTO' : 'ناقل معتمد');
 
                     if (cCode.includes('aramex')) {
                       logoChar = 'A';
@@ -821,7 +823,7 @@ export default function LocalShippingCalculator({
             <div className="space-y-1">
               <h5 className="text-xs font-bold text-slate-800">إرشادات هامة للتسليم وتجميع الطرود محلياً:</h5>
               <ul className="list-disc list-inside text-[11px] text-slate-500 space-y-1 selection:bg-emerald-100 font-sans leading-relaxed">
-                <li>يرجى إدخال اسم المدينة العربي الصحيح (مثل: الرياض، الدمام، جدة) لضمان تفادي أخطاء تسعير مسارات OTO الفورية.</li>
+                <li>يرجى إدخال اسم المدينة العربي الصحيح (مثل: الرياض، الدمام، جدة) لضمان تفادي أخطاء تسعير المسارات الفورية.</li>
                 <li>يتم تسعير الشحن تلقائياً بالمطابقة بين الوزن الفعلي أو الحجام للتأكد من الوزن الأكبر المعتمد.</li>
               </ul>
             </div>
