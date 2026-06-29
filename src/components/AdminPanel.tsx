@@ -62,6 +62,7 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import GoogleDriveBackup from './GoogleDriveBackup';
 import OrdersCalendar from './OrdersCalendar';
+import AdminAnalyticsTabContent from './AdminAnalyticsTabContent';
 
 interface AdminPanelProps {
   userAccounts: SavedUserRecord[];
@@ -289,7 +290,7 @@ export default function AdminPanel({
     return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
   };
 
-  const [activeTab, setActiveTab ] = useState<'rates' | 'zones' | 'orders' | 'shipments' | 'carriers' | 'users' | 'payments' | 'coupons' | 'margins' | 'oto-settings' | 'display-settings'>('rates');
+  const [activeTab, setActiveTab ] = useState<'rates' | 'zones' | 'orders' | 'shipments' | 'carriers' | 'users' | 'payments' | 'coupons' | 'margins' | 'oto-settings' | 'display-settings' | 'analytics'>('analytics');
   const [apiCardExpandedId, setApiCardExpandedId] = useState<string | null>('oto');
   const [profitCardExpandedId, setProfitCardExpandedId] = useState<string | null>(null);
   const [hazardCardExpandedId, setHazardCardExpandedId] = useState<string | null>(null);
@@ -506,6 +507,7 @@ export default function AdminPanel({
   const [tabSearchQuery, setTabSearchQuery] = useState('');
 
   const allTabsList = [
+    { id: 'analytics', label: 'لوحة تحليلات ذكاء الأعمال (BI)', keywords: ['تحليلات', 'تقارير', 'ذكاء', 'أعمال', 'مبيعات', 'ارباح', 'إحصائيات', 'charts', 'bi', 'dashboard', 'reports', 'بيانات', 'رسومات'] },
     { id: 'orders', label: 'طلبات الشحن والتحصيل', keywords: ['طلبات', 'شحن', 'تحصيل', 'orders', 'shipments', 'requests', 'دخول', 'فوري', 'دفع'] },
     { id: 'shipments', label: 'سجل استعلامات التتبع', keywords: ['سجل', 'استعلام', 'تتبع', 'tacking', 'history', 'بوليصة', 'بوليصات'] },
     { id: 'rates', label: 'تسعير شركات الشحن (CSV)', keywords: ['تسعير', 'شركات', 'csv', 'rates', 'pricing', 'excel', 'أسعار'] },
@@ -2200,12 +2202,31 @@ export default function AdminPanel({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           
           {/* Group 1: الطلبات والمعاملات */}
-          {(shouldShowTab('orders') || shouldShowTab('shipments')) && (
+          {(shouldShowTab('orders') || shouldShowTab('shipments') || shouldShowTab('analytics')) && (
             <div className="bg-white p-4 rounded-xl border border-slate-100 shadow-xs flex flex-col justify-between space-y-3 hover:border-blue-200 transition duration-200">
               <span className="block text-[10px] text-[#163A6E] bg-blue-50/70 border border-blue-100/50 px-2 py-0.5 rounded-lg font-extrabold w-max">
                 📦 العمليات والطلبات
               </span>
               <div className="space-y-1.5 flex-1 flex flex-col justify-end">
+                {shouldShowTab('analytics') && (
+                  <button
+                    id="tab-analytics-btn"
+                    type="button"
+                    onClick={() => { setActiveTab('analytics'); setUploadStatus(null); }}
+                    className={`w-full text-right rounded-lg px-2.5 py-1.5 text-xs font-bold flex items-center justify-between transition cursor-pointer ${
+                      activeTab === 'analytics'
+                        ? 'bg-gradient-to-r from-blue-700 to-[#163A6E] text-white shadow-sm font-black'
+                        : 'text-slate-600 bg-slate-50/50 hover:bg-slate-100 border border-slate-150/40'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <TrendingUp className="h-3.5 w-3.5 shrink-0" />
+                      <span>تحليلات ذكاء الأعمال والتقارير</span>
+                    </div>
+                    <span className="text-[7.5px] bg-indigo-50 text-indigo-700 px-1 py-0.5 rounded border border-indigo-100 font-bold">جديد BI</span>
+                  </button>
+                )}
+
                 {shouldShowTab('orders') && (
                   <button
                     id="tab-orders-btn"
@@ -2507,10 +2528,29 @@ export default function AdminPanel({
             </div>
 
             {/* Category Group 1 */}
-            {(shouldShowTab('orders') || shouldShowTab('shipments')) && (
+            {(shouldShowTab('orders') || shouldShowTab('shipments') || shouldShowTab('analytics')) && (
               <div className="space-y-1.5">
                 <span className="block text-[9px] text-slate-400 font-extrabold tracking-wider px-2 uppercase">إدارة الطلبات والمعاملات</span>
                 
+                {shouldShowTab('analytics') && (
+                  <button
+                    id="tab-analytics-sidebar-btn"
+                    type="button"
+                    onClick={() => { setActiveTab('analytics'); setUploadStatus(null); }}
+                    className={`w-full text-right rounded-xl px-3 py-2 text-xs font-bold flex items-center justify-between transition cursor-pointer ${
+                      activeTab === 'analytics'
+                        ? 'bg-gradient-to-r from-blue-700 to-[#163A6E] text-white shadow-sm font-black'
+                        : 'text-slate-600 hover:bg-slate-100/80 font-bold'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <TrendingUp className="h-4 w-4 shrink-0 text-indigo-500" />
+                      <span>تحليلات ذكاء الأعمال (BI)</span>
+                    </div>
+                    <span className="text-[7.5px] bg-indigo-100 text-indigo-800 px-1 py-0.5 rounded border border-indigo-200 font-black">جديد</span>
+                  </button>
+                )}
+
                 {shouldShowTab('orders') && (
                   <button
                     id="tab-orders-btn"
@@ -2882,7 +2922,15 @@ export default function AdminPanel({
             </div>
           </div>
 
-          {activeTab === 'rates' ? (
+          {activeTab === 'analytics' ? (
+            /* BUSINESS INTELLIGENCE & ANALYTICS DASHBOARD */
+            <AdminAnalyticsTabContent
+              orders={orders}
+              carriers={carriers}
+              userAccounts={userAccounts}
+              savedShipments={savedShipments}
+            />
+          ) : activeTab === 'rates' ? (
         /* RATES & CSV MANAGEMENT SUB-TAB */
         <div className="space-y-6">
           <div className="rounded-xl border border-blue-50 bg-blue-50/20 p-4 space-y-2">
