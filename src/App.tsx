@@ -3621,35 +3621,35 @@ export default function App() {
                       );
                     })()}
                   </div>
-
-                  {/* Dynamic Comparison Results Card (under the box preview) */}
-                  <div className="mt-4 p-4 bg-white rounded-2xl border border-slate-100 shadow-sm">
-                    <RateCalculator
-                      fromCountry={estimate.fromCountry}
-                      toCountry={estimate.toCountry}
-                      weight={estimate.weight}
-                      length={estimate.length}
-                      width={estimate.width}
-                      height={estimate.height}
-                      volumetricWeight={estimate.volumetricWeight}
-                      ratedWeight={estimate.ratedWeight}
-                      rates={rates}
-                      user={user}
-                      onSaveEstimate={handleSaveEstimate}
-                      onCheckoutInitiated={handleCheckoutInitiated}
-                      carriers={user?.isAdmin ? carriers : carriers.filter(c => c.id !== 'oto')}
-                      countryZones={countryZones}
-                      zoneRates={zoneRates}
-                      profitMargin={profitMargin}
-                      packages={estimate.packages}
-                      fetchOTORates={fetchOTORates}
-                      otoApiKey={otoApiKey}
-                      otoEnabled={user?.isAdmin ? otoEnabled : false}
-                      otoMarkupType={otoMarkupType}
-                      otoMarkupValue={otoMarkupValue}
-                    />
-                  </div>
                 </div>
+              </div>
+
+              {/* Dynamic Comparison Results Card (under the main grid with full width) */}
+              <div className="mt-6 p-6 bg-white rounded-3xl border border-slate-150 shadow-xs">
+                <RateCalculator
+                  fromCountry={estimate.fromCountry}
+                  toCountry={estimate.toCountry}
+                  weight={estimate.weight}
+                  length={estimate.length}
+                  width={estimate.width}
+                  height={estimate.height}
+                  volumetricWeight={estimate.volumetricWeight}
+                  ratedWeight={estimate.ratedWeight}
+                  rates={rates}
+                  user={user}
+                  onSaveEstimate={handleSaveEstimate}
+                  onCheckoutInitiated={handleCheckoutInitiated}
+                  carriers={user?.isAdmin ? carriers : carriers.filter(c => c.id !== 'oto')}
+                  countryZones={countryZones}
+                  zoneRates={zoneRates}
+                  profitMargin={profitMargin}
+                  packages={estimate.packages}
+                  fetchOTORates={fetchOTORates}
+                  otoApiKey={otoApiKey}
+                  otoEnabled={user?.isAdmin ? otoEnabled : false}
+                  otoMarkupType={otoMarkupType}
+                  otoMarkupValue={otoMarkupValue}
+                />
               </div>
             </motion.div>
           )}
