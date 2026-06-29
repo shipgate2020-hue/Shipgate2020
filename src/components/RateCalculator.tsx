@@ -280,17 +280,15 @@ export default function RateCalculator({
           isProRated = true;
         }
 
-        // Calculate lower weight discount (10% discount based on the price of the lesser of weight or volumetric weight)
-        const pkgMinWeight = Math.min(pkg.weight, pkg.volumetricWeight || 0);
-        const minStats = getPackagePriceStats(pkgMinWeight);
-        const lesserWeightDiscount = parseFloat((minStats.finalPrice * 0.10).toFixed(2));
+        // Calculate lower weight discount (10% discount based on the price of the lesser of weight or volumetric weight) - Disabled as requested
+        const lesserWeightDiscount = 0;
 
         const originalPrice = pStats.finalPrice;
-        const priceAfterLesserWeightDiscount = Math.max(0, originalPrice - lesserWeightDiscount);
+        const priceAfterLesserWeightDiscount = originalPrice;
 
         const isAdditional = idx > 0;
-        // 10% discount on additional cartons (idx > 0)
-        const discountedPrice = isAdditional ? parseFloat((priceAfterLesserWeightDiscount * 0.9).toFixed(2)) : priceAfterLesserWeightDiscount;
+        // 10% discount on additional cartons (idx > 0) - Disabled as requested
+        const discountedPrice = priceAfterLesserWeightDiscount;
 
         totalBasePrice += pStats.basePrice;
         totalSurcharge += pStats.surcharge;
@@ -302,7 +300,7 @@ export default function RateCalculator({
           ratedWeight: pkgRatedWeight,
           originalPrice,
           discountedPrice,
-          discountApplied: isAdditional || lesserWeightDiscount > 0,
+          discountApplied: false,
         });
 
         if (idx === 0) {
@@ -330,11 +328,9 @@ export default function RateCalculator({
       toZone = pStats.toZone || '';
       days = pStats.days;
 
-      // Calculate lower weight discount for single package
-      const pkgMinWeight = Math.min(weight, volumetricWeight || 0);
-      const minStats = getPackagePriceStats(pkgMinWeight);
-      const lesserWeightDiscount = parseFloat((minStats.finalPrice * 0.10).toFixed(2));
-      const priceAfterLesserWeightDiscount = Math.max(0, pStats.finalPrice - lesserWeightDiscount);
+      // Calculate lower weight discount for single package - Disabled as requested
+      const lesserWeightDiscount = 0;
+      const priceAfterLesserWeightDiscount = pStats.finalPrice;
 
       totalBasePrice = pStats.basePrice;
       totalSurcharge = pStats.surcharge;
@@ -361,7 +357,7 @@ export default function RateCalculator({
         ratedWeight: ratedWeight,
         originalPrice: pStats.finalPrice,
         discountedPrice: priceAfterLesserWeightDiscount,
-        discountApplied: lesserWeightDiscount > 0,
+        discountApplied: false,
       });
     }
 
