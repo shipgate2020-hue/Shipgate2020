@@ -1,0 +1,35 @@
+{
+  "name": "شِب قيت | ShipGate",
+  "short_name": "ShipGate",
+  "description": "منصة شِب قيت لمقارنة أسعار الشحن واقتناص أفضل العروض اللوجستية في السعودية والخليج",
+  "id": "/?source=pwa",
+  "start_url": "/?source=pwa",
+  "display": "standalone",
+  "background_color": "#163A6E",
+  "theme_color": "#163A6E",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

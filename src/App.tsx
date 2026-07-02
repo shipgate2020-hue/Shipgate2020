@@ -19,6 +19,7 @@ import RouteMap from './components/RouteMap';
 import SyncDiagnosticsModal from './components/SyncDiagnosticsModal';
 import LocalShippingCalculator from './components/LocalShippingCalculator';
 import MonthlyInvoiceModal from './components/MonthlyInvoiceModal';
+import PWAInstallPrompt from './components/PWAInstallPrompt';
 import { ShippingRate, User, ShipmentEstimate, ShippingOrder, Carrier, CountryZone, ZoneRate, SavedUserRecord, SavedAddress, DiscountCoupon } from './types';
 import { DEFAULT_SHIPPING_RATES, COUNTRIES, DEFAULT_COUNTRY_ZONES, DEFAULT_ZONE_RATES } from './data';
 import {
@@ -2359,6 +2360,9 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-50/50 pb-20 font-sans text-slate-800 antialiased selection:bg-blue-150 selection:text-blue-800">
+      {/* Smart PWA Install Prompt Banner */}
+      <PWAInstallPrompt />
+
       {/* Universal header navigation */}
       <Header
         user={user}
