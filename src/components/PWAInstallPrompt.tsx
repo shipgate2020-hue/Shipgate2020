@@ -13,6 +13,16 @@ export default function PWAInstallPrompt() {
   const [activeGuideTab, setActiveGuideTab] = useState<'chrome' | 'safari' | 'general'>('chrome');
 
   useEffect(() => {
+    const handleTriggerOpen = () => {
+      setShowBanner(true);
+    };
+    window.addEventListener('open-pwa-prompt', handleTriggerOpen);
+    return () => {
+      window.removeEventListener('open-pwa-prompt', handleTriggerOpen);
+    };
+  }, []);
+
+  useEffect(() => {
     // Check if running inside an iframe
     const inIframe = window.self !== window.top;
     setIsInIframe(inIframe);
