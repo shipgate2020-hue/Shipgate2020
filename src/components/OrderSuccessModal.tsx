@@ -4,10 +4,11 @@
  */
 
 import React, { useState } from 'react';
-import { CheckCircle2, MessageSquare, Mail, X, Check, ArrowLeft, Send, ChevronDown, ChevronUp, Bell, Heart } from 'lucide-react';
+import { CheckCircle2, MessageSquare, Mail, X, Check, ArrowLeft, Send, ChevronDown, ChevronUp } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ShippingOrder } from '../types';
 import { COUNTRIES } from '../data';
+import { useLanguage } from '../context/LanguageContext';
 
 interface OrderSuccessModalProps {
   isOpen: boolean;
@@ -26,6 +27,7 @@ export default function OrderSuccessModal({
 }: OrderSuccessModalProps) {
   const [showEmailLogs, setShowEmailLogs] = useState(true);
   const [activeLogTab, setActiveLogTab] = useState<'customer' | 'admin'>('customer');
+  const { language, t, isAr, dir } = useLanguage();
 
   if (!isOpen || !order) return null;
 
@@ -33,14 +35,12 @@ export default function OrderSuccessModal({
   const toCountryName = COUNTRIES.find(c => c.code === order.toCountry)?.nameAr || order.toCountry;
 
   // Compose WhatsApp message text
-  const whatsAppMessageText = `مرحباً إدارة شِب قيت (ShipGate)، لقد قمت بتسجيل طلب شحن جديد وتأكيد التحويل البنكي بالتالي:
+  const whatsAppMessageText = isAr 
+    ? `مرحباً إدارة شِب قيت (ShipGate)، لقد قمت بتسجيل طلب شحن جديد وتأكيد التحويل البنكي بالتالي:
 
 📦 تفاصيل طلب الشحن:
 - رقم الطلب: ${order.id}
 - البريد الإلكتروني للعميل: ${order.userEmail}
-- اسم المرسل: ${order.senderName || 'غير محدد'}
-- هاتف المرسل: ${order.senderPhone || 'غير محدد'}
-- عنوان الاستلام (المرسل): ${order.senderAddress || 'غير محدد'}
 - بلد المنشأ: ${fromCountryName}
 - بلد الوجهة: ${toCountryName}
 - اسم المستلم: ${order.recipientName}
@@ -52,42 +52,30 @@ export default function OrderSuccessModal({
 - تكلفة الشحن الإجمالية: ${order.price} ر.س
 - أبعاد وجرم الشحنة: ${order.weight} كجم (${order.length}×${order.width}×${order.height} ${order.unit})
 
-الرجاء مراجعة التحويل البنكي المرفق في السجلات للطلب، وإمدادنا ببوليصة الشحن الرسمية للمتابعة فوراً. وشكراً لكم!`.trim();
+الرجاء مراجعة التحويل البنكي المرفق في السجلات للطلب، وإمدادنا ببوليصة الشحن الرسمية للمتابعة فوراً. وشكراً لكم!`.trim()
+    : `Hello ShipGate Management, I have registered a new shipping order and confirmed the bank transfer:
 
-  // Compose Email Mailto link
-  const emailSubject = encodeURIComponent(`طلب شحن جديد بانتظار التأكيد: ${order.id} (ShipGate)`);
-  const emailBody = encodeURIComponent(`مرحباً فريق إدارة شِب قيت اللوجستي،
+📦 Shipping Order Details:
+- Order ID: ${order.id}
+- Customer Email: ${order.userEmail}
+- Origin Country: ${order.fromCountry}
+- Destination Country: ${order.toCountry}
+- Recipient Name: ${order.recipientName}
+- Recipient Phone: ${order.recipientPhone}
+- Recipient Address: ${order.recipientAddress}
+- Logistics Carrier: ${order.carrier.toUpperCase()}
+- Shipment Content: ${order.shipmentContent || 'General Freight'}
+- Declared Value: ${order.itemsCost ? `${order.itemsCost} SAR` : 'Not specified'}
+- Total Shipping Cost: ${order.price} SAR
+- Weight & Dimensions: ${order.weight} kg (${order.length}x${order.width}x${order.height} ${order.unit})
 
-لقد قمت بإصدار طلب شحن جديد وتأكيد التحويل البنكي المالي بالمواصفات المحددة أدناه:
-
-البيانات الأساسية لطلب الشحن اللوجستي:
-- رقم الطلب المرجعي: ${order.id}
-- حساب البريد للمرسل: ${order.userEmail}
-- اسم المرسل: ${order.senderName || 'غير محدد'}
-- هاتف المرسل: ${order.senderPhone || 'غير محدد'}
-- عنوان الاستلام (المرسل): ${order.senderAddress || 'غير محدد'}
-- بلد المنشأ: ${fromCountryName}
-- بلد الوجهة: ${toCountryName}
-- اسم مستلم الشحنة: ${order.recipientName}
-- جوال مستلم الشحنة: ${order.recipientPhone}
-- عنوان التوصيل بالتفصيل: ${order.recipientAddress}
-- الناقل اللوجستي المختار: ${order.carrier.toUpperCase()}
-- محتويات الشحنة التفصيلية: ${order.shipmentContent || 'غير محدد'}
-- القيمة المقدرة لتكلفة الأغراض: ${order.itemsCost ? `${order.itemsCost} ريال` : 'غير محدد'}
-- الوزن المحسوب للتسعرة: ${order.ratedWeight} كجم (الوزن الفعلي: ${order.weight} كجم)
-- القيمة المدفوعة والمحولة: ${order.price} ريال سعودي
-
-الرجاء تدقيق إيصال الدفع البنكي المرفق في لوحة التحكم الإدارية بالاسم وتأكيد المعاملة لإصدار بوليصة الشحن.
-
-شاكرين لكم حسن تعاونكم الدائم وموثوقيتكم العالية.`);
+Please review the attached bank wire transfer in the admin records and provide the official waybill. Thank you!`.trim();
 
   const handleSendWhatsApp = () => {
     const formattedPhone = adminWhatsApp.replace(/[\s\+\-]/g, '');
     const url = `https://api.whatsapp.com/send?phone=${formattedPhone}&text=${encodeURIComponent(whatsAppMessageText)}`;
     window.open(url, '_blank', 'noreferrer,noopener');
   };
-
-  const handleSendEmailStr = `mailto:${adminEmail}?subject=${emailSubject}&body=${emailBody}`;
 
   return (
     <AnimatePresence>
@@ -107,8 +95,8 @@ export default function OrderSuccessModal({
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 20 }}
           transition={{ type: 'spring', damping: 25, stiffness: 350 }}
-          className="relative w-full max-w-lg overflow-hidden rounded-3xl bg-white p-6 shadow-2xl border border-slate-100 my-8 flex flex-col"
-          dir="rtl"
+          className={`relative w-full max-w-lg overflow-hidden rounded-3xl bg-white p-6 shadow-2xl border border-slate-100 my-8 flex flex-col ${isAr ? 'text-right' : 'text-left'}`}
+          dir={dir}
         >
           {/* Header check icon */}
           <div className="text-center space-y-4">
@@ -117,9 +105,12 @@ export default function OrderSuccessModal({
             </div>
             
             <div className="space-y-1">
-              <h2 className="text-base font-black text-slate-800">تم حجز وتسجيل طلب الشحن بنجاح!</h2>
-              <p className="text-xs text-slate-400 font-bold">
-                رقم الطلب المرجعي للاستعلام هو: <span className="text-blue-700 font-mono text-[13px]">{order.id}</span>
+              <h2 className="text-base font-black text-slate-800">
+                {isAr ? 'تم حجز وتسجيل طلب الشحن بنجاح! 🎉' : 'Shipping Order Booked Successfully! 🎉'}
+              </h2>
+              <p className="text-xs text-slate-450 font-bold">
+                {isAr ? 'رقم الطلب المرجعي للاستعلام هو:' : 'Your unique reference Order ID is:'}{' '}
+                <span className="text-blue-700 font-mono text-[13px]">{order.id}</span>
               </p>
             </div>
           </div>
@@ -137,16 +128,20 @@ export default function OrderSuccessModal({
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
                 </span>
-                <span>📬 إشعار النظام الآلي (تأكيد البريد الإلكتروني الفوري)</span>
+                <span>
+                  {isAr 
+                    ? '📬 إشعار النظام الآلي (تأكيد البريد الإلكتروني الفوري)' 
+                    : '📬 Automatic System Notification (Instant Confirmation)'}
+                </span>
               </div>
               <div className="flex items-center gap-1">
-                <span className="text-[10px] font-sans text-slate-550">(مرسل حالياً)</span>
+                <span className="text-[10px] font-sans text-slate-550">({isAr ? 'مرسل حالياً' : 'Sending now'})</span>
                 {showEmailLogs ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
               </div>
             </button>
 
             {showEmailLogs && (
-              <div className="space-y-3 bg-white border border-slate-100 p-3 rounded-xl shadow-inner text-right">
+              <div className={`space-y-3 bg-white border border-slate-100 p-3 rounded-xl shadow-inner ${isAr ? 'text-right' : 'text-left'}`}>
                 {/* Tabs to toggle between Client email and admin email visual */}
                 <div className="flex rounded-lg bg-slate-100 p-1 text-[10px] font-black font-sans">
                   <button
@@ -159,7 +154,7 @@ export default function OrderSuccessModal({
                         : 'text-slate-500 hover:text-slate-800'
                     }`}
                   >
-                    📧 إيميل العميل ({order.userEmail})
+                    📧 {isAr ? `إيميل العميل` : `Customer Email`} ({order.userEmail})
                   </button>
                 </div>
 
@@ -168,55 +163,53 @@ export default function OrderSuccessModal({
                   {activeLogTab === 'customer' ? (
                     <>
                       <div>
-                        <strong>المستلم:</strong> <span className="font-mono text-blue-700">{order.userEmail}</span>
+                        <strong>{isAr ? 'المستلم:' : 'Recipient:'}</strong> <span className="font-mono text-blue-700">{order.userEmail}</span>
                       </div>
                       <div>
-                        <strong>عنوان الرسالة:</strong> 📥 تم استلام طلب الشحن الخاص بك بنجاح (طلب رقم: {order.id})
+                        <strong>{isAr ? 'عنوان الرسالة:' : 'Subject:'}</strong> {isAr ? `📥 تم استلام طلب الشحن الخاص بك بنجاح (طلب رقم: ${order.id})` : `📥 Your shipping order was received successfully (ID: ${order.id})`}
                       </div>
                       <hr className="my-1.5 border-slate-200" />
                       <div className="space-y-1 text-slate-800">
-                        <p className="font-bold">عزيزنا العميل في شِب قيت،</p>
-                        <p>يسعدنا إعلامك بأنه تم حجز طلب الشحن الخاص بك برقم <strong>{order.id}</strong> ومزامنته في خوادمنا.</p>
-                        <p><strong>تفاصيل معاملتك:</strong></p>
-                        <ul className="list-disc pr-4 space-y-1 font-sans text-slate-650">
-                          <li>شركة النقل: {order.carrier.toUpperCase()}</li>
-                          <li>محتويات الشحنة: {order.shipmentContent || 'غير محدد'}</li>
-                          <li>قيمة الأغراض: {order.itemsCost ? `${order.itemsCost} ر.س` : 'غير محدد'}</li>
-                          <li>مجموع الوزن المعتمد: {order.ratedWeight} كجم</li>
-                          <li>بلد الوجهة لطلب الشحن: {toCountryName}</li>
-                          <li>المرسل: {order.senderName || 'غير محدد'} ({order.senderPhone || ''})</li>
-                          <li>مستلم الطرد: {order.recipientName}</li>
-                          <li>القيمة المطلوب تحصيلها: {order.price} ر.س</li>
+                        <p className="font-bold">{isAr ? 'عزيزنا العميل في شِب قيت،' : 'Dear ShipGate Customer,'}</p>
+                        <p>
+                          {isAr 
+                            ? `يسعدنا إعلامك بأنه تم حجز طلب الشحن الخاص بك برقم ${order.id} ومزامنته في خوادمنا.` 
+                            : `We are pleased to inform you that your shipping order ${order.id} has been registered and synced.`}
+                        </p>
+                        <p><strong>{isAr ? 'تفاصيل معاملتك:' : 'Transaction details:'}</strong></p>
+                        <ul className={`list-disc space-y-1 font-sans text-slate-650 ${isAr ? 'pr-4' : 'pl-4'}`}>
+                          <li>{isAr ? 'شركة النقل:' : 'Logistics Carrier:'} {order.carrier.toUpperCase()}</li>
+                          <li>{isAr ? 'محتويات الشحنة:' : 'Contents:'} {order.shipmentContent || (isAr ? 'بضائع لوجستية عامة' : 'General Logistics Goods')}</li>
+                          <li>{isAr ? 'قيمة الأغراض:' : 'Value:'} {order.itemsCost ? `${order.itemsCost} ${t('results.currency')}` : (isAr ? 'غير محدد' : 'Not specified')}</li>
+                          <li>{isAr ? 'مجموع الوزن المعتمد:' : 'Billable Weight:'} {order.ratedWeight} {isAr ? 'كجم' : 'kg'}</li>
+                          <li>{isAr ? 'بلد الوجهة لطلب الشحن:' : 'Destination:'} {order.toCountry}</li>
+                          <li>{isAr ? 'المرسل:' : 'Sender:'} {order.senderName || '---'} ({order.senderPhone || ''})</li>
+                          <li>{isAr ? 'مستلم الطرد:' : 'Receiver:'} {order.recipientName}</li>
+                          <li>{isAr ? 'التكلفة الإجمالية:' : 'Total Cost:'} {order.price} {t('results.currency')}</li>
                         </ul>
                       </div>
                     </>
                   ) : (
                     <>
                       <div>
-                        <strong>المستلم:</strong> <span className="font-mono text-[#163A6E]">{adminEmail}</span>
+                        <strong>Recipient:</strong> <span className="font-mono text-[#163A6E]">{adminEmail}</span>
                       </div>
                       <div>
-                        <strong>عنوان الرسالة:</strong> 🚨 تنبيه: تم تسجيل طلب شحن وحوالة جديدة بانتظار التدقيق ({order.id})
+                        <strong>Subject:</strong> 🚨 Alert: New shipment booking waiting for wire audit ({order.id})
                       </div>
                       <hr className="my-1.5 border-slate-200" />
                       <div className="space-y-1 text-slate-800">
-                        <p className="font-bold">فريق الإدارة اللوجستية،</p>
-                        <p>تم استلام طلب شحن يدوية وحوالة جديدة برقم <strong>{order.id}</strong> ومزامنتها بنجاح.</p>
-                        <p><strong>تفاصيل الفاتورة والمستلم:</strong></p>
-                        <ul className="list-disc pr-4 space-y-0.5 text-slate-600 font-sans">
-                          <li>رقم الطلب المرجعي: {order.id}</li>
-                          <li>اسم المرسل: {order.senderName || 'غير محدد'} ({order.senderPhone || ''})</li>
-                          <li>عنوان المرسل: {order.senderAddress || 'غير محدد'}</li>
-                          <li>اسم مستلم الطرد: {order.recipientName}</li>
-                          <li>عنوان التوصيل: {order.recipientAddress}</li>
-                          <li>شركة النقل المختارة: {order.carrier.toUpperCase()}</li>
-                          <li>محتويات الشحنة: {order.shipmentContent || 'غير محدد'}</li>
-                          <li>قيمة الأغراض المقدرة: {order.itemsCost ? `${order.itemsCost} ر.س` : 'غير محدد'}</li>
-                          <li>القيمة المطلوب تحصيلها: {order.price} ر.س</li>
+                        <p className="font-bold">Logistic Admin Team,</p>
+                        <p>New bank transfer order <strong>{order.id}</strong> has been filed by client.</p>
+                        <p><strong>Bill Breakdown & Recipient:</strong></p>
+                        <ul className="list-disc pl-4 space-y-0.5 text-slate-600 font-sans">
+                          <li>Order ID: {order.id}</li>
+                          <li>Sender Name: {order.senderName || '---'}</li>
+                          <li>Receiver: {order.recipientName}</li>
+                          <li>Destination Address: {order.recipientAddress}</li>
+                          <li>Chosen Carrier: {order.carrier.toUpperCase()}</li>
+                          <li>Outstanding Cost: {order.price} {t('results.currency')}</li>
                         </ul>
-                        <p className="bg-slate-100 text-slate-800 font-bold p-1 rounded-lg border border-slate-200 mt-1.5">
-                          يرجى مراجعة وتدقيق الإيداع البنكي المرفق في الإدارة العامة فوراً لتعديل الحالة إلى "مكتمل" وإقرار البوليصة وتوليد الباركود.
-                        </p>
                       </div>
                     </>
                   )}
@@ -226,11 +219,16 @@ export default function OrderSuccessModal({
           </div>
 
           {/* Quick Support Channels & Double Confirmation message */}
-          <div className="mt-4 space-y-4 border-t border-slate-100 pt-4 text-right">
-            <div className="p-1 space-y-3">
-              <h4 className="text-xs font-black text-slate-750">تسرّيع إصدار البوليصات مع المسؤول:</h4>
+          <div className="mt-4 space-y-4 border-t border-slate-100 pt-4">
+            <div className="space-y-3">
+              <h4 className="text-xs font-black text-slate-750">
+                {isAr ? 'تسريع إصدار البوليصات مع المسؤول:' : 'Speed up waybill approval with admin:'}
+              </h4>
               <p className="text-[11px] text-slate-500 leading-normal">
-                بريد التأكيد يُرسل خلف الكواليس آلياً. ولتسريع حجز الشحنة مع المندوب فورياً وتجهيز الباركودات، ننصحك أيضاً بمشاركتها مع المدير مباشرة بنقرة واحدة:
+                {isAr 
+                  ? 'بريد التأكيد يُرسل خلف الكواليس آلياً. ولتسريع حجز الشحنة مع المندوب فورياً وتجهيز الباركودات، ننصحك أيضاً بمشاركتها مع المدير مباشرة بنقرة واحدة:'
+                  : 'Automated notification is sent in the background. To accelerate physical dispatch and carrier pick-up, we recommend sharing the details with our team:'
+                }
               </p>
 
               {/* Action Channels list UI */}
@@ -244,9 +242,13 @@ export default function OrderSuccessModal({
                 >
                   <div className="flex items-center gap-2">
                     <MessageSquare className="h-4 w-4" />
-                    <span>تأكيد ومتابعة فورية مع الإدارة وتسريع البوليصة عبر WhatsApp ⚡</span>
+                    <span>
+                      {isAr 
+                        ? 'تأكيد ومتابعة فورية مع الإدارة وتسريع البوليصة عبر WhatsApp ⚡' 
+                        : 'Confirm & accelerate waybill process via WhatsApp ⚡'}
+                    </span>
                   </div>
-                  <ArrowLeft className="h-3.5 w-3.5 rotate-180" />
+                  <ArrowLeft className={`h-3.5 w-3.5 ${isAr ? 'rotate-180' : ''}`} />
                 </button>
               </div>
             </div>
@@ -258,9 +260,9 @@ export default function OrderSuccessModal({
               id="success-close-modal-btn"
               type="button"
               onClick={onClose}
-              className="w-full text-center rounded-xl bg-slate-100 hover:bg-slate-150 text-slate-705 py-2.5 text-xs font-bold transition cursor-pointer font-sans"
+              className="w-full text-center rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 py-2.5 text-xs font-bold transition cursor-pointer font-sans"
             >
-              الذهاب لطلباتي ومتابعة المعاملة
+              {isAr ? 'الذهاب لطلباتي ومتابعة المعاملة' : 'Go to My Shipments / Waybills'}
             </button>
           </div>
         </motion.div>
