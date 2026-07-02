@@ -19,7 +19,6 @@ import RouteMap from './components/RouteMap';
 import SyncDiagnosticsModal from './components/SyncDiagnosticsModal';
 import LocalShippingCalculator from './components/LocalShippingCalculator';
 import MonthlyInvoiceModal from './components/MonthlyInvoiceModal';
-import PWAInstallPrompt from './components/PWAInstallPrompt';
 import { ShippingRate, User, ShipmentEstimate, ShippingOrder, Carrier, CountryZone, ZoneRate, SavedUserRecord, SavedAddress, DiscountCoupon } from './types';
 import { DEFAULT_SHIPPING_RATES, COUNTRIES, DEFAULT_COUNTRY_ZONES, DEFAULT_ZONE_RATES } from './data';
 import {
@@ -1608,28 +1607,6 @@ export default function App() {
     }
   };
 
-  const [isPwaInstalled, setIsPwaInstalled] = useState<boolean>(false);
-
-  useEffect(() => {
-    const checkPwaStatus = () => {
-      const isStandalone = window.matchMedia('(display-mode: standalone)').matches 
-        || (window.navigator as any).standalone 
-        || document.referrer.includes('android-app://');
-      setIsPwaInstalled(isStandalone);
-    };
-    checkPwaStatus();
-    // Add event listeners to watch changes
-    const mediaQuery = window.matchMedia('(display-mode: standalone)');
-    if (mediaQuery?.addEventListener) {
-      mediaQuery.addEventListener('change', checkPwaStatus);
-    }
-    return () => {
-      if (mediaQuery?.removeEventListener) {
-        mediaQuery.removeEventListener('change', checkPwaStatus);
-      }
-    };
-  }, []);
-
   const [currentTab, setCurrentTab] = useState<'calculator' | 'local-shipping' | 'how-it-works' | 'about' | 'faq' | 'contact' | 'my-portal'>('calculator');
   const [activeAdSlide, setActiveAdSlide] = useState<number>(0);
 
@@ -2382,9 +2359,6 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-50/50 pb-20 font-sans text-slate-800 antialiased selection:bg-blue-150 selection:text-blue-800">
-      {/* Smart PWA Install Prompt Banner */}
-      <PWAInstallPrompt />
-
       {/* Universal header navigation */}
       <Header
         user={user}
@@ -5360,28 +5334,6 @@ export default function App() {
             </div>
           </div>
 
-          <div className="mt-10 pt-6 border-t border-slate-100 flex flex-col md:flex-row items-center justify-between gap-4 text-slate-600 bg-slate-50/70 p-5 rounded-2xl border border-slate-150/40">
-            <div className="flex items-center gap-3">
-              <div className="bg-blue-50 p-2.5 rounded-xl text-blue-600 shrink-0">
-                <Download className="h-5 w-5 animate-pulse" />
-              </div>
-              <div className="text-right">
-                <h5 className="text-xs font-black text-slate-900">تطبيق شِب قيت المباشر (PWA)</h5>
-                <p className="text-[11px] text-slate-500 mt-0.5 leading-normal">
-                  تصفح أسرع، استهلاك أقل للبيانات، ومتابعة فورية لأسعار الشحن والطلبيات بلمسة واحدة من شاشتك.
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => window.dispatchEvent(new CustomEvent('open-pwa-prompt'))}
-              className="w-full md:w-auto flex items-center justify-center gap-2 px-5 py-2.5 bg-gradient-to-r from-[#163A6E] to-blue-700 hover:from-blue-750 hover:to-indigo-850 text-white rounded-xl text-xs font-black shadow-md shadow-blue-900/10 cursor-pointer transition active:scale-95"
-            >
-              <Download className="h-4 w-4" />
-              <span>تثبيت تطبيق شِب قيت الآن 📱</span>
-            </button>
-          </div>
-
           <div className="mt-12 border-t border-slate-100 pt-8 text-center text-xs text-slate-400">
             &copy; {new Date().getFullYear()} {footerCopyright}
           </div>
@@ -5495,25 +5447,6 @@ export default function App() {
             <MessageSquare className="h-5 w-5 text-white" />
           </div>
           <span className="text-xs font-black tracking-wide text-white">مساعدة وتساب</span>
-        </motion.button>
-      </div>
-
-      {/* Floating PWA Install button (Always visible to ensure access across platforms) */}
-      <div className="fixed bottom-6 right-6 z-50 font-sans animate-bounce" dir="rtl">
-        <motion.button
-          id="floating-pwa-install"
-          onClick={() => window.dispatchEvent(new CustomEvent('open-pwa-prompt'))}
-          whileHover={{ scale: 1.08 }}
-          whileTap={{ scale: 0.92 }}
-          className="flex h-12 items-center gap-2 rounded-full bg-gradient-to-tr from-[#163A6E] to-blue-700 text-white shadow-2xl hover:from-blue-700 hover:to-indigo-850 transition cursor-pointer select-none px-4 border-2 border-white/95 ring-4 ring-blue-600/25"
-          title="تثبيت التطبيق"
-        >
-          <span className="flex h-2.5 w-2.5 relative">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
-          </span>
-          <Download className="h-4 w-4 text-white" />
-          <span className="text-xs font-black text-white">تثبيت البرنامج 📱</span>
         </motion.button>
       </div>
 

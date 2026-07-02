@@ -5,7 +5,7 @@
 
 import React from 'react';
 import { User } from '../types';
-import { Lock, LogOut, User as UserIcon, LayoutDashboard, Calculator, Globe, Download } from 'lucide-react';
+import { Lock, LogOut, User as UserIcon, LayoutDashboard, Calculator, Globe } from 'lucide-react';
 import Logo from './Logo';
 import { useLanguage } from '../context/LanguageContext';
 
@@ -85,16 +85,6 @@ export default function Header({
           >
             <Globe className="h-4 w-4 text-slate-400" />
             <span>{isAr ? 'EN' : 'العربية'}</span>
-          </button>
-
-          {/* Quick-Access PWA Install Button */}
-          <button
-            onClick={() => window.dispatchEvent(new CustomEvent('open-pwa-prompt'))}
-            className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-black text-[#163A6E] hover:text-white bg-blue-50/70 hover:bg-[#163A6E] border border-blue-200/50 rounded-xl transition-all duration-200 cursor-pointer shadow-sm animate-pulse"
-            title={isAr ? 'تثبيت تطبيق شِب قيت المباشر' : 'Install ShipGate App'}
-          >
-            <Download className="h-4 w-4 text-[#163A6E] hover:text-inherit" />
-            <span>{isAr ? 'تثبيت البرنامج 📱' : 'Install App 📱'}</span>
           </button>
 
           {user ? (
