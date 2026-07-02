@@ -3,7 +3,7 @@ import { Download, X, Share, PlusSquare, ExternalLink, HelpCircle, Info, Chrome,
 import { motion, AnimatePresence } from 'motion/react';
 
 export default function PWAInstallPrompt() {
-  const [showBanner, setShowBanner] = useState(false);
+  const [showBanner, setShowBanner] = useState(true);
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
   const [isIOS, setIsIOS] = useState(false);
   const [isInIframe, setIsInIframe] = useState(false);
@@ -31,18 +31,6 @@ export default function PWAInstallPrompt() {
     const isStandalone = window.matchMedia('(display-mode: standalone)').matches 
       || (window.navigator as any).standalone 
       || document.referrer.includes('android-app://');
-
-    if (isStandalone) return;
-
-    // Check if dismissed recently (within 3 days instead of 7 to let them retry easily)
-    const dismissedTime = localStorage.getItem('pwa_prompt_dismissed');
-    if (dismissedTime) {
-      const parsedTime = parseInt(dismissedTime, 10);
-      const now = Date.now();
-      if (now - parsedTime < 3 * 24 * 60 * 60 * 1000) {
-        return; // Don't show
-      }
-    }
 
     // Detect User Agent specifics
     const ua = navigator.userAgent.toLowerCase();
