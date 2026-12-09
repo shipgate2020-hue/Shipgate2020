@@ -2708,412 +2708,39 @@ export default function App() {
                 </motion.div>
               )}
 
-              {/* Trusted Shipping Carrier Marks (دي اتش ال، فيدكس، أرامكس، سمسا، فاستلو) */}
-              <div dir="rtl" className="bg-slate-50 border border-slate-200/60 p-5 rounded-3xl space-y-3.5 shadow-sm text-right">
-                <div className="flex items-center gap-2">
-                  <span className="h-2 w-2 rounded-full bg-blue-600 animate-pulse"></span>
-                  <h3 className="text-xs font-black text-slate-800 tracking-wide font-sans">
-                    الناقلون المعتمدون وشبكة الربط اللوجستي الفوري:
-                  </h3>
-                </div>
+              {/* Compact Shipping Mode Switcher directly above Shipment Details & Route */}
+              <div
+                id="compact-shipping-mode-switcher"
+                dir="rtl"
+                className="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-white border-2 border-slate-200 shadow-sm w-full lg:max-w-2xl -mb-4"
+              >
+                <button
+                  type="button"
+                  id="quick-tab-calculator-btn"
+                  onClick={() => setCurrentTab('calculator')}
+                  className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-black transition-all duration-200 cursor-pointer select-none ${
+                    currentTab === 'calculator'
+                      ? 'bg-[#163A6E] text-white shadow-md shadow-blue-900/20'
+                      : 'bg-slate-50 text-slate-700 hover:bg-blue-50 hover:text-[#163A6E]'
+                  }`}
+                >
+                  <Globe className={`h-4 w-4 shrink-0 ${currentTab === 'calculator' ? 'text-blue-200' : 'text-[#163A6E]'}`} />
+                  <span className="leading-snug text-center">الشحن الدولي ومقارنة الأسعار</span>
+                </button>
 
-                <div className="grid grid-cols-2 md:grid-cols-5 gap-3.5 select-none text-center">
-                  {/* DHL Logo */}
-                  <div className="bg-white border border-slate-200/90 hover:border-[#ffcc00] p-3 rounded-2xl flex flex-col items-center justify-center h-20 transition duration-300 shadow-3xs group cursor-pointer">
-                    <div className="text-xs font-black text-[#ffcc00] tracking-wider font-mono scale-105 group-hover:scale-110 transition duration-300">
-                      DHL
-                    </div>
-                    <span className="text-[10px] font-black font-sans text-slate-500 mt-1">دي اتش ال إكسبريس</span>
-                  </div>
-
-                  {/* FedEx Logo */}
-                  <div className="bg-white border border-slate-200/90 hover:border-[#4d148c] p-3 rounded-2xl flex flex-col items-center justify-center h-20 transition duration-300 shadow-3xs group cursor-pointer">
-                    <div className="flex font-mono text-xs font-black tracking-tighter scale-105 group-hover:scale-110 transition duration-300">
-                      <span className="text-[#4d148c]">Fed</span>
-                      <span className="text-[#ff6600]">Ex</span>
-                    </div>
-                    <span className="text-[10px] font-black font-sans text-slate-500 mt-1">فيدكس للشحن الدولي</span>
-                  </div>
-
-                  {/* Aramex Logo */}
-                  <div className="bg-white border border-slate-200/90 hover:border-[#eb1c24] p-3 rounded-2xl flex flex-col items-center justify-center h-20 transition duration-300 shadow-3xs group cursor-pointer">
-                    <div className="text-xs font-black text-[#eb1c24] tracking-wider font-mono scale-105 group-hover:scale-110 transition duration-300">
-                      aramex
-                    </div>
-                    <span className="text-[10px] font-black font-sans text-slate-500 mt-1">أرامكس الاقتصادي السلس</span>
-                  </div>
-
-                  {/* SMSA Express Logo */}
-                  <div className="bg-white border border-slate-200/90 hover:border-[#0056b3] p-3 rounded-2xl flex flex-col items-center justify-center h-20 transition duration-300 shadow-3xs group cursor-pointer">
-                    <div className="flex items-center gap-1 scale-105 group-hover:scale-110 transition duration-300">
-                      <span className="text-xs font-black text-[#0056b3] font-mono">SMSA</span>
-                      <div className="w-1.5 h-1.5 rounded-full bg-orange-500"></div>
-                    </div>
-                    <span className="text-[10px] font-black font-sans text-slate-500 mt-1">سمسا إكسبريس</span>
-                  </div>
-
-                  {/* Fastlo Logo */}
-                  <div className="bg-white border border-slate-200/90 hover:border-orange-600 p-3 rounded-2xl flex flex-col items-center justify-center h-20 transition duration-300 shadow-3xs group cursor-pointer col-span-2 md:col-span-1">
-                    <div className="text-xs font-black text-orange-600 tracking-widest font-mono scale-105 group-hover:scale-110 transition duration-300">
-                      FASTLO
-                    </div>
-                    <span className="text-[10px] font-black font-sans text-slate-500 mt-1">فاستلو شحن محلي سريع</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Hero Banner Grid section */}
-              <div id="customer-hero-banner-section" className="relative overflow-hidden rounded-3xl bg-slate-900 border border-slate-800 text-white shadow-2xl shadow-slate-950/20" dir="rtl">
-                {/* Visual highlights */}
-                <div className="absolute -top-40 -left-40 h-96 w-96 rounded-full bg-blue-500/10 blur-3xl"></div>
-                <div className="absolute -bottom-40 -right-40 h-96 w-96 rounded-full bg-cyan-500/10 blur-3xl"></div>
-
-                <div className="relative grid grid-cols-1 gap-8 p-8 md:grid-cols-2 md:p-12 items-center">
-                  <div className="space-y-5">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-500/10 border border-blue-500/20 px-3 py-1 text-xs font-bold text-blue-400">
-                      <span className="h-1.5 w-1.5 rounded-full bg-blue-400 animate-pulse"></span>
-                      {heroBadgeText}
-                    </span>
-
-                    <h2 className="text-3xl font-extrabold leading-tight text-white md:text-4xl tracking-tight whitespace-pre-wrap">
-                      {heroTitle}
-                    </h2>
-                    
-                    <p className="text-slate-350 text-sm leading-relaxed max-w-lg whitespace-pre-wrap">
-                      {heroDesc}
-                    </p>
-
-                    {/* Simple features tag horizontal list */}
-                    <div className="flex flex-wrap gap-2 pt-2">
-                      <div className="flex items-center gap-1 bg-white/5 border border-white/10 px-2.5 py-1.5 rounded-lg text-xs text-slate-300">
-                        <Check className="h-3.5 w-3.5 text-emerald-400" />
-                        <span>{heroFeature1}</span>
-                      </div>
-                      <div className="flex items-center gap-1 bg-white/5 border border-white/10 px-2.5 py-1.5 rounded-lg text-xs text-slate-300">
-                        <Check className="h-3.5 w-3.5 text-emerald-400" />
-                        <span>{heroFeature2}</span>
-                      </div>
-                      <div className="flex items-center gap-1 bg-white/5 border border-white/10 px-2.5 py-1.5 rounded-lg text-xs text-slate-300">
-                        <Check className="h-3.5 w-3.5 text-emerald-400" />
-                        <span>{heroFeature3}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Dynamic Side Element: Left column displays uploaded custom image or stats sidebar */}
-                  {heroImage ? (
-                    <div className="relative w-full h-64 md:h-80 overflow-hidden rounded-2xl border border-white/10 shadow-lg group">
-                      <img 
-                        src={heroImage} 
-                        alt="بنية بوابة ومقر الشحن" 
-                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                        referrerPolicy="no-referrer"
-                      />
-                      {user?.isAdmin && (
-                        <button
-                          type="button"
-                          onClick={() => setShowAdminPanel(true)}
-                          className="absolute bottom-3 left-3 bg-slate-900/80 hover:bg-slate-900 text-white rounded-full px-3 py-1.5 text-[10px] font-black border border-white/10 flex items-center gap-1 transition cursor-pointer"
-                        >
-                          ⚙️ تخصيص البانر وصورته
-                        </button>
-                      )}
-                    </div>
-                  ) : (
-                    /* Real-time stats sidebar component mockup if no custom image configured */
-                    <div className="bg-slate-950/60 border border-white/5 rounded-2xl p-6 space-y-4">
-                      <div className="flex items-center justify-between border-b border-white/5 pb-3">
-                        <span className="text-xs text-slate-400">مؤشرات تشغيلية فوريّة</span>
-                        <span className="text-[10px] text-blue-400 font-mono tracking-widest uppercase">SHIPGATE STATS</span>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-4">
-                        <div className="bg-white/5 rounded-xl p-3 text-center border border-white/5">
-                          <div className="text-2xl font-black font-mono text-white">{heroStat1Number}</div>
-                          <div className="text-[10px] text-slate-400 mt-1">{heroStat1Label}</div>
-                        </div>
-
-                        <div className="bg-white/5 rounded-xl p-3 text-center border border-white/5">
-                          <div className="text-2xl font-black font-mono text-white">{heroStat2Number}</div>
-                          <div className="text-[10px] text-slate-400 mt-1">{heroStat2Label}</div>
-                        </div>
-                      </div>
-
-                      <div className="rounded-xl bg-blue-500/5 border border-blue-500/10 p-3 flex items-start gap-2.5">
-                        <Compass className="h-4.5 w-4.5 text-blue-400 shrink-0 mt-0.5" />
-                        <div>
-                          <div className="text-xs font-bold text-white">الوزن الأكبر لحجم الشحنة</div>
-                          <div className="text-[10px] text-slate-400 leading-normal mt-0.5">
-                            تُقاس البضائع بالثقة، شركات النقل تقيد السعر بالوزن الفعلي أو الحجمي للطرود أيهما أعلى سعة.
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Premium Interactive Portal Tabs Dashboard */}
-              <div id="shipgate-portal-tabs" dir="rtl" className="w-full space-y-6 my-8">
-                {/* LARGE HERO CARDS: International vs Domestic */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                  {/* Option 1: International Shipping - Large Card */}
-                  <button
-                    type="button"
-                    id="tab-calculator-nav-btn"
-                    onClick={() => setCurrentTab('calculator')}
-                    className={`relative overflow-hidden flex flex-col justify-between p-7 sm:p-9 min-h-[260px] rounded-[32px] text-right transition-all duration-300 select-none cursor-pointer border-2 group transform hover:scale-[1.01] active:scale-98 ${
-                      currentTab === 'calculator'
-                        ? 'bg-gradient-to-br from-[#0e274d] via-[#163a6e] to-[#0a192f] text-white ring-4 ring-blue-500/40 border-blue-400 shadow-2xl shadow-blue-900/40'
-                        : 'bg-white hover:bg-slate-50 text-slate-900 border-slate-300 hover:border-blue-500 shadow-md'
-                    }`}
-                  >
-                    {/* Background glow styling */}
-                    <div className="absolute top-0 right-0 w-48 h-48 bg-blue-500/10 rounded-full blur-3xl -mr-12 -mt-12 group-hover:scale-125 transition-transform duration-500" />
-                    
-                    <div className="relative z-10 flex flex-col sm:flex-row items-center sm:items-start gap-6 w-full text-center sm:text-right">
-                      {/* Enriched Icon Container */}
-                      <div className={`p-5 rounded-3xl transition-all duration-300 flex items-center justify-center shrink-0 shadow-lg ${
-                        currentTab === 'calculator' 
-                          ? 'bg-gradient-to-br from-blue-500 to-indigo-600 text-white ring-4 ring-blue-400/50 shadow-blue-500/40 font-bold' 
-                          : 'bg-blue-100 text-[#163A6E] border border-blue-200 group-hover:bg-[#163A6E] group-hover:text-white'
-                      }`}>
-                        <Globe className="h-10 w-10 md:h-12 md:w-12 animate-pulse" />
-                      </div>
-                      
-                      <div className="flex flex-col">
-                        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                          <span className="text-xl md:text-2xl font-black tracking-tight leading-tight text-current">
-                            الشحن الدولي ومقارنة الأسعار
-                          </span>
-                          <span className={`text-xs font-black px-3 py-1 rounded-full border ${
-                            currentTab === 'calculator' ? 'bg-blue-500/30 text-blue-100 border-blue-400/50' : 'bg-blue-100 text-[#163A6E] border-blue-200'
-                          }`}>دولي 🌍</span>
-                        </div>
-                        <p className={`text-xs md:text-sm mt-3 leading-relaxed max-w-prose font-bold ${
-                          currentTab === 'calculator' ? 'text-blue-100' : 'text-slate-700'
-                        }`}>
-                          حساب ومقارنة أسعار الشحن فوريّاً من مدن ومحافظات المملكة العربية السعودية إلى أكثر من 220 وجهة حول العالم. قارن فوريّا واحجز بأفضل العروض.
-                        </p>
-                        <div className="mt-4 flex flex-wrap gap-2 justify-center sm:justify-start">
-                          <span className={`text-xs font-black px-3 py-1 rounded-xl border ${
-                            currentTab === 'calculator' ? 'bg-white/20 text-white border-white/20' : 'bg-slate-100 text-slate-800 border-slate-300'
-                          }`}>✓ Aramex</span>
-                          <span className={`text-xs font-black px-3 py-1 rounded-xl border ${
-                            currentTab === 'calculator' ? 'bg-white/20 text-white border-white/20' : 'bg-slate-100 text-slate-800 border-slate-300'
-                          }`}>✓ DHL Express</span>
-                          <span className={`text-xs font-black px-3 py-1 rounded-xl border ${
-                            currentTab === 'calculator' ? 'bg-white/20 text-white border-white/20' : 'bg-slate-100 text-slate-800 border-slate-300'
-                          }`}>✓ SMSA Express</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="w-full mt-6 flex justify-center sm:justify-end items-center relative z-10">
-                      <div className={`text-xs sm:text-sm font-black px-5 py-2.5 rounded-2xl flex items-center gap-1.5 transition-all ${
-                        currentTab === 'calculator' 
-                          ? 'bg-white/20 text-white shadow-inner border border-white/20' 
-                          : 'bg-[#163A6E] text-white hover:bg-blue-900 border border-transparent shadow-sm'
-                      }`}>
-                        <span>افتح حاسبة الشحن الدولي والأسعار</span>
-                        <ChevronRight className="h-4 w-4 rotate-180" />
-                      </div>
-                    </div>
-                  </button>
-
-                  {/* Option 2: Domestic Shipping - Large Card */}
-                  <button
-                    type="button"
-                    id="tab-local-shipping-nav-btn"
-                    onClick={() => setCurrentTab('local-shipping')}
-                    className={`relative overflow-hidden flex flex-col justify-between p-7 sm:p-9 min-h-[260px] rounded-[32px] text-right transition-all duration-300 select-none cursor-pointer border-2 group transform hover:scale-[1.01] active:scale-98 ${
-                      currentTab === 'local-shipping'
-                        ? 'bg-gradient-to-br from-[#063327] via-[#084c3a] to-[#011e15] text-white ring-4 ring-emerald-500/40 border-emerald-400 shadow-2xl shadow-emerald-950/40'
-                        : 'bg-white hover:bg-slate-50 text-slate-900 border-slate-300 hover:border-emerald-500 shadow-md'
-                    }`}
-                  >
-                    {/* Background glow styling */}
-                    <div className="absolute top-0 right-0 w-48 h-48 bg-emerald-500/10 rounded-full blur-3xl -mr-12 -mt-12 group-hover:scale-125 transition-transform duration-500" />
-                    
-                    <div className="relative z-10 flex flex-col sm:flex-row items-center sm:items-start gap-6 w-full text-center sm:text-right">
-                      {/* Enriched Icon Container */}
-                      <div className={`p-5 rounded-3xl transition-all duration-300 flex items-center justify-center shrink-0 shadow-lg relative ${
-                        currentTab === 'local-shipping' 
-                          ? 'bg-gradient-to-br from-emerald-500 to-teal-600 text-white ring-4 ring-emerald-400/50 shadow-emerald-500/40' 
-                          : 'bg-emerald-100 text-emerald-800 border border-emerald-200 group-hover:bg-emerald-700 group-hover:text-white'
-                      }`}>
-                        <Truck className="h-10 w-10 md:h-12 md:w-12" />
-                        <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-red-500 animate-ping opacity-75"></span>
-                        <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-red-600 border border-white"></span>
-                      </div>
-                      
-                      <div className="flex flex-col">
-                        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                          <span className="text-xl md:text-2xl font-black tracking-tight leading-tight text-current">
-                            الشحن الداخلي لمدن المملكة
-                          </span>
-                          <span className={`text-xs font-black px-3 py-1 rounded-full border ${
-                            currentTab === 'local-shipping' ? 'bg-emerald-500/30 text-emerald-100 border-emerald-400/50' : 'bg-emerald-100 text-emerald-900 border-emerald-200'
-                          }`}>شحن محلي مخصص 🇸🇦</span>
-                        </div>
-                        <p className={`text-xs md:text-sm mt-3 leading-relaxed max-w-prose font-bold ${
-                          currentTab === 'local-shipping' ? 'text-emerald-100' : 'text-slate-700'
-                        }`}>
-                          أبسط الطرق لشحن أغراضك والبيع لعملائك في أي مكان بالمملكة العربية السعودية بأسعار مخفضة للغاية تدعم الدفع عند الاستلام واستلام من الباب للباب.
-                        </p>
-                        <div className="mt-4 flex flex-wrap gap-2 justify-center sm:justify-start">
-                          <span className={`text-xs font-black px-3 py-1 rounded-xl border ${
-                            currentTab === 'local-shipping' ? 'bg-white/20 text-emerald-100 border-white/20' : 'bg-emerald-100 text-emerald-900 border-emerald-200'
-                          }`}>أسعار تبدأ من 25 ريال فقط 🪙</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="w-full mt-6 flex justify-center sm:justify-end items-center relative z-10">
-                      <div className={`text-xs sm:text-sm font-black px-5 py-2.5 rounded-2xl flex items-center gap-1.5 transition-all ${
-                        currentTab === 'local-shipping' 
-                          ? 'bg-white/20 text-white shadow-inner border border-white/20' 
-                          : 'bg-emerald-800 text-white hover:bg-emerald-900 border border-transparent shadow-sm'
-                      }`}>
-                        <span>قم بحساب الشحن الداخلي والتوصيل</span>
-                        <ChevronRight className="h-4 w-4 rotate-180" />
-                      </div>
-                    </div>
-                  </button>
-                </div>
-
-                {/* ROW 2: MY PORTAL ("حسابي") UNDER THEM HORIZONTALLY (بشكل عرضي) */}
-                <div className="w-full">
-                  <button
-                    type="button"
-                    id="tab-my-portal-nav-btn"
-                    onClick={() => setCurrentTab('my-portal')}
-                    className={`w-full relative overflow-hidden flex flex-col md:flex-row items-center justify-between p-6 px-8 rounded-3xl text-right transition-all duration-300 select-none cursor-pointer border-2 group transform hover:scale-[1.005] active:scale-[0.995] ${
-                      currentTab === 'my-portal'
-                        ? 'bg-gradient-to-r from-slate-900 via-indigo-950 to-indigo-900 text-white ring-4 ring-indigo-500/30 border-indigo-400 shadow-xl'
-                        : 'bg-white hover:bg-indigo-50/50 text-slate-900 border-slate-300 hover:border-indigo-400 shadow-md'
-                    }`}
-                  >
-                    {/* Subtle indigo pattern background */}
-                    <div className="absolute left-0 top-0 bottom-0 w-32 bg-indigo-500/10 rounded-r-3xl blur-2xl" />
-
-                    <div className="flex flex-col md:flex-row items-center gap-5 relative z-10 w-full md:w-auto text-center md:text-right">
-                      {/* Highlighted Account Icon badge */}
-                      <div className={`p-4 rounded-2xl transition-all duration-300 flex items-center justify-center shrink-0 border ${
-                        currentTab === 'my-portal' 
-                          ? 'bg-indigo-600 text-white border-indigo-400 shadow-md' 
-                          : 'bg-indigo-100 text-indigo-900 border-indigo-200 group-hover:bg-indigo-600 group-hover:text-white'
-                      }`}>
-                        <UserIcon className="h-7 w-7" />
-                      </div>
-                      
-                      <div className="flex flex-col">
-                        <div className="flex items-center gap-2 justify-center md:justify-start">
-                          <span className="text-base sm:text-lg font-black tracking-tight font-sans text-slate-900 dark:text-white">💼 لوحة تحكم حساب العميل</span>
-                          {user ? (
-                            <span className="text-xs font-black px-2.5 py-0.5 rounded-full bg-emerald-600 text-white border border-emerald-400 animate-bounce">
-                              متصل بالبوابة ⚡
-                            </span>
-                          ) : (
-                            <span className="text-xs font-black px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-800 border border-slate-300">
-                              بحاجة لتسجيل دخول
-                            </span>
-                          )}
-                        </div>
-                        
-                        {user ? (
-                          <p className={`text-xs sm:text-sm mt-1 leading-snug font-black ${
-                            currentTab === 'my-portal' ? 'text-indigo-100' : 'text-slate-700'
-                          }`}>
-                            مرحباً بك، <span className="text-amber-500 font-black">{user.fullName || user.email}</span> 👋 | يمكنك متابعة طلبياتك الجارية، استعراض كشف الحساب، ورصيدك الحالي: <span className="bg-emerald-600 text-white border border-emerald-400 px-2.5 py-0.5 rounded-lg font-mono font-black text-xs">{user.walletBalance || 0} ريال</span>
-                          </p>
-                        ) : (
-                          <p className={`text-xs sm:text-sm mt-1 leading-snug font-extrabold ${
-                            currentTab === 'my-portal' ? 'text-indigo-100' : 'text-slate-700'
-                          }`}>
-                            استعرض كشف طلبياتك، عروضك السابقة، إدارة عناوينك وشحناتك، وتابع تفاصيل المدفوعات والمسودات بمرونة تامة.
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                    
-                    <div className="mt-4 md:mt-0 relative z-10 w-full md:w-auto">
-                      <span className={`text-xs sm:text-sm font-black px-6 py-3 rounded-2xl flex items-center justify-center gap-1.5 transition-all ${
-                        currentTab === 'my-portal' 
-                          ? 'bg-white/20 text-white shadow-inner border border-white/20' 
-                          : 'bg-[#163a6e] text-white hover:bg-[#0f2a52] shadow-sm'
-                      }`}>
-                        <span>{user ? 'اضغط لدخول حسابي' : 'تسجيل الدخول / فتح الحساب'}</span>
-                        <ChevronRight className="h-4 w-4 rotate-180" />
-                      </span>
-                    </div>
-                  </button>
-                </div>
-
-                {/* AUXILIARY INFORMATION SEGMENT (compact, beautifully padded, horizontal secondary bar) */}
-                <div className="flex flex-wrap items-center justify-center gap-2 p-2.5 bg-slate-100/90 rounded-2xl border-2 border-slate-200 text-right shadow-2xs">
-                  <button
-                    type="button"
-                    id="tab-how-it-works-nav-btn"
-                    onClick={() => setCurrentTab('how-it-works')}
-                    className={`flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-black transition-all duration-200 select-none cursor-pointer ${
-                      currentTab === 'how-it-works'
-                        ? 'bg-[#163A6E] text-white shadow-sm'
-                        : 'text-slate-800 bg-white hover:bg-slate-200 border border-slate-200'
-                    }`}
-                  >
-                    <Compass className="h-4 w-4" />
-                    <span>كيف نعمل؟</span>
-                  </button>
-
-                  <div className="h-5 w-0.5 bg-slate-300" />
-
-                  <button
-                    type="button"
-                    id="tab-about-nav-btn"
-                    onClick={() => setCurrentTab('about')}
-                    className={`flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-black transition-all duration-200 select-none cursor-pointer ${
-                      currentTab === 'about'
-                        ? 'bg-[#163A6E] text-white shadow-sm'
-                        : 'text-slate-800 bg-white hover:bg-slate-200 border border-slate-200'
-                    }`}
-                  >
-                    <Info className="h-4 w-4" />
-                    <span>شيب جيت ورؤيتها</span>
-                  </button>
-
-                  <div className="h-5 w-0.5 bg-slate-300" />
-
-                  <button
-                    type="button"
-                    id="tab-faq-nav-btn"
-                    onClick={() => setCurrentTab('faq')}
-                    className={`flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-black transition-all duration-200 select-none cursor-pointer ${
-                      currentTab === 'faq'
-                        ? 'bg-[#163A6E] text-white shadow-sm'
-                        : 'text-slate-800 bg-white hover:bg-slate-200 border border-slate-200'
-                    }`}
-                  >
-                    <HelpCircle className="h-4 w-4" />
-                    <span>الأسئلة الشائعة</span>
-                  </button>
-
-                  <div className="h-5 w-0.5 bg-slate-300" />
-
-                  <button
-                    type="button"
-                    id="tab-contact-nav-btn"
-                    onClick={() => setCurrentTab('contact')}
-                    className={`flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-black transition-all duration-200 select-none cursor-pointer ${
-                      currentTab === 'contact'
-                        ? 'bg-[#163A6E] text-white shadow-sm'
-                        : 'text-slate-800 bg-white hover:bg-slate-200 border border-slate-200'
-                    }`}
-                  >
-                    <MessageSquare className="h-4 w-4" />
-                    <span>اتصل بنا</span>
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  id="quick-tab-local-shipping-btn"
+                  onClick={() => setCurrentTab('local-shipping')}
+                  className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-black transition-all duration-200 cursor-pointer select-none ${
+                    currentTab === 'local-shipping'
+                      ? 'bg-emerald-700 text-white shadow-md shadow-emerald-900/20'
+                      : 'bg-slate-50 text-slate-700 hover:bg-emerald-50 hover:text-emerald-800'
+                  }`}
+                >
+                  <Truck className={`h-4 w-4 shrink-0 ${currentTab === 'local-shipping' ? 'text-emerald-200' : 'text-emerald-700'}`} />
+                  <span className="leading-snug text-center">الشحن الداخلي لمدن المملكة</span>
+                </button>
               </div>
 
               {currentTab === 'calculator' && (
@@ -3125,167 +2752,12 @@ export default function App() {
                   transition={{ duration: 0.3 }}
                   className="space-y-8 w-full flex flex-col"
                 >
-                  {/* Customer Orders Tracking Section */}
-              {user && orders.filter(o => o.userEmail === user.email).length > 0 && (
-                <div className="rounded-3xl border border-slate-150 bg-white p-6 shadow-sm space-y-4" dir="rtl">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-100 pb-3 gap-2">
-                    <div className="flex items-center gap-2">
-                      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
-                        <History className="h-4.5 w-4.5 animate-pulse" />
-                      </div>
-                      <div>
-                        <h4 className="text-sm font-black text-slate-800">طلبات الشحن وبوليصات التأكيد لحسابك</h4>
-                        <p className="text-[11px] text-slate-400 leading-none">تتبع حالة تأكيد الحوالات البنكية وتحميل البوليصات الجاهزة لطرودك.</p>
-                      </div>
-                    </div>
-                    <span className="text-[10px] font-mono font-bold text-slate-500 bg-slate-50 border border-slate-150 px-2 py-1 rounded max-w-fit self-start sm:self-auto leading-none">
-                      مجموع طلبات الحجز الفوري: {orders.filter(o => o.userEmail === user.email).length}
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 font-sans">
-                    {orders.filter(o => o.userEmail === user.email).map((order) => (
-                      <div key={order.id} className="rounded-xl border border-slate-205 p-4 bg-slate-50/20 hover:bg-slate-50/50 transition">
-                        <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2 mb-2 select-none">
-                          <span className="font-mono text-xs font-bold text-blue-900">{order.id}</span>
-                          <span className={`rounded-md px-2 py-0.5 text-[9px] font-black uppercase inline-block leading-none ${
-                            order.carrier === 'aramex'
-                              ? 'bg-red-50 text-red-700 border border-red-100'
-                              : order.carrier === 'fedex'
-                              ? 'bg-indigo-50 text-indigo-700 border border-indigo-150'
-                              : 'bg-amber-50 text-amber-750 border border-amber-200'
-                          }`}>
-                            {order.carrier}
-                          </span>
-                        </div>
-
-                        <div className="space-y-1.5 text-xs">
-                          <div className="flex items-center justify-between">
-                            <span className="text-slate-450 text-[11px]">المستلم:</span>
-                            <span className="font-extrabold text-slate-700 truncate max-w-[130px]" title={order.recipientName}>{order.recipientName}</span>
-                          </div>
-
-                          {order.senderShortAddress && (
-                            <div className="flex items-center justify-between">
-                              <span className="text-slate-400 text-[11px]">مختصر المرسل (🇸🇦):</span>
-                              <span className="font-mono font-bold text-indigo-800 bg-indigo-50 px-1 rounded border border-indigo-100">{order.senderShortAddress}</span>
-                            </div>
-                          )}
-
-                          {order.recipientShortAddress && (
-                            <div className="flex items-center justify-between">
-                              <span className="text-slate-400 text-[11px]">مختصر المستلم (🇸🇦):</span>
-                              <span className="font-mono font-bold text-sky-800 bg-sky-50 px-1 rounded border border-sky-100">{order.recipientShortAddress}</span>
-                            </div>
-                          )}
-
-                          {order.pickupDate && (
-                            <div className="flex items-center justify-between">
-                              <span className="text-slate-400 text-[11px]">موعد البيكاب (🚚):</span>
-                              <span className="font-bold text-indigo-800 bg-indigo-50/50 px-1 rounded">{order.pickupDate} {order.pickupTime && `(${order.pickupTime})`}</span>
-                            </div>
-                          )}
-                          
-                          <div className="flex items-center justify-between">
-                            <span className="text-slate-450 text-[11px]">الوزن الدقيق:</span>
-                            <span className="font-mono font-semibold text-slate-650 bg-white border border-slate-100 px-1 rounded">
-                              {order.weight} كجم {order.packages && order.packages.length > 1 ? `(${order.packages.length} كرتون)` : `(${order.length}×${order.width}×${order.height} {order.unit})`}
-                            </span>
-                          </div>
-
-                          {order.packages && order.packages.length > 1 && (
-                            <div className="border-t border-slate-100/50 pt-1 mt-1 font-mono text-[9px] text-slate-500 space-y-0.5">
-                              {order.packages.map((pkg, idx) => (
-                                <div key={pkg.id} className="flex justify-between">
-                                  <span>كرتون رقم {idx+1}:</span>
-                                  <span>{pkg.weight} كجم ({pkg.length}×{pkg.width}×{pkg.height} {order.unit})</span>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-
-                          <div className="flex items-center justify-between">
-                            <span className="text-slate-455 text-[11px]">قيمة الفاتورة:</span>
-                            <span className="font-mono font-black text-[#163A6E] bg-blue-50/30 px-1 rounded">{order.price} ر.س</span>
-                          </div>
-
-                          {order.shipmentContent && (
-                            <div className="flex items-center justify-between">
-                              <span className="text-slate-450 text-[11px]">📋 محتوى الشحنة:</span>
-                              <span className="font-bold text-slate-700 truncate max-w-[150px]" title={order.shipmentContent}>{order.shipmentContent}</span>
-                            </div>
-                          )}
-
-                          {order.itemsCost !== undefined && order.itemsCost !== null && (
-                            <div className="flex items-center justify-between">
-                              <span className="text-slate-450 text-[11px]">💰 قيمة الأغراض:</span>
-                              <span className="font-mono font-semibold text-slate-750 bg-slate-100 px-1 rounded">{order.itemsCost} ر.س</span>
-                            </div>
-                          )}
-
-                          <div className="flex items-center justify-between border-t border-slate-100 pt-2 mt-2 leading-none">
-                            <span className="text-slate-450 text-[11px]">حالة الطلب والحوالة:</span>
-                            {order.status === 'confirmed' ? (
-                              <span className="inline-flex items-center gap-0.5 text-[10px] font-black text-emerald-700 border border-emerald-100 bg-emerald-50 rounded px-1.5 py-0.5">
-                                <CheckCircle2 className="h-3 w-3 text-emerald-600" />
-                                <span>تم التأكيد وإصدار البوليصة</span>
-                              </span>
-                            ) : order.status === 'cancelled' ? (
-                              <span className="inline-flex items-center gap-0.5 text-[10px] font-black text-red-700 border border-red-150 bg-red-50 rounded px-1.5 py-0.5">
-                                <XCircle className="h-3 w-3 text-red-650" />
-                                <span>الطلب ملغي ومرفوض</span>
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-0.5 text-[10px] font-black text-amber-700 border border-amber-100 bg-amber-50 rounded px-1.5 py-0.5 animate-pulse">
-                                <Clock className="h-3 w-3 text-amber-600" />
-                                <span>جاري التدقيق البنكي</span>
-                              </span>
-                            )}
-                          </div>
-
-                          {order.status === 'confirmed' && order.waybillNumber && (
-                            <div className="mt-2.5 p-2 bg-slate-900 text-white rounded-lg border border-slate-850 space-y-1">
-                              <div className="flex items-center justify-between text-[11px]">
-                                <span className="text-slate-350 font-bold shrink-0 text-[10px]">رقم البوليصة:</span>
-                                <span className="font-mono font-black text-emerald-400 select-all tracking-wide">{order.waybillNumber}</span>
-                              </div>
-                              {order.waybillFile && (
-                                <button
-                                  type="button"
-                                  onClick={() => setLightboxImgUrl(order.waybillFile || null)}
-                                  className="w-full text-center text-[10px] text-blue-300 hover:text-white transition hover:underline pt-1.5 border-t border-white/5 font-extrabold block"
-                                >
-                                  معاينة مستند البوليصة (أيقونة)
-                                </button>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
               {/* Main Interactive Calculation Columns Grid */}
               <div className="grid grid-cols-1 gap-8 lg:grid-cols-5 items-start">
                 {/* Inputs area Left-side (3 columns width) */}
                 <div className="col-span-1 lg:col-span-3 space-y-6">
                   {/* Dynamic Arabic Calculator Form inputs */}
                   <ShippingForm onCalculate={setEstimate} />
-
-                  {/* Interactive Quick Advice / Help Box */}
-                  <div className="rounded-2xl border border-blue-50 bg-blue-50/10 p-5 flex gap-4 items-start" dir="rtl">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-500/10 text-blue-600 shrink-0">
-                      <HelpCircle className="h-5 w-5" />
-                    </div>
-                    <div>
-                      <h4 className="text-xs font-bold text-slate-800">كيف تؤثر أبعاد العلبة على الفاتورة النهائية؟</h4>
-                      <p className="text-xs text-slate-500 leading-relaxed mt-1">
-                        إذا قمت بشحن وسادة تزن 1 كجم ولكن في كرتونة حجمها <code className="bg-slate-100 px-1 py-0.5 rounded text-blue-600 font-mono">50x50x50</code> سم، فسيصبح وزنها الحجمي المحسوب <strong className="text-slate-800 font-mono">25 كجم</strong>! وبالتالي ستتم محاسبتك على سعر 25 كجم بدلاً من 1 كجم. احرص دائماً على تقليص الفراغات وحجم الطرود.
-                      </p>
-                    </div>
-                  </div>
                 </div>
 
                 {/* Outputs Live Calculation side (2 columns weight) */}
@@ -3651,6 +3123,148 @@ export default function App() {
                   otoMarkupValue={otoMarkupValue}
                 />
               </div>
+
+              {/* Customer Orders Tracking Section */}
+              {user && orders.filter(o => o.userEmail === user.email).length > 0 && (
+                <div className="rounded-3xl border border-slate-150 bg-white p-6 shadow-sm space-y-4" dir="rtl">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-100 pb-3 gap-2">
+                    <div className="flex items-center gap-2">
+                      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+                        <History className="h-4.5 w-4.5 animate-pulse" />
+                      </div>
+                      <div>
+                        <h4 className="text-sm font-black text-slate-800">طلبات الشحن وبوليصات التأكيد لحسابك</h4>
+                        <p className="text-[11px] text-slate-400 leading-none">تتبع حالة تأكيد الحوالات البنكية وتحميل البوليصات الجاهزة لطرودك.</p>
+                      </div>
+                    </div>
+                    <span className="text-[10px] font-mono font-bold text-slate-500 bg-slate-50 border border-slate-150 px-2 py-1 rounded max-w-fit self-start sm:self-auto leading-none">
+                      مجموع طلبات الحجز الفوري: {orders.filter(o => o.userEmail === user.email).length}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 font-sans">
+                    {orders.filter(o => o.userEmail === user.email).map((order) => (
+                      <div key={order.id} className="rounded-xl border border-slate-205 p-4 bg-slate-50/20 hover:bg-slate-50/50 transition">
+                        <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2 mb-2 select-none">
+                          <span className="font-mono text-xs font-bold text-blue-900">{order.id}</span>
+                          <span className={`rounded-md px-2 py-0.5 text-[9px] font-black uppercase inline-block leading-none ${
+                            order.carrier === 'aramex'
+                              ? 'bg-red-50 text-red-700 border border-red-100'
+                              : order.carrier === 'fedex'
+                              ? 'bg-indigo-50 text-indigo-700 border border-indigo-150'
+                              : 'bg-amber-50 text-amber-750 border border-amber-200'
+                          }`}>
+                            {order.carrier}
+                          </span>
+                        </div>
+
+                        <div className="space-y-1.5 text-xs">
+                          <div className="flex items-center justify-between">
+                            <span className="text-slate-450 text-[11px]">المستلم:</span>
+                            <span className="font-extrabold text-slate-700 truncate max-w-[130px]" title={order.recipientName}>{order.recipientName}</span>
+                          </div>
+
+                          {order.senderShortAddress && (
+                            <div className="flex items-center justify-between">
+                              <span className="text-slate-400 text-[11px]">مختصر المرسل (🇸🇦):</span>
+                              <span className="font-mono font-bold text-indigo-800 bg-indigo-50 px-1 rounded border border-indigo-100">{order.senderShortAddress}</span>
+                            </div>
+                          )}
+
+                          {order.recipientShortAddress && (
+                            <div className="flex items-center justify-between">
+                              <span className="text-slate-400 text-[11px]">مختصر المستلم (🇸🇦):</span>
+                              <span className="font-mono font-bold text-sky-800 bg-sky-50 px-1 rounded border border-sky-100">{order.recipientShortAddress}</span>
+                            </div>
+                          )}
+
+                          {order.pickupDate && (
+                            <div className="flex items-center justify-between">
+                              <span className="text-slate-400 text-[11px]">موعد البيكاب (🚚):</span>
+                              <span className="font-bold text-indigo-800 bg-indigo-50/50 px-1 rounded">{order.pickupDate} {order.pickupTime && `(${order.pickupTime})`}</span>
+                            </div>
+                          )}
+                          
+                          <div className="flex items-center justify-between">
+                            <span className="text-slate-450 text-[11px]">الوزن الدقيق:</span>
+                            <span className="font-mono font-semibold text-slate-650 bg-white border border-slate-100 px-1 rounded">
+                              {order.weight} كجم {order.packages && order.packages.length > 1 ? `(${order.packages.length} كرتون)` : `(${order.length}×${order.width}×${order.height} {order.unit})`}
+                            </span>
+                          </div>
+
+                          {order.packages && order.packages.length > 1 && (
+                            <div className="border-t border-slate-100/50 pt-1 mt-1 font-mono text-[9px] text-slate-500 space-y-0.5">
+                              {order.packages.map((pkg, idx) => (
+                                <div key={pkg.id} className="flex justify-between">
+                                  <span>كرتون رقم {idx+1}:</span>
+                                  <span>{pkg.weight} كجم ({pkg.length}×{pkg.width}×{pkg.height} {order.unit})</span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+
+                          <div className="flex items-center justify-between">
+                            <span className="text-slate-455 text-[11px]">قيمة الفاتورة:</span>
+                            <span className="font-mono font-black text-[#163A6E] bg-blue-50/30 px-1 rounded">{order.price} ر.س</span>
+                          </div>
+
+                          {order.shipmentContent && (
+                            <div className="flex items-center justify-between">
+                              <span className="text-slate-450 text-[11px]">📋 محتوى الشحنة:</span>
+                              <span className="font-bold text-slate-700 truncate max-w-[150px]" title={order.shipmentContent}>{order.shipmentContent}</span>
+                            </div>
+                          )}
+
+                          {order.itemsCost !== undefined && order.itemsCost !== null && (
+                            <div className="flex items-center justify-between">
+                              <span className="text-slate-450 text-[11px]">💰 قيمة الأغراض:</span>
+                              <span className="font-mono font-semibold text-slate-750 bg-slate-100 px-1 rounded">{order.itemsCost} ر.س</span>
+                            </div>
+                          )}
+
+                          <div className="flex items-center justify-between border-t border-slate-100 pt-2 mt-2 leading-none">
+                            <span className="text-slate-450 text-[11px]">حالة الطلب والحوالة:</span>
+                            {order.status === 'confirmed' ? (
+                              <span className="inline-flex items-center gap-0.5 text-[10px] font-black text-emerald-700 border border-emerald-100 bg-emerald-50 rounded px-1.5 py-0.5">
+                                <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+                                <span>تم التأكيد وإصدار البوليصة</span>
+                              </span>
+                            ) : order.status === 'cancelled' ? (
+                              <span className="inline-flex items-center gap-0.5 text-[10px] font-black text-red-700 border border-red-150 bg-red-50 rounded px-1.5 py-0.5">
+                                <XCircle className="h-3 w-3 text-red-650" />
+                                <span>الطلب ملغي ومرفوض</span>
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-0.5 text-[10px] font-black text-amber-700 border border-amber-100 bg-amber-50 rounded px-1.5 py-0.5 animate-pulse">
+                                <Clock className="h-3 w-3 text-amber-600" />
+                                <span>جاري التدقيق البنكي</span>
+                              </span>
+                            )}
+                          </div>
+
+                          {order.status === 'confirmed' && order.waybillNumber && (
+                            <div className="mt-2.5 p-2 bg-slate-900 text-white rounded-lg border border-slate-850 space-y-1">
+                              <div className="flex items-center justify-between text-[11px]">
+                                <span className="text-slate-350 font-bold shrink-0 text-[10px]">رقم البوليصة:</span>
+                                <span className="font-mono font-black text-emerald-400 select-all tracking-wide">{order.waybillNumber}</span>
+                              </div>
+                              {order.waybillFile && (
+                                <button
+                                  type="button"
+                                  onClick={() => setLightboxImgUrl(order.waybillFile || null)}
+                                  className="w-full text-center text-[10px] text-blue-300 hover:text-white transition hover:underline pt-1.5 border-t border-white/5 font-extrabold block"
+                                >
+                                  معاينة مستند البوليصة (أيقونة)
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </motion.div>
           )}
 
@@ -5005,6 +4619,300 @@ export default function App() {
               )}
             </motion.div>
           )}
+
+              {/* Trusted Shipping Carrier Marks (دي اتش ال، فيدكس، أرامكس، سمسا، فاستلو) */}
+              <div dir="rtl" className="bg-slate-50 border border-slate-200/60 p-5 rounded-3xl space-y-3.5 shadow-sm text-right">
+                <div className="flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full bg-blue-600 animate-pulse"></span>
+                  <h3 className="text-xs font-black text-slate-800 tracking-wide font-sans">
+                    الناقلون المعتمدون وشبكة الربط اللوجستي الفوري:
+                  </h3>
+                </div>
+
+                <div className="grid grid-cols-2 md:grid-cols-5 gap-3.5 select-none text-center">
+                  {/* DHL Logo */}
+                  <div className="bg-white border border-slate-200/90 hover:border-[#ffcc00] p-3 rounded-2xl flex flex-col items-center justify-center h-20 transition duration-300 shadow-3xs group cursor-pointer">
+                    <div className="text-xs font-black text-[#ffcc00] tracking-wider font-mono scale-105 group-hover:scale-110 transition duration-300">
+                      DHL
+                    </div>
+                    <span className="text-[10px] font-black font-sans text-slate-500 mt-1">دي اتش ال إكسبريس</span>
+                  </div>
+
+                  {/* FedEx Logo */}
+                  <div className="bg-white border border-slate-200/90 hover:border-[#4d148c] p-3 rounded-2xl flex flex-col items-center justify-center h-20 transition duration-300 shadow-3xs group cursor-pointer">
+                    <div className="flex font-mono text-xs font-black tracking-tighter scale-105 group-hover:scale-110 transition duration-300">
+                      <span className="text-[#4d148c]">Fed</span>
+                      <span className="text-[#ff6600]">Ex</span>
+                    </div>
+                    <span className="text-[10px] font-black font-sans text-slate-500 mt-1">فيدكس للشحن الدولي</span>
+                  </div>
+
+                  {/* Aramex Logo */}
+                  <div className="bg-white border border-slate-200/90 hover:border-[#eb1c24] p-3 rounded-2xl flex flex-col items-center justify-center h-20 transition duration-300 shadow-3xs group cursor-pointer">
+                    <div className="text-xs font-black text-[#eb1c24] tracking-wider font-mono scale-105 group-hover:scale-110 transition duration-300">
+                      aramex
+                    </div>
+                    <span className="text-[10px] font-black font-sans text-slate-500 mt-1">أرامكس الاقتصادي السلس</span>
+                  </div>
+
+                  {/* SMSA Express Logo */}
+                  <div className="bg-white border border-slate-200/90 hover:border-[#0056b3] p-3 rounded-2xl flex flex-col items-center justify-center h-20 transition duration-300 shadow-3xs group cursor-pointer">
+                    <div className="flex items-center gap-1 scale-105 group-hover:scale-110 transition duration-300">
+                      <span className="text-xs font-black text-[#0056b3] font-mono">SMSA</span>
+                      <div className="w-1.5 h-1.5 rounded-full bg-orange-500"></div>
+                    </div>
+                    <span className="text-[10px] font-black font-sans text-slate-500 mt-1">سمسا إكسبريس</span>
+                  </div>
+
+                  {/* Fastlo Logo */}
+                  <div className="bg-white border border-slate-200/90 hover:border-orange-600 p-3 rounded-2xl flex flex-col items-center justify-center h-20 transition duration-300 shadow-3xs group cursor-pointer col-span-2 md:col-span-1">
+                    <div className="text-xs font-black text-orange-600 tracking-widest font-mono scale-105 group-hover:scale-110 transition duration-300">
+                      FASTLO
+                    </div>
+                    <span className="text-[10px] font-black font-sans text-slate-500 mt-1">فاستلو شحن محلي سريع</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Hero Banner Grid section */}
+              <div id="customer-hero-banner-section" className="relative overflow-hidden rounded-3xl bg-slate-900 border border-slate-800 text-white shadow-2xl shadow-slate-950/20" dir="rtl">
+                {/* Visual highlights */}
+                <div className="absolute -top-40 -left-40 h-96 w-96 rounded-full bg-blue-500/10 blur-3xl"></div>
+                <div className="absolute -bottom-40 -right-40 h-96 w-96 rounded-full bg-cyan-500/10 blur-3xl"></div>
+
+                <div className="relative grid grid-cols-1 gap-8 p-8 md:grid-cols-2 md:p-12 items-center">
+                  <div className="space-y-5">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-500/10 border border-blue-500/20 px-3 py-1 text-xs font-bold text-blue-400">
+                      <span className="h-1.5 w-1.5 rounded-full bg-blue-400 animate-pulse"></span>
+                      {heroBadgeText}
+                    </span>
+
+                    <h2 className="text-3xl font-extrabold leading-tight text-white md:text-4xl tracking-tight whitespace-pre-wrap">
+                      {heroTitle}
+                    </h2>
+                    
+                    <p className="text-slate-350 text-sm leading-relaxed max-w-lg whitespace-pre-wrap">
+                      {heroDesc}
+                    </p>
+
+                    {/* Simple features tag horizontal list */}
+                    <div className="flex flex-wrap gap-2 pt-2">
+                      <div className="flex items-center gap-1 bg-white/5 border border-white/10 px-2.5 py-1.5 rounded-lg text-xs text-slate-300">
+                        <Check className="h-3.5 w-3.5 text-emerald-400" />
+                        <span>{heroFeature1}</span>
+                      </div>
+                      <div className="flex items-center gap-1 bg-white/5 border border-white/10 px-2.5 py-1.5 rounded-lg text-xs text-slate-300">
+                        <Check className="h-3.5 w-3.5 text-emerald-400" />
+                        <span>{heroFeature2}</span>
+                      </div>
+                      <div className="flex items-center gap-1 bg-white/5 border border-white/10 px-2.5 py-1.5 rounded-lg text-xs text-slate-300">
+                        <Check className="h-3.5 w-3.5 text-emerald-400" />
+                        <span>{heroFeature3}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Dynamic Side Element: Left column displays uploaded custom image or stats sidebar */}
+                  {heroImage ? (
+                    <div className="relative w-full h-64 md:h-80 overflow-hidden rounded-2xl border border-white/10 shadow-lg group">
+                      <img 
+                        src={heroImage} 
+                        alt="بنية بوابة ومقر الشحن" 
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                        referrerPolicy="no-referrer"
+                      />
+                      {user?.isAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => setShowAdminPanel(true)}
+                          className="absolute bottom-3 left-3 bg-slate-900/80 hover:bg-slate-900 text-white rounded-full px-3 py-1.5 text-[10px] font-black border border-white/10 flex items-center gap-1 transition cursor-pointer"
+                        >
+                          ⚙️ تخصيص البانر وصورته
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    /* Real-time stats sidebar component mockup if no custom image configured */
+                    <div className="bg-slate-950/60 border border-white/5 rounded-2xl p-6 space-y-4">
+                      <div className="flex items-center justify-between border-b border-white/5 pb-3">
+                        <span className="text-xs text-slate-400">مؤشرات تشغيلية فوريّة</span>
+                        <span className="text-[10px] text-blue-400 font-mono tracking-widest uppercase">SHIPGATE STATS</span>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="bg-white/5 rounded-xl p-3 text-center border border-white/5">
+                          <div className="text-2xl font-black font-mono text-white">{heroStat1Number}</div>
+                          <div className="text-[10px] text-slate-400 mt-1">{heroStat1Label}</div>
+                        </div>
+
+                        <div className="bg-white/5 rounded-xl p-3 text-center border border-white/5">
+                          <div className="text-2xl font-black font-mono text-white">{heroStat2Number}</div>
+                          <div className="text-[10px] text-slate-400 mt-1">{heroStat2Label}</div>
+                        </div>
+                      </div>
+
+                      <div className="rounded-xl bg-blue-500/5 border border-blue-500/10 p-3 flex items-start gap-2.5">
+                        <Compass className="h-4.5 w-4.5 text-blue-400 shrink-0 mt-0.5" />
+                        <div>
+                          <div className="text-xs font-bold text-white">الوزن الأكبر لحجم الشحنة</div>
+                          <div className="text-[10px] text-slate-400 leading-normal mt-0.5">
+                            تُقاس البضائع بالثقة، شركات النقل تقيد السعر بالوزن الفعلي أو الحجمي للطرود أيهما أعلى سعة.
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Premium Interactive Portal Tabs Dashboard */}
+              <div id="shipgate-portal-tabs" dir="rtl" className="w-full space-y-6 my-8">
+                {/* MY PORTAL ("حسابي") HORIZONTALLY (بشكل عرضي) */}
+                <div className="w-full">
+                  <button
+                    type="button"
+                    id="tab-my-portal-nav-btn"
+                    onClick={() => setCurrentTab('my-portal')}
+                    className={`w-full relative overflow-hidden flex flex-col md:flex-row items-center justify-between p-6 px-8 rounded-3xl text-right transition-all duration-300 select-none cursor-pointer border-2 group transform hover:scale-[1.005] active:scale-[0.995] ${
+                      currentTab === 'my-portal'
+                        ? 'bg-gradient-to-r from-slate-900 via-indigo-950 to-indigo-900 text-white ring-4 ring-indigo-500/30 border-indigo-400 shadow-xl'
+                        : 'bg-white hover:bg-indigo-50/50 text-slate-900 border-slate-300 hover:border-indigo-400 shadow-md'
+                    }`}
+                  >
+                    {/* Subtle indigo pattern background */}
+                    <div className="absolute left-0 top-0 bottom-0 w-32 bg-indigo-500/10 rounded-r-3xl blur-2xl" />
+
+                    <div className="flex flex-col md:flex-row items-center gap-5 relative z-10 w-full md:w-auto text-center md:text-right">
+                      {/* Highlighted Account Icon badge */}
+                      <div className={`p-4 rounded-2xl transition-all duration-300 flex items-center justify-center shrink-0 border ${
+                        currentTab === 'my-portal' 
+                          ? 'bg-indigo-600 text-white border-indigo-400 shadow-md' 
+                          : 'bg-indigo-100 text-indigo-900 border-indigo-200 group-hover:bg-indigo-600 group-hover:text-white'
+                      }`}>
+                        <UserIcon className="h-7 w-7" />
+                      </div>
+                      
+                      <div className="flex flex-col">
+                        <div className="flex items-center gap-2 justify-center md:justify-start">
+                          <span className="text-base sm:text-lg font-black tracking-tight font-sans text-slate-900 dark:text-white">💼 لوحة تحكم حساب العميل</span>
+                          {user ? (
+                            <span className="text-xs font-black px-2.5 py-0.5 rounded-full bg-emerald-600 text-white border border-emerald-400 animate-bounce">
+                              متصل بالبوابة ⚡
+                            </span>
+                          ) : (
+                            <span className="text-xs font-black px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-800 border border-slate-300">
+                              بحاجة لتسجيل دخول
+                            </span>
+                          )}
+                        </div>
+                        
+                        {user ? (
+                          <p className={`text-xs sm:text-sm mt-1 leading-snug font-black ${
+                            currentTab === 'my-portal' ? 'text-indigo-100' : 'text-slate-700'
+                          }`}>
+                            مرحباً بك، <span className="text-amber-500 font-black">{user.fullName || user.email}</span> 👋 | يمكنك متابعة طلبياتك الجارية، استعراض كشف الحساب، ورصيدك الحالي: <span className="bg-emerald-600 text-white border border-emerald-400 px-2.5 py-0.5 rounded-lg font-mono font-black text-xs">{user.walletBalance || 0} ريال</span>
+                          </p>
+                        ) : (
+                          <p className={`text-xs sm:text-sm mt-1 leading-snug font-extrabold ${
+                            currentTab === 'my-portal' ? 'text-indigo-100' : 'text-slate-700'
+                          }`}>
+                            استعرض كشف طلبياتك، عروضك السابقة، إدارة عناوينك وشحناتك، وتابع تفاصيل المدفوعات والمسودات بمرونة تامة.
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    
+                    <div className="mt-4 md:mt-0 relative z-10 w-full md:w-auto">
+                      <span className={`text-xs sm:text-sm font-black px-6 py-3 rounded-2xl flex items-center justify-center gap-1.5 transition-all ${
+                        currentTab === 'my-portal' 
+                          ? 'bg-white/20 text-white shadow-inner border border-white/20' 
+                          : 'bg-[#163a6e] text-white hover:bg-[#0f2a52] shadow-sm'
+                      }`}>
+                        <span>{user ? 'اضغط لدخول حسابي' : 'تسجيل الدخول / فتح الحساب'}</span>
+                        <ChevronRight className="h-4 w-4 rotate-180" />
+                      </span>
+                    </div>
+                  </button>
+                </div>
+
+                {/* AUXILIARY INFORMATION SEGMENT (compact, beautifully padded, horizontal secondary bar) */}
+                <div className="flex flex-wrap items-center justify-center gap-2 p-2.5 bg-slate-100/90 rounded-2xl border-2 border-slate-200 text-right shadow-2xs">
+                  <button
+                    type="button"
+                    id="tab-how-it-works-nav-btn"
+                    onClick={() => setCurrentTab('how-it-works')}
+                    className={`flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-black transition-all duration-200 select-none cursor-pointer ${
+                      currentTab === 'how-it-works'
+                        ? 'bg-[#163A6E] text-white shadow-sm'
+                        : 'text-slate-800 bg-white hover:bg-slate-200 border border-slate-200'
+                    }`}
+                  >
+                    <Compass className="h-4 w-4" />
+                    <span>كيف نعمل؟</span>
+                  </button>
+
+                  <div className="h-5 w-0.5 bg-slate-300" />
+
+                  <button
+                    type="button"
+                    id="tab-about-nav-btn"
+                    onClick={() => setCurrentTab('about')}
+                    className={`flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-black transition-all duration-200 select-none cursor-pointer ${
+                      currentTab === 'about'
+                        ? 'bg-[#163A6E] text-white shadow-sm'
+                        : 'text-slate-800 bg-white hover:bg-slate-200 border border-slate-200'
+                    }`}
+                  >
+                    <Info className="h-4 w-4" />
+                    <span>شيب جيت ورؤيتها</span>
+                  </button>
+
+                  <div className="h-5 w-0.5 bg-slate-300" />
+
+                  <button
+                    type="button"
+                    id="tab-faq-nav-btn"
+                    onClick={() => setCurrentTab('faq')}
+                    className={`flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-black transition-all duration-200 select-none cursor-pointer ${
+                      currentTab === 'faq'
+                        ? 'bg-[#163A6E] text-white shadow-sm'
+                        : 'text-slate-800 bg-white hover:bg-slate-200 border border-slate-200'
+                    }`}
+                  >
+                    <HelpCircle className="h-4 w-4" />
+                    <span>الأسئلة الشائعة</span>
+                  </button>
+
+                  <div className="h-5 w-0.5 bg-slate-300" />
+
+                  <button
+                    type="button"
+                    id="tab-contact-nav-btn"
+                    onClick={() => setCurrentTab('contact')}
+                    className={`flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-black transition-all duration-200 select-none cursor-pointer ${
+                      currentTab === 'contact'
+                        ? 'bg-[#163A6E] text-white shadow-sm'
+                        : 'text-slate-800 bg-white hover:bg-slate-200 border border-slate-200'
+                    }`}
+                  >
+                    <MessageSquare className="h-4 w-4" />
+                    <span>اتصل بنا</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Interactive Quick Advice / Help Box */}
+              <div className="rounded-2xl border border-blue-50 bg-blue-50/10 p-5 flex gap-4 items-start" dir="rtl">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-500/10 text-blue-600 shrink-0">
+                  <HelpCircle className="h-5 w-5" />
+                </div>
+                <div>
+                  <h4 className="text-xs font-bold text-slate-800">كيف تؤثر أبعاد العلبة على الفاتورة النهائية؟</h4>
+                  <p className="text-xs text-slate-500 leading-relaxed mt-1">
+                    إذا قمت بشحن وسادة تزن 1 كجم ولكن في كرتونة حجمها <code className="bg-slate-100 px-1 py-0.5 rounded text-blue-600 font-mono">50x50x50</code> سم، فسيصبح وزنها الحجمي المحسوب <strong className="text-slate-800 font-mono">25 كجم</strong>! وبالتالي ستتم محاسبتك على سعر 25 كجم بدلاً من 1 كجم. احرص دائماً على تقليص الفراغات وحجم الطرود.
+                  </p>
+                </div>
+              </div>
         </motion.div>
           )}
         </AnimatePresence>
