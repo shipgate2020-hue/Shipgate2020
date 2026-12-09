@@ -602,6 +602,7 @@ export default function LocalShippingCalculator({
                           step="0.1"
                           value={b.weight === 0 ? '' : b.weight}
                           onChange={(e) => updateBox(b.id, 'weight', Math.max(0, parseFloat(e.target.value) || 0))}
+                          onWheel={(e) => (e.currentTarget as HTMLInputElement).blur()}
                           className="w-16 rounded-lg border px-1.5 py-1 text-xs font-bold font-mono text-center"
                         />
                         <input
@@ -625,6 +626,7 @@ export default function LocalShippingCalculator({
                           min="0"
                           value={b.length === 0 ? '' : b.length}
                           onChange={(e) => updateBox(b.id, 'length', Math.max(0, parseInt(e.target.value) || 0))}
+                          onWheel={(e) => (e.currentTarget as HTMLInputElement).blur()}
                           className="w-full rounded border p-1 text-xs text-center font-bold"
                           placeholder="طول"
                         />
@@ -633,6 +635,7 @@ export default function LocalShippingCalculator({
                           min="0"
                           value={b.width === 0 ? '' : b.width}
                           onChange={(e) => updateBox(b.id, 'width', Math.max(0, parseInt(e.target.value) || 0))}
+                          onWheel={(e) => (e.currentTarget as HTMLInputElement).blur()}
                           className="w-full rounded border p-1 text-xs text-center font-bold"
                           placeholder="عرض"
                         />
@@ -641,6 +644,7 @@ export default function LocalShippingCalculator({
                           min="0"
                           value={b.height === 0 ? '' : b.height}
                           onChange={(e) => updateBox(b.id, 'height', Math.max(0, parseInt(e.target.value) || 0))}
+                          onWheel={(e) => (e.currentTarget as HTMLInputElement).blur()}
                           className="w-full rounded border p-1 text-xs text-center font-bold"
                           placeholder="ارتفاع"
                         />

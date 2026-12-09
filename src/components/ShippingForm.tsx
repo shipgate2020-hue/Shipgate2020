@@ -290,6 +290,7 @@ export default function ShippingForm({ onCalculate }: ShippingFormProps) {
                       step="0.1"
                       value={b.weight === 0 ? '' : b.weight}
                       onChange={(e) => updateBox(b.id, 'weight', Math.max(0, parseFloat(e.target.value) || 0))}
+                      onWheel={(e) => (e.currentTarget as HTMLInputElement).blur()}
                       className="w-22 rounded-lg border-2 border-slate-300 bg-white px-2.5 py-1.5 text-xs font-black font-mono text-slate-900 text-center focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 shadow-2xs"
                       placeholder="0"
                     />
@@ -322,6 +323,7 @@ export default function ShippingForm({ onCalculate }: ShippingFormProps) {
                         max="300"
                         value={b.length === 0 ? '' : b.length}
                         onChange={(e) => updateBox(b.id, 'length', Math.max(0, parseInt(e.target.value) || 0))}
+                        onWheel={(e) => (e.currentTarget as HTMLInputElement).blur()}
                         className="w-full rounded-lg border-2 border-slate-300 bg-white p-2 text-xs font-black font-mono text-center text-slate-900 focus:outline-none focus:border-indigo-600 focus:ring-2 focus:ring-indigo-500/20 shadow-2xs"
                         placeholder="طول"
                         title="الطول"
@@ -337,6 +339,7 @@ export default function ShippingForm({ onCalculate }: ShippingFormProps) {
                         max="300"
                         value={b.width === 0 ? '' : b.width}
                         onChange={(e) => updateBox(b.id, 'width', Math.max(0, parseInt(e.target.value) || 0))}
+                        onWheel={(e) => (e.currentTarget as HTMLInputElement).blur()}
                         className="w-full rounded-lg border-2 border-slate-300 bg-white p-2 text-xs font-black font-mono text-center text-slate-900 focus:outline-none focus:border-indigo-600 focus:ring-2 focus:ring-indigo-500/20 shadow-2xs"
                         placeholder="عرض"
                         title="العرض"
@@ -352,6 +355,7 @@ export default function ShippingForm({ onCalculate }: ShippingFormProps) {
                         max="300"
                         value={b.height === 0 ? '' : b.height}
                         onChange={(e) => updateBox(b.id, 'height', Math.max(0, parseInt(e.target.value) || 0))}
+                        onWheel={(e) => (e.currentTarget as HTMLInputElement).blur()}
                         className="w-full rounded-lg border-2 border-slate-300 bg-white p-2 text-xs font-black font-mono text-center text-slate-900 focus:outline-none focus:border-indigo-600 focus:ring-2 focus:ring-indigo-500/20 shadow-2xs"
                         placeholder="ارتفاع"
                         title="الارتفاع"
