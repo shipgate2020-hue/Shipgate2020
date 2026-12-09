@@ -7,9 +7,20 @@ import { LanguageProvider } from './context/LanguageContext';
 // PWA Service Worker Registration
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js')
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let refreshing = false;
+
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (hadController && !refreshing) {
+        refreshing = true;
+        window.location.reload();
+      }
+    });
+
+    navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
       .then((reg) => {
         console.log('[PWA] Service Worker registered with scope:', reg.scope);
+        reg.update().catch(() => {});
       })
       .catch((err) => {
         console.error('[PWA] Service Worker registration failed:', err);
