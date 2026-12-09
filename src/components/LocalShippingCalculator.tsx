@@ -441,9 +441,9 @@ export default function LocalShippingCalculator({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-5 items-start">
+      <div className="grid w-full grid-cols-1 gap-8 lg:grid-cols-5 items-start">
         {/* Left column: Cities input & carton sizes (3 columns width) */}
-        <form onSubmit={handleQueryLocalRates} className="col-span-1 lg:col-span-3 space-y-6">
+        <form onSubmit={handleQueryLocalRates} className="col-span-1 lg:col-span-3 w-full space-y-6">
           <div className="rounded-2xl border border-slate-100 bg-white p-6 shadow-xs space-y-6">
             <h3 className="text-base font-black text-slate-800 flex items-center gap-2 pb-3 border-b border-slate-50">
               <span className="text-xl">📍</span>
@@ -707,7 +707,7 @@ export default function LocalShippingCalculator({
         </form>
 
         {/* Right column: live prices & quote selections (2 columns width) */}
-        <div className="col-span-1 lg:col-span-2 space-y-6">
+        <div className="col-span-1 lg:col-span-2 w-full space-y-6">
           <div className="rounded-2xl border border-slate-100 bg-[#0F172A] text-slate-200 p-6 shadow-sm space-y-4">
             <h4 className="text-xs font-black text-emerald-400 uppercase tracking-widest font-sans flex items-center gap-1.5">
               <span>⚡</span>

@@ -132,7 +132,7 @@ export default function ShippingForm({ onCalculate }: ShippingFormProps) {
   };
 
   return (
-    <div className="rounded-3xl border-2 border-slate-200 bg-white p-6 md:p-7 shadow-md border-t-4 border-t-[#163A6E] text-right font-sans">
+    <div className="w-full rounded-3xl border-2 border-slate-200 bg-white p-6 md:p-7 shadow-md border-t-4 border-t-[#163A6E] text-right font-sans">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6 pb-4 border-b-2 border-slate-100">
         <h3 className="text-lg font-black text-slate-900 flex items-center gap-2.5">
           <div className="p-2 rounded-xl bg-blue-100 text-[#163A6E] border border-blue-200 shrink-0">

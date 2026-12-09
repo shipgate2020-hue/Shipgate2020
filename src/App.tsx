@@ -2371,7 +2371,7 @@ export default function App() {
         isFirestoreQuotaExceeded={isFirestoreQuotaExceeded}
       />
 
-      <main className="mx-auto max-w-7xl px-4 pt-8 sm:px-6 lg:px-8">
+      <main className="mx-auto w-full max-w-7xl px-4 pt-8 sm:px-6 lg:px-8">
         <AnimatePresence mode="wait">
           {showAdminPanel && user?.isAdmin ? (
             /* ================= ADMIN CMS DASHBOARD MODE ================= */
@@ -2588,7 +2588,7 @@ export default function App() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -15 }}
               transition={{ duration: 0.3 }}
-              className="space-y-8"
+              className="w-full space-y-8"
             >
               {/* Promotional Brochures Carousel & Ad Banner Card at the very top of Customer View */}
               {promoBannerActive && (
@@ -2712,7 +2712,7 @@ export default function App() {
               <div
                 id="compact-shipping-mode-switcher"
                 dir="rtl"
-                className="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-white border-2 border-slate-200 shadow-sm w-full lg:max-w-2xl -mb-4"
+                className="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-white border-2 border-slate-200 shadow-sm w-full max-w-2xl mx-auto -mb-4"
               >
                 <button
                   type="button"
@@ -2750,20 +2750,20 @@ export default function App() {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -15 }}
                   transition={{ duration: 0.3 }}
-                  className="space-y-8 w-full flex flex-col"
+                  className="space-y-8 w-full"
                 >
               {/* Main Interactive Calculation Columns Grid */}
-              <div className="grid grid-cols-1 gap-8 lg:grid-cols-5 items-start">
+              <div className="grid w-full grid-cols-1 gap-6 lg:gap-8 lg:grid-cols-5 items-start">
                 {/* Inputs area Left-side (3 columns width) */}
-                <div className="col-span-1 lg:col-span-3 space-y-6">
+                <div className="col-span-1 lg:col-span-3 w-full space-y-6">
                   {/* Dynamic Arabic Calculator Form inputs */}
                   <ShippingForm onCalculate={setEstimate} />
                 </div>
 
                 {/* Outputs Live Calculation side (2 columns weight) */}
-                <div className="col-span-1 lg:col-span-2 rounded-2xl border border-slate-100 bg-slate-50/50 p-1">
+                <div className="col-span-1 lg:col-span-2 w-full rounded-2xl border border-slate-100 bg-slate-50/50 p-1">
                   {/* Visual design representation of the box dimensions */}
-                  <div id="shipgate-package-preview-wrapper" className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm mb-4" dir="rtl">
+                  <div id="shipgate-package-preview-wrapper" className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm" dir="rtl">
                     <div className="flex justify-between items-center mb-3">
                       <h4 id="shipgate-package-title" className="text-xs font-bold text-slate-700">مخطط أبعاد الطرد الحالي</h4>
                       <span className="text-[10px] font-mono text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full font-bold">
@@ -3097,7 +3097,7 @@ export default function App() {
               </div>
 
               {/* Dynamic Comparison Results Card (under the main grid with full width) */}
-              <div className="mt-6 p-6 bg-white rounded-3xl border border-slate-150 shadow-xs">
+              <div className="mt-6 w-full p-4 sm:p-6 lg:p-8 bg-white rounded-3xl border border-slate-200 shadow-xs">
                 <RateCalculator
                   fromCountry={estimate.fromCountry}
                   toCountry={estimate.toCountry}

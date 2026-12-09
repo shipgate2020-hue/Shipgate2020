@@ -499,21 +499,21 @@ export default function RateCalculator({
 
   if (hasZeroDimension) {
     return (
-      <div className="space-y-6" dir="rtl">
+      <div className="w-full space-y-6" dir="rtl">
         {/* Title with live notification indicator */}
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="text-xl font-bold text-slate-800">العروض المتاحة لشركات الشحن</h2>
             <p className="text-xs text-slate-400 mt-0.5">أسعار فورية لشركات الشحن المعتمدة حسب الوزن المقارن</p>
           </div>
           
-          <div className="flex items-center gap-1.5 rounded-lg bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 font-sans border border-emerald-100">
+          <div className="flex items-center gap-1.5 rounded-lg bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 font-sans border border-emerald-100 self-start sm:self-auto shrink-0">
             <Sparkles className="h-3 w-3 animate-pulse" />
             <span>مزامنة مباشرة مع الإدارة</span>
           </div>
         </div>
 
-        <div className="border border-dashed border-slate-200 bg-slate-50/55 rounded-2xl py-12 px-6 text-center text-slate-400 font-bold space-y-3">
+        <div className="w-full border border-dashed border-slate-200 bg-slate-50/55 rounded-2xl py-12 px-6 text-center text-slate-400 font-bold space-y-3">
           <Truck className="h-10 w-10 mx-auto text-blue-600 animate-bounce" />
           <h4 className="text-sm font-extrabold text-slate-700">بانتظار إدخال أبعاد ومقاسات الكرتون الصحيحة</h4>
           <p className="text-[11px] text-slate-400 max-w-md mx-auto leading-normal font-medium">
@@ -525,15 +525,15 @@ export default function RateCalculator({
   }
 
   return (
-    <div className="space-y-6" dir="rtl">
+    <div className="w-full space-y-6" dir="rtl">
       {/* Title with live notification indicator */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-2xl font-black text-slate-900 tracking-tight">العروض المتاحة لشركات الشحن</h2>
           <p className="text-xs font-bold text-slate-600 mt-0.5">أسعار فورية لشركات الشحن المعتمدة حسب الوزن المقارن والمسار</p>
         </div>
         
-        <div className="flex items-center gap-1.5 rounded-xl bg-emerald-100 px-3 py-1.5 text-xs font-black text-emerald-900 font-sans border-2 border-emerald-300 shadow-2xs">
+        <div className="flex items-center gap-1.5 rounded-xl bg-emerald-100 px-3 py-1.5 text-xs font-black text-emerald-900 font-sans border-2 border-emerald-300 shadow-2xs self-start sm:self-auto shrink-0">
           <Sparkles className="h-3.5 w-3.5 animate-pulse text-emerald-700" />
           <span>مزامنة مباشرة مع الإدارة</span>
         </div>
@@ -579,7 +579,7 @@ export default function RateCalculator({
       )}
 
       {/* Pricing Cards List loop */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div className="grid w-full grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
         {displayCarriersArr.length > 0 ? (
           displayCarriersArr.map((carrier) => {
             const s = carrier.stats;
@@ -591,7 +591,7 @@ export default function RateCalculator({
                 animate={{ opacity: 1, y: 0 }}
                 whileHover={{ y: -4 }}
                 transition={{ type: "spring", stiffness: 300, damping: 25 }}
-                className="relative flex flex-col justify-between overflow-hidden rounded-xl border border-slate-200 bg-white p-6 shadow-sm hover:shadow-md duration-300"
+                className="relative w-full h-full flex flex-col justify-between overflow-hidden rounded-xl border border-slate-200 bg-white p-6 shadow-sm hover:shadow-md duration-300"
               >
               {/* Card Tag decoration indicator */}
               {carrier.isOtoRate ? (
@@ -614,7 +614,7 @@ export default function RateCalculator({
               <div className="space-y-4 pt-4">
                 <div className="flex items-center gap-3">
                     <div
-                      className={`flex h-10 w-10 items-center justify-center rounded-lg text-white font-semibold text-lg ${carrier.color && !carrier.color.startsWith('#') ? carrier.color : 'bg-slate-900'}`}
+                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-white font-semibold text-lg ${carrier.color && !carrier.color.startsWith('#') ? carrier.color : 'bg-slate-900'}`}
                       style={carrier.color && carrier.color.startsWith('#') ? { backgroundColor: carrier.color } : {}}
                     >
                       {carrier.isOtoRate && carrier.originalOtoDetail?.logo ? (
@@ -623,7 +623,7 @@ export default function RateCalculator({
                         carrier.logoChar
                       )}
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <h3 className="text-sm font-semibold text-slate-900">{carrier.name}</h3>
                       <p className="text-xs text-slate-500 leading-tight mt-0.5">{carrier.subtitle}</p>
                     </div>
@@ -698,7 +698,7 @@ export default function RateCalculator({
         </>
 
       {/* Bottom CTA to secure estimate */}
-      <div className="rounded-3xl bg-slate-950 text-white p-6 mt-6 flex flex-col md:flex-row md:items-center justify-between gap-5 shadow-xl border-2 border-slate-800">
+      <div className="w-full rounded-3xl bg-slate-950 text-white p-6 mt-6 flex flex-col md:flex-row md:items-center justify-between gap-5 shadow-xl border-2 border-slate-800">
         <div>
           <h4 className="text-base font-black flex items-center gap-2 leading-none text-white">
             <Receipt className="h-5 w-5 text-emerald-400" />
