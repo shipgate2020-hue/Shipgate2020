@@ -589,220 +589,83 @@ export default function RateCalculator({
                 key={carrier.id}
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                whileHover={{ y: -4, scale: 1.015 }}
+                whileHover={{ y: -4 }}
                 transition={{ type: "spring", stiffness: 300, damping: 25 }}
-                className="relative flex flex-col justify-between overflow-hidden rounded-3xl border-2 border-slate-300/90 bg-white p-6 shadow-md hover:shadow-xl hover:border-[#163A6E] duration-300"
+                className="relative flex flex-col justify-between overflow-hidden rounded-xl border border-slate-200 bg-white p-6 shadow-sm hover:shadow-md duration-300"
               >
               {/* Card Tag decoration indicator */}
               {carrier.isOtoRate ? (
-                <div className="absolute top-0 left-0 bg-rose-700 text-white text-[10px] font-black px-3 py-1 rounded-br-xl flex items-center gap-1 shadow-2xs">
-                  <Sparkles className="h-3 w-3 animate-pulse" />
+                <div className="absolute top-0 right-0 bg-slate-900 text-white text-[10px] font-medium px-3 py-1 rounded-bl-xl flex items-center gap-1 shadow-sm">
+                  <Sparkles className="h-3 w-3" />
                   <span>بوابة الشحن الموحدة</span>
                 </div>
               ) : s.matchedByZone ? (
-                <div className="absolute top-0 left-0 bg-[#163A6E] text-white text-[10px] font-black px-3 py-1 rounded-br-xl flex items-center gap-1 shadow-2xs">
-                  <Compass className="h-3 w-3 text-blue-200" />
-                  <span>تسعير زونات {s.fromZone} ⇄ {s.toZone}</span>
+                <div className="absolute top-0 right-0 bg-indigo-50 text-indigo-900 text-[10px] font-medium px-3 py-1 rounded-bl-xl flex items-center gap-1 shadow-sm border-l border-b border-indigo-100">
+                  <Compass className="h-3 w-3" />
+                  <span>زونات {s.fromZone} ⇄ {s.toZone}</span>
                 </div>
               ) : s.isFallback ? (
-                <div className="absolute top-0 left-0 bg-slate-700 text-white text-[10px] font-black px-3 py-1 rounded-br-xl shadow-2xs">
-                  تسعير افتراضي عالمي
+                <div className="absolute top-0 right-0 bg-slate-100 text-slate-700 text-[10px] font-medium px-3 py-1 rounded-bl-xl shadow-sm border-l border-b border-slate-200">
+                  تسعير عالمي
                 </div>
               ) : null}
 
               {/* Top part header & carrier */}
-              <div className="space-y-4 pt-2">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
+              <div className="space-y-4 pt-4">
+                <div className="flex items-center gap-3">
                     <div
-                      className={`flex h-12 w-12 items-center justify-center rounded-2xl text-white font-black text-xl shadow-md border border-white/20 ${carrier.color && !carrier.color.startsWith('#') ? carrier.color : 'bg-[#163A6E]'}`}
+                      className={`flex h-10 w-10 items-center justify-center rounded-lg text-white font-semibold text-lg ${carrier.color && !carrier.color.startsWith('#') ? carrier.color : 'bg-slate-900'}`}
                       style={carrier.color && carrier.color.startsWith('#') ? { backgroundColor: carrier.color } : {}}
                     >
                       {carrier.isOtoRate && carrier.originalOtoDetail?.logo ? (
-                        <img src={carrier.originalOtoDetail.logo} alt={carrier.name} className="h-8 w-8 object-contain" referrerPolicy="no-referrer" />
+                        <img src={carrier.originalOtoDetail.logo} alt={carrier.name} className="h-6 w-6 object-contain" referrerPolicy="no-referrer" />
                       ) : (
                         carrier.logoChar
                       )}
                     </div>
                     <div>
-                      <h3 className="text-base font-black text-slate-900">{carrier.name}</h3>
-                      <p className="text-xs font-bold text-slate-600 leading-tight mt-0.5">{carrier.subtitle}</p>
+                      <h3 className="text-sm font-semibold text-slate-900">{carrier.name}</h3>
+                      <p className="text-xs text-slate-500 leading-tight mt-0.5">{carrier.subtitle}</p>
                     </div>
-                  </div>
                 </div>
 
                 {/* Duration Day limit */}
-                <div className="flex items-center justify-between gap-1.5 rounded-xl bg-slate-100/90 p-2.5 text-xs text-slate-800 border border-slate-200 font-extrabold">
-                  <div className="flex items-center gap-1.5">
-                    <Clock className="h-4 w-4 text-[#163A6E]" />
-                    <span>مدة التوصيل التقريبية:</span>
-                  </div>
-                  <span className="font-black text-slate-900 bg-white px-2 py-0.5 rounded-lg border border-slate-300">{s.days}</span>
+                <div className="flex items-center justify-between text-xs text-slate-600 font-medium">
+                    <div className="flex items-center gap-1.5">
+                        <Clock className="h-4 w-4 text-slate-400" />
+                        <span>مدة التوصيل التقريبية:</span>
+                    </div>
+                    <span className="font-semibold text-slate-900">{s.days}</span>
                 </div>
 
-                {/* Cost Slabs Breakdown */}
-                <div className="border-t-2 border-b-2 border-slate-200/80 py-3.5 my-1 space-y-2">
-                  {carrier.isOtoRate ? (
-                    <>
-                      <div className="flex items-center justify-between text-xs bg-rose-50 p-2 rounded-xl border border-rose-200">
-                        <span className="text-rose-900 font-black text-xs">بوابة الشحن المباشرة (مسؤول)</span>
-                        <span className="font-mono font-black text-rose-950 bg-white border border-rose-300 px-2 py-0.5 rounded-md text-[10px]">مزامنة حية</span>
-                      </div>
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="text-slate-600 font-bold">التكلفة الأصلية للشركة</span>
-                        <span className="font-black text-slate-900 font-mono">
-                          {Number(carrier.originalOtoDetail?.originalPrice || carrier.originalOtoDetail?.price || 0).toFixed(2)} ر.س
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between text-xs text-emerald-900 font-black">
-                        <span>هامش ربح إضافي للبوابة</span>
-                        <span className="font-mono">
-                          +{Number(carrier.originalOtoDetail?.markupAmount || 0).toFixed(2)} ر.س
-                        </span>
-                      </div>
-                    </>
-                  ) : user?.isAdmin && !hideWholesaleCost ? (
-                    s.matchedByZone ? (
-                      <>
-                        <div className="flex items-center justify-between text-xs bg-indigo-50 p-2 rounded-xl border border-indigo-200">
-                          <span className="text-indigo-950 font-black">بوابة تسعير الزونات المباشرة (مسؤول)</span>
-                          <span className="font-mono font-black text-indigo-950 bg-white border border-indigo-300 px-2 py-0.5 rounded-md text-[10px]">نشط</span>
-                        </div>
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="text-slate-600 font-bold">وزن الشريحة المطبق</span>
-                          <span className="font-black text-slate-900 font-mono">حتى {s.weightLimitMatched} كجم</span>
-                        </div>
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="text-slate-600 font-bold">سعر الشريحة المعتمد</span>
-                          <span className="font-black text-slate-900 font-mono">{s.basePrice} ر.س</span>
-                        </div>
-                        {s.isProRated && s.surcharge > 0 && (
-                          <div className="flex items-center justify-between text-xs bg-amber-50 p-2 rounded-xl border border-amber-200">
-                            <span className="text-amber-950 font-black text-xs">وزن زائد مضاف ({s.pricePerKg} ر.س / كجم)</span>
-                            <span className="font-mono font-black text-amber-950">+{s.surcharge} ر.س</span>
-                          </div>
-                        )}
-                        {carrier.hazardSurcharge > 0 && (
-                          <div className="flex items-center justify-between text-xs bg-amber-100 text-amber-950 p-2 rounded-xl font-black border border-amber-300">
-                            <span>رسوم بدل خطر:</span>
-                            <span className="font-mono font-black text-amber-950">+{carrier.hazardSurcharge} ر.س</span>
-                          </div>
-                        )}
-                        {carrier.isOversized && carrier.appliedOversizeSurcharge > 0 && (
-                          <div className="flex items-center justify-between text-xs bg-orange-100 text-orange-950 p-2 rounded-xl font-black border border-orange-300">
-                            <span>⚠️ رسوم أبعاد زائدة (&gt; {carrier.oversizeThreshold} سم):</span>
-                            <span className="font-mono font-black text-orange-950">+{carrier.appliedOversizeSurcharge} ر.س</span>
-                          </div>
-                        )}
-                      </>
-                    ) : (
-                      <>
-                        <div className="flex items-center justify-between text-xs bg-slate-100 p-2 rounded-xl border border-slate-200">
-                          <span className="text-slate-900 font-black">تسعير عالمي افتراضي (مسؤول)</span>
-                        </div>
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="text-slate-600 font-bold">التكلفة الأساسية (لأول 1 كجم)</span>
-                          <span className="font-black text-slate-900 font-mono">{s.basePrice} ر.س</span>
-                        </div>
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="text-slate-600 font-bold">سعر الوزن الإضافي</span>
-                          <span className="font-mono font-black text-slate-900">{s.pricePerKg} ر.س / كجم</span>
-                        </div>
-                        {ratedWeight > 1 && (
-                          <div className="flex items-center justify-between text-xs bg-slate-100 p-2 rounded-xl border border-slate-200">
-                            <span className="text-slate-700 font-bold">إضافة وزن زائد (+{(ratedWeight - 1).toFixed(2)} كجم)</span>
-                            <span className="font-mono font-black text-slate-900">+{s.surcharge.toFixed(2)} ر.س</span>
-                          </div>
-                        )}
-                        {carrier.hazardSurcharge > 0 && (
-                          <div className="flex items-center justify-between text-xs bg-amber-100 text-amber-950 p-2 rounded-xl font-black border border-amber-300">
-                            <span>رسوم بدل خطر:</span>
-                            <span className="font-mono font-black text-amber-950">+{carrier.hazardSurcharge} ر.س</span>
-                          </div>
-                        )}
-                        {carrier.isOversized && carrier.appliedOversizeSurcharge > 0 && (
-                          <div className="flex items-center justify-between text-xs bg-orange-100 text-orange-950 p-2 rounded-xl font-black border border-orange-300">
-                            <span>⚠️ رسوم أبعاد زائدة (&gt; {carrier.oversizeThreshold} سم):</span>
-                            <span className="font-mono font-black text-orange-950">+{carrier.appliedOversizeSurcharge} ر.س</span>
-                          </div>
-                        )}
-                      </>
-                    )
-                  ) : (
-                    // Customer Friendly display - hides carrier base prices completely
-                    <>
-                      <div className="flex items-center justify-between text-xs bg-blue-50 p-2 rounded-xl border border-blue-200">
-                        <span className="text-[#163A6E] font-black">تفاصيل الشحن والمسار الموثق</span>
-                        <span className="font-sans font-black text-emerald-900 bg-emerald-100 border border-emerald-300 px-2 py-0.5 rounded-md text-[10px]">حجمي معتمد</span>
-                      </div>
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="text-slate-600 font-bold">الوزن المحتسب النهائي</span>
-                        <span className="font-black text-[#163A6E] font-sans text-sm bg-blue-50/80 px-2 py-0.5 rounded-lg border border-blue-200">{ratedWeight} كجم معتمد</span>
-                      </div>
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="text-slate-600 font-bold">ميزة تسعير الوجهة</span>
-                        <span className="text-slate-900 font-extrabold font-sans">مسار مباشر ⇄ شامل الدعم والخدمة</span>
-                      </div>
-                      {carrier.hazardSurcharge > 0 && (
-                        <div className="flex items-center justify-between text-xs bg-amber-100 text-amber-950 p-2 rounded-xl border border-amber-300 font-sans font-black">
-                          <span className="flex items-center gap-1">⚠️ رسوم بدل خطر:</span>
-                          <span className="font-mono text-amber-950 font-black flex items-center shrink-0">+{carrier.hazardSurcharge} ر.س</span>
-                        </div>
-                      )}
-                      {carrier.isOversized && carrier.appliedOversizeSurcharge > 0 && (
-                        <div className="flex items-center justify-between text-xs bg-orange-100 text-orange-950 p-2 rounded-xl border border-orange-300 font-sans font-black">
-                          <span className="flex items-center gap-1">⚠️ رسوم أبعاد زائدة (&gt; {carrier.oversizeThreshold} سم):</span>
-                          <span className="font-mono text-orange-950 font-black flex items-center shrink-0">+{carrier.appliedOversizeSurcharge} ر.س</span>
-                        </div>
-                      )}
-                    </>
+                {/* Cost Breakdown - simplified */}
+                <div className="border-t border-slate-100 py-3 my-1 space-y-2 text-xs text-slate-600">
+                  <div className="flex items-center justify-between">
+                    <span>الوزن المحتسب:</span>
+                    <span className="font-medium text-slate-900">{ratedWeight} كجم</span>
+                  </div>
+                  {carrier.hazardSurcharge > 0 && (
+                    <div className="flex items-center justify-between">
+                      <span>رسوم خطر:</span>
+                      <span className="font-medium text-slate-900">+{carrier.hazardSurcharge} ر.س</span>
+                    </div>
                   )}
-
-                  {/* Carton-by-carton list & 10% discount breakdown */}
-                  {!carrier.isOtoRate && user?.isAdmin && !hideWholesaleCost && carrier.individualPackagePrices && carrier.individualPackagePrices.length > 1 && (
-                    <div className="mt-3 pt-3 border-t border-slate-200 space-y-1.5 text-xs font-sans bg-slate-100/80 p-2.5 rounded-xl border border-slate-200">
-                      <div className="text-slate-900 font-black flex items-center justify-between gap-1 mb-1.5 bg-white border border-slate-300 px-2.5 py-1 rounded-lg">
-                        <span>📦 تفاصيل حساب الكراتين على حدة:</span>
-                        {user?.isAdmin && !hideWholesaleCost && (
-                          <span className="text-[10px] bg-red-100 border border-red-300 text-red-900 px-2 py-0.5 rounded-md font-black select-none">خصم الكرتون الإضافي (10%)</span>
-                        )}
-                      </div>
-                      {carrier.individualPackagePrices.map((p, pIdx) => (
-                        <div key={p.id || pIdx} className="flex items-center justify-between font-black text-slate-800 px-1">
-                          <span>الكرتون {pIdx + 1} ({p.ratedWeight} كجم):</span>
-                          <div className="flex items-center gap-1.5">
-                            {p.discountApplied && user?.isAdmin && !hideWholesaleCost ? (
-                              <>
-                                <span className="text-xs text-slate-500 line-through font-mono font-bold">
-                                  {p.originalPrice} ر.س
-                                </span>
-                                <span className="text-[10px] bg-red-600 text-white px-2 py-0.5 rounded-md font-sans font-black select-none">
-                                  خصم مطبق
-                                </span>
-                                <span className="font-black text-[#163A6E] font-mono text-sm">
-                                  {p.discountedPrice} ر.س
-                                </span>
-                              </>
-                            ) : (
-                              <span className="font-black text-[#163A6E] font-mono text-sm">
-                                {p.discountedPrice} ر.س
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      ))}
+                  {carrier.isOversized && carrier.appliedOversizeSurcharge > 0 && (
+                    <div className="flex items-center justify-between">
+                      <span>رسوم أبعاد زائدة:</span>
+                      <span className="font-medium text-slate-900">+{carrier.appliedOversizeSurcharge} ر.س</span>
                     </div>
                   )}
                 </div>
               </div>
 
               {/* Bottom part Price value and action */}
-              <div className="mt-4 pt-3 border-t-2 border-slate-200/80 space-y-3">
-                <div className="flex items-center justify-between bg-blue-50/80 p-2.5 rounded-2xl border border-blue-200">
-                  <span className="text-xs font-black text-slate-800">التكلفة الإجمالية:</span>
+              <div className="mt-4 pt-4 border-t border-slate-100 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-medium text-slate-600">الإجمالي:</span>
                   <div className="text-left font-sans flex items-baseline gap-1">
-                    <span className="text-3xl font-black text-[#163A6E] tracking-tight font-mono">{s.finalPrice}</span>
-                    <span className="text-xs text-[#163A6E] font-black">ريال</span>
+                    <span className="text-xl font-bold text-slate-900 tracking-tight">{s.finalPrice}</span>
+                    <span className="text-xs text-slate-500 font-medium">ريال</span>
                   </div>
                 </div>
 
@@ -811,14 +674,14 @@ export default function RateCalculator({
                     id={`order-${carrier.id}-btn`}
                     type="button"
                     onClick={() => onCheckoutInitiated && onCheckoutInitiated(carrier.isOtoRate ? `oto-${carrier.originalOtoDetail?.carrier_code}` : carrier.id, s.finalPrice)}
-                    className="w-full rounded-2xl bg-[#163A6E] hover:bg-[#0f2a52] active:bg-[#081a36] text-white font-black py-3 text-xs transition-all duration-200 flex items-center justify-center gap-2 shadow-md border border-blue-900 cursor-pointer"
+                    className="w-full rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white font-medium py-2.5 text-xs transition-colors duration-200 flex items-center justify-center gap-2"
                   >
-                    <Receipt className="h-4 w-4 text-blue-200 shrink-0" />
-                    <span>طلب شحن فوري وبوليصة</span>
+                    <Receipt className="h-4 w-4" />
+                    <span>طلب شحن</span>
                   </button>
                 ) : (
-                  <div className="rounded-xl bg-amber-50 border-2 border-amber-300 p-2.5 text-center">
-                    <p className="text-xs text-amber-950 font-black leading-tight">سجل دخولك لحجز وإصدار البوليصة فورياً للحوالة</p>
+                  <div className="rounded-lg bg-slate-100 p-2.5 text-center text-xs text-slate-600 font-medium">
+                    سجل دخولك للحجز
                   </div>
                 )}
               </div>

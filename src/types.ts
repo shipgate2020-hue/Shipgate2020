@@ -202,4 +202,37 @@ export interface SavedUserRecord {
   walletBalance?: number;
 }
 
+export interface USPurchaseItem {
+  id: string;
+  productUrl: string;
+  productName?: string;
+  quantity: number;
+  notes?: string;
+}
 
+export interface USPurchaseRequest {
+  id: string;
+  userEmail: string;
+  customerName: string;
+  customerPhone: string;
+  productUrl: string;
+  productTitle?: string;
+  quantity: number;
+  customerNotes: string;
+  items?: USPurchaseItem[];
+  status: 'pending_quote' | 'quoted' | 'approved' | 'purchased' | 'shipped' | 'completed' | 'cancelled';
+  adminProductDetails?: string;
+  productCost?: number;
+  shippingCost?: number;
+  totalCost?: number;
+  usdPrice?: number;
+  exchangeRate?: number;
+  estimatedDelivery?: string;
+  adminNotes?: string;
+  quotedAt?: string;
+  customerPaymentMethod?: 'bank' | 'wallet' | 'whatsapp';
+  customerPaymentReceipt?: string;
+  trackingNumber?: string;
+  createdAt: string;
+  updatedAt?: string;
+}

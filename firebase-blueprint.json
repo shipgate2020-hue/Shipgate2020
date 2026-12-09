@@ -41,7 +41,8 @@
         "shipgate_footer_col3_desc": { "type": "string" },
         "shipgate_footer_col3_contact": { "type": "string" },
         "shipgate_footer_copyright": { "type": "string" },
-        "shipgate_google_analytics_id": { "type": "string" }
+        "shipgate_google_analytics_id": { "type": "string" },
+        "shipgate_us_purchase_requests": { "type": "array" }
       }
     }
   },
