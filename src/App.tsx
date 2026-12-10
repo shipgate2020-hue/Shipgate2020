@@ -1143,7 +1143,13 @@ export default function App() {
                             subConfig?.name || 
                             carrierCode.toUpperCase();
 
-        const logoUrl = item.logo || 
+        const matchedGlobalCarrier = carriers.find(
+          (c) => c.id.toLowerCase() === carrierCode.toLowerCase() || carrierCode.toLowerCase().includes(c.id.toLowerCase())
+        );
+        const customLogoUrl = subConfig?.logoUrl || matchedGlobalCarrier?.logoUrl;
+
+        const logoUrl = customLogoUrl ||
+                        item.logo || 
                         (item.carrier && item.carrier.logo) || 
                         `https://www.tryoto.com/wp-content/uploads/2021/04/${carrierCode.toLowerCase()}.png`;
 
@@ -1162,6 +1168,7 @@ export default function App() {
           expected_delivery: deliveryDaysText,
           days: deliveryDaysText,
           logo: logoUrl,
+          logoUrl: customLogoUrl,
           originalPrice: originalPrice,
           markupAmount: markup,
           heavyWeightSurcharge: heavyWeightSurcharge,

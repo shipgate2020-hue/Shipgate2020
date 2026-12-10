@@ -210,6 +210,7 @@ export default function LocalShippingCalculator({
           carrier_name: c.name,
           name: c.name,
           logoChar: c.logoChar || c.name.substring(0, 1).toUpperCase(),
+          logoUrl: c.logoUrl,
           color: c.color || '#10b981',
           price: finalPrice,
           delivery_fee: finalPrice,
@@ -343,6 +344,11 @@ export default function LocalShippingCalculator({
 
               const finalPrice = Math.round((markupPrice + subHeavySurcharge) * 105) / 105;
               
+              const matchedGlobal = carriers.find(
+                (c) => c.id.toLowerCase() === cCode || cCode.includes(c.id.toLowerCase())
+              );
+              const customLogoUrl = subConfig?.logoUrl || matchedGlobal?.logoUrl;
+
               return {
                 ...r,
                 id: `oto-${r.carrier_code}`,
@@ -353,7 +359,8 @@ export default function LocalShippingCalculator({
                 profitValue: subConfig ? subConfig.markupValue : (otoMarkupValue !== undefined ? otoMarkupValue : profitMargin),
                 price: finalPrice,
                 delivery_fee: finalPrice,
-                customEstimatedDays: subConfig?.estimatedDays
+                customEstimatedDays: subConfig?.estimatedDays,
+                logoUrl: customLogoUrl
               };
             });
           } else {
@@ -794,6 +801,17 @@ export default function LocalShippingCalculator({
                       cName = 'فاستلو (Fastlo)';
                     }
 
+                    const matchedCarrierObj = carriers.find(
+                      (c) => c.id.toLowerCase() === cCode || cCode.includes(c.id.toLowerCase())
+                    );
+                    const otoSubMatch = carriers
+                      .find((c) => c.id === 'oto')
+                      ?.otoSubCarriersConfig?.find((sc) => cCode.includes(sc.id.toLowerCase()));
+                    const resolvedLogoUrl = rate.logoUrl || otoSubMatch?.logoUrl || matchedCarrierObj?.logoUrl;
+                    if (matchedCarrierObj?.logoChar) {
+                      logoChar = matchedCarrierObj.logoChar;
+                    }
+
                     const displayPrice = rate.price || rate.delivery_fee;
                     const deliveryDays = rate.customEstimatedDays || rate.expected_delivery || rate.days || '2-4 أيام عمل';
 
@@ -810,9 +828,20 @@ export default function LocalShippingCalculator({
 
                         <div className="flex justify-between items-center gap-3">
                           <div className="flex items-center gap-2.5">
-                            <span className={`h-9 w-9 rounded-lg ${bgLogo} text-white font-sans font-black flex items-center justify-center text-sm shadow-sm select-none`}>
-                              {logoChar}
-                            </span>
+                            {resolvedLogoUrl ? (
+                              <span className="h-9 w-9 rounded-lg bg-white border border-slate-700 overflow-hidden flex items-center justify-center shadow-sm shrink-0">
+                                <img
+                                  src={resolvedLogoUrl}
+                                  alt={cName}
+                                  className="h-full w-full object-contain p-1"
+                                  referrerPolicy="no-referrer"
+                                />
+                              </span>
+                            ) : (
+                              <span className={`h-9 w-9 rounded-lg ${bgLogo} text-white font-sans font-black flex items-center justify-center text-sm shadow-sm select-none shrink-0`}>
+                                {logoChar}
+                              </span>
+                            )}
                             <div>
                               <h5 className="text-xs font-black text-white">{cName}</h5>
                               <p className="text-[10px] text-slate-450 flex items-center gap-1.5 mt-0.5">
@@ -833,9 +862,6 @@ export default function LocalShippingCalculator({
                         <div className="mt-3.5 pt-3 border-t border-slate-800 flex justify-between items-center text-[10px]">
                           <div className="flex flex-col text-right">
                             <span className="text-slate-500 font-mono">الوزن المحسوب: {totalRatedWeight} كجم</span>
-                            {rate.heavyWeightSurcharge > 0 && (
-                              <span className="text-amber-400 font-bold text-[9px] mt-0.5">⚠️ تشمل رسوم زيادة وزن: +{rate.heavyWeightSurcharge} ر.س</span>
-                            )}
                           </div>
                           <button
                             type="button"

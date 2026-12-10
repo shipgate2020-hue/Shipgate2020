@@ -134,6 +134,7 @@ export interface OtoSubCarrierConfig {
   heavyWeightThreshold?: number; // Threshold in kg
   heavyWeightUnit?: number; // Multiplier weight block in kg
   heavyWeightFee?: number; // Fee per block
+  logoUrl?: string; // Custom logo image URL or base64 data URL
 }
 
 export interface Carrier {
@@ -142,6 +143,7 @@ export interface Carrier {
   subtitle: string; // e.g. 'خيار الشحن الاقتصادي'
   color: string; // Tailind class OR hex color code
   logoChar: string; // Single letter character
+  logoUrl?: string; // Custom logo image URL or base64 data URL
   isActive: boolean; // Active or disabled status
   isCustom?: boolean; // True if added by the admin
   defaultBasePrice: number; // Base price if no route rate is found

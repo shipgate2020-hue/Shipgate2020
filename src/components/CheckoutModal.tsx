@@ -1369,10 +1369,16 @@ export default function CheckoutModal({
           <div className="flex items-center justify-between border-b border-slate-150 p-5 bg-slate-50/50">
             <div className="flex items-center gap-3">
               <div
-                className={`flex h-10 w-10 items-center justify-center rounded-xl text-white font-black shadow-sm ${getCarrierColorClass()}`}
-                style={getCarrierColorStyle()}
+                className={`flex h-10 w-10 items-center justify-center rounded-xl font-black shadow-sm overflow-hidden shrink-0 ${
+                  matchedCarrier?.logoUrl ? 'bg-white border border-slate-200' : `text-white ${getCarrierColorClass()}`
+                }`}
+                style={!matchedCarrier?.logoUrl ? getCarrierColorStyle() : {}}
               >
-                {matchedCarrier?.logoChar || carrier.substring(0, 1).toUpperCase()}
+                {matchedCarrier?.logoUrl ? (
+                  <img src={matchedCarrier.logoUrl} alt={getCarrierNameAr()} className="h-full w-full object-contain p-1" referrerPolicy="no-referrer" />
+                ) : (
+                  matchedCarrier?.logoChar || carrier.substring(0, 1).toUpperCase()
+                )}
               </div>
               <div>
                 <h3 className="text-sm font-black text-slate-800">إتمام حجز شحنتك عبر {getCarrierNameAr()}</h3>

@@ -420,6 +420,7 @@ export default function RateCalculator({
       subtitle: carrier.subtitle,
       color: carrier.color,
       logoChar: carrier.logoChar,
+      logoUrl: carrier.logoUrl,
       apiActive: carrier.apiActive,
       isMockApiSecured,
       originalPrice: parseFloat(totalFinalPrice.toFixed(2)),
@@ -614,10 +615,16 @@ export default function RateCalculator({
               <div className="space-y-4 pt-4">
                 <div className="flex items-center gap-3">
                     <div
-                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-white font-semibold text-lg ${carrier.color && !carrier.color.startsWith('#') ? carrier.color : 'bg-slate-900'}`}
-                      style={carrier.color && carrier.color.startsWith('#') ? { backgroundColor: carrier.color } : {}}
+                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg font-semibold text-lg overflow-hidden ${
+                        carrier.logoUrl
+                          ? 'bg-white border border-slate-200'
+                          : `text-white ${carrier.color && !carrier.color.startsWith('#') ? carrier.color : 'bg-slate-900'}`
+                      }`}
+                      style={!carrier.logoUrl && carrier.color && carrier.color.startsWith('#') ? { backgroundColor: carrier.color } : {}}
                     >
-                      {carrier.isOtoRate && carrier.originalOtoDetail?.logo ? (
+                      {carrier.logoUrl ? (
+                        <img src={carrier.logoUrl} alt={carrier.name} className="h-full w-full object-contain p-1" referrerPolicy="no-referrer" />
+                      ) : carrier.isOtoRate && carrier.originalOtoDetail?.logo ? (
                         <img src={carrier.originalOtoDetail.logo} alt={carrier.name} className="h-6 w-6 object-contain" referrerPolicy="no-referrer" />
                       ) : (
                         carrier.logoChar

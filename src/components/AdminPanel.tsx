@@ -304,6 +304,7 @@ export default function AdminPanel({
   const [editCarrierName, setEditCarrierName] = useState('');
   const [editCarrierSubtitle, setEditCarrierSubtitle] = useState('');
   const [editCarrierLogoChar, setEditCarrierLogoChar] = useState('');
+  const [editCarrierLogoUrl, setEditCarrierLogoUrl] = useState('');
   const [editCarrierColor, setEditCarrierColor] = useState('#2563eb');
   const [editCarrierBasePrice, setEditCarrierBasePrice] = useState(40);
   const [editCarrierPricePerKg, setEditCarrierPricePerKg] = useState(10);
@@ -319,6 +320,7 @@ export default function AdminPanel({
     setEditCarrierName(carrier.name || '');
     setEditCarrierSubtitle(carrier.subtitle || '');
     setEditCarrierLogoChar(carrier.logoChar || '');
+    setEditCarrierLogoUrl(carrier.logoUrl || '');
     setEditCarrierColor(carrier.color || '#2563eb');
     setEditCarrierBasePrice(carrier.defaultBasePrice || 0);
     setEditCarrierPricePerKg(carrier.defaultPricePerKg || 0);
@@ -334,26 +336,38 @@ export default function AdminPanel({
     e.preventDefault();
     if (!editingCarrierId) return;
 
+    const trimmedLogoUrl = editCarrierLogoUrl.trim() || undefined;
+
     setCarriers((prev) =>
-      prev.map((c) =>
-        c.id === editingCarrierId
-          ? {
-              ...c,
-              name: editCarrierName.trim(),
-              subtitle: editCarrierSubtitle.trim(),
-              logoChar: editCarrierLogoChar.trim().substring(0, 1).toUpperCase(),
-              color: editCarrierColor,
-              defaultBasePrice: editCarrierBasePrice,
-              defaultPricePerKg: editCarrierPricePerKg,
-              defaultEstimatedDays: editCarrierEstimatedDays.trim(),
-              visibility: editCarrierVisibility,
-              heavyWeightActive: editCarrierHeavyWeightActive,
-              heavyWeightThreshold: editCarrierHeavyWeightThreshold,
-              heavyWeightUnit: editCarrierHeavyWeightUnit,
-              heavyWeightFee: editCarrierHeavyWeightFee,
-            }
-          : c
-      )
+      prev.map((c) => {
+        if (c.id === editingCarrierId) {
+          return {
+            ...c,
+            name: editCarrierName.trim(),
+            subtitle: editCarrierSubtitle.trim(),
+            logoChar: editCarrierLogoChar.trim().substring(0, 1).toUpperCase(),
+            logoUrl: trimmedLogoUrl,
+            color: editCarrierColor,
+            defaultBasePrice: editCarrierBasePrice,
+            defaultPricePerKg: editCarrierPricePerKg,
+            defaultEstimatedDays: editCarrierEstimatedDays.trim(),
+            visibility: editCarrierVisibility,
+            heavyWeightActive: editCarrierHeavyWeightActive,
+            heavyWeightThreshold: editCarrierHeavyWeightThreshold,
+            heavyWeightUnit: editCarrierHeavyWeightUnit,
+            heavyWeightFee: editCarrierHeavyWeightFee,
+          };
+        }
+        if (c.id === 'oto' && Array.isArray(c.otoSubCarriersConfig)) {
+          return {
+            ...c,
+            otoSubCarriersConfig: c.otoSubCarriersConfig.map((sc) =>
+              sc.id === editingCarrierId ? { ...sc, logoUrl: trimmedLogoUrl } : sc
+            ),
+          };
+        }
+        return c;
+      })
     );
 
     setEditingCarrierId(null);
@@ -514,7 +528,7 @@ export default function AdminPanel({
     { id: 'zones', label: 'زونات وأوزان الدول', keywords: ['زونات', 'أوزان', 'دول', 'مناطق', 'weights', 'zones', 'countries'] },
     { id: 'margins', label: 'هوامش الأرباح الإضافية', keywords: ['أرباح', 'هوامش', 'زيادة', 'margins', 'profits', 'markups'] },
     { id: 'carriers', label: 'شركات الشحن والشركاء', keywords: ['شركات', 'شركاء', 'ناقلين', 'carriers', 'shipping'] },
-    { id: 'oto-settings', label: 'إعدادات تكامل OTO Gateway', keywords: ['ربط', 'أوتو', 'oto', 'integration', 'gateway'] },
+    { id: 'oto-settings', label: 'الشحن الداخلي', keywords: ['الشحن الداخلي', 'شحن داخلي', 'ربط', 'أوتو', 'oto', 'integration', 'gateway'] },
     { id: 'users', label: 'إدارة الحسابات والعملاء', keywords: ['عملاء', 'مستخدمين', 'حسابات', 'users', 'customers', 'clients'] },
     { id: 'coupons', label: 'كوبونات وأكواد الخصم', keywords: ['كوبونات', 'أكواد', 'خصم', 'ترويج', 'coupons', 'discounts', 'promo'] },
     { id: 'display-settings', label: 'تخصيص مظهر الموقع والواجهة', keywords: ['مظهر', 'نصوص', 'واجهة', 'شعار', 'تصميم', 'display', 'settings', 'texts', 'look'] },
@@ -1181,6 +1195,7 @@ export default function AdminPanel({
   const [newCarrierSubtitle, setNewCarrierSubtitle] = useState('');
   const [newCarrierColor, setNewCarrierColor] = useState('#2563eb');
   const [newCarrierLogoChar, setNewCarrierLogoChar] = useState('');
+  const [newCarrierLogoUrl, setNewCarrierLogoUrl] = useState('');
   const [newCarrierBasePrice, setNewCarrierBasePrice] = useState(40);
   const [newCarrierPricePerKg, setNewCarrierPricePerKg] = useState(10);
   const [newCarrierEstimatedDays, setNewCarrierEstimatedDays] = useState('3-5 أيام');
@@ -1231,6 +1246,7 @@ export default function AdminPanel({
       subtitle: newCarrierSubtitle.trim() || 'شريك شحن مخصص معتمد',
       color: newCarrierColor,
       logoChar: newCarrierLogoChar.trim().substring(0, 1).toUpperCase(),
+      logoUrl: newCarrierLogoUrl.trim() || undefined,
       isActive: true,
       isCustom: true,
       defaultBasePrice: newCarrierBasePrice,
@@ -1249,6 +1265,7 @@ export default function AdminPanel({
     setNewCarrierSubtitle('');
     setNewCarrierColor('#2563eb');
     setNewCarrierLogoChar('');
+    setNewCarrierLogoUrl('');
     setNewCarrierVisibility('both');
     setNewCarrierHeavyWeightActive(false);
     setNewCarrierHeavyWeightThreshold(15);
@@ -1872,6 +1889,54 @@ export default function AdminPanel({
     });
   };
 
+  const compressLogoImage = (file: File, maxSize = 256): Promise<string> => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.readAsDataURL(file);
+      reader.onload = (event) => {
+        const result = event.target?.result as string;
+        if (!result) {
+          resolve('');
+          return;
+        }
+        if (file.type === 'image/svg+xml' && file.size < 150 * 1024) {
+          resolve(result);
+          return;
+        }
+        const img = new Image();
+        img.src = result;
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          let width = img.width;
+          let height = img.height;
+          if (width > height) {
+            if (width > maxSize) {
+              height = Math.round((height * maxSize) / width);
+              width = maxSize;
+            }
+          } else {
+            if (height > maxSize) {
+              width = Math.round((width * maxSize) / height);
+              height = maxSize;
+            }
+          }
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve(result);
+            return;
+          }
+          ctx.clearRect(0, 0, width, height);
+          ctx.drawImage(img, 0, 0, width, height);
+          resolve(canvas.toDataURL('image/png'));
+        };
+        img.onerror = () => resolve(result);
+      };
+      reader.onerror = (err) => reject(err);
+    });
+  };
+
   const handleWaybillDocUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
@@ -2437,7 +2502,7 @@ export default function AdminPanel({
                   >
                     <div className="flex items-center gap-1.5">
                       <Power className="h-3.5 w-3.5 shrink-0" />
-                      <span>بوابة الربط مع أوتو OTO</span>
+                      <span>الشحن الداخلي</span>
                     </div>
                     <span className={`text-[7px] font-sans font-black px-1.5 py-0.5 rounded-md ${activeTab === 'oto-settings' ? 'bg-white text-rose-700' : otoEnabled ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-150 text-slate-500'}`}>
                       {otoEnabled ? 'نشط' : 'معطل'}
@@ -4219,10 +4284,14 @@ export default function AdminPanel({
                         <div key={`profit-setting-${carrier.id}`} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-2.5 rounded-lg border border-slate-100 bg-slate-50/40 hover:bg-slate-50 transition">
                           <div className="flex items-center gap-2.5">
                             <div 
-                              className="h-8 w-8 rounded-lg flex items-center justify-center text-white font-extrabold text-xs shrink-0"
-                              style={{ backgroundColor: bgCol }}
+                              className={`h-8 w-8 rounded-lg flex items-center justify-center font-extrabold text-xs shrink-0 overflow-hidden ${carrier.logoUrl ? 'bg-white border border-slate-200' : 'text-white'}`}
+                              style={!carrier.logoUrl ? { backgroundColor: bgCol } : {}}
                             >
-                              {carrier.logoChar}
+                              {carrier.logoUrl ? (
+                                <img src={carrier.logoUrl} alt={carrier.name} className="h-full w-full object-contain p-0.5" referrerPolicy="no-referrer" />
+                              ) : (
+                                carrier.logoChar
+                              )}
                             </div>
                             <div>
                               <span className="text-xs font-bold text-slate-800 block leading-tight">{carrier.name}</span>
@@ -4310,10 +4379,14 @@ export default function AdminPanel({
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
                           <div
-                            className="h-10 w-10 rounded-xl flex items-center justify-center text-white font-extrabold shadow-sm text-sm"
-                            style={{ backgroundColor: mainColor }}
+                            className={`h-10 w-10 rounded-xl flex items-center justify-center font-extrabold shadow-sm text-sm overflow-hidden shrink-0 ${carrier.logoUrl ? 'bg-white border border-slate-200' : 'text-white'}`}
+                            style={!carrier.logoUrl ? { backgroundColor: mainColor } : {}}
                           >
-                            {carrier.logoChar}
+                            {carrier.logoUrl ? (
+                              <img src={carrier.logoUrl} alt={carrier.name} className="h-full w-full object-contain p-1" referrerPolicy="no-referrer" />
+                            ) : (
+                              carrier.logoChar
+                            )}
                           </div>
                           <div>
                             <h4 className="text-xs font-black text-slate-800 flex items-center gap-1.5 font-sans">
@@ -5193,6 +5266,60 @@ export default function AdminPanel({
                 </div>
               </div>
 
+              {/* Logo Image Upload / URL for New Carrier */}
+              <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+                <label className="block text-[10px] text-slate-600 font-bold">شعار شركة الشحن (صورة أو رابط - اختياري)</label>
+                <div className="flex items-center gap-2.5">
+                  <div
+                    className={`h-10 w-10 rounded-lg flex items-center justify-center font-extrabold text-sm shrink-0 overflow-hidden ${newCarrierLogoUrl ? 'bg-white border border-slate-200' : 'text-white'}`}
+                    style={!newCarrierLogoUrl ? { backgroundColor: newCarrierColor } : {}}
+                  >
+                    {newCarrierLogoUrl ? (
+                      <img src={newCarrierLogoUrl} alt="معاينة الشعار" className="h-full w-full object-contain p-1" />
+                    ) : (
+                      (newCarrierLogoChar || '?').toUpperCase()
+                    )}
+                  </div>
+                  <div className="flex-1 space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <label className="cursor-pointer rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white px-2.5 py-1 text-[10px] font-bold transition">
+                        <span>رفع صورة الشعار</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            if (file) {
+                              const compressed = await compressLogoImage(file);
+                              if (compressed) setNewCarrierLogoUrl(compressed);
+                            }
+                            e.target.value = '';
+                          }}
+                        />
+                      </label>
+                      {newCarrierLogoUrl && (
+                        <button
+                          type="button"
+                          onClick={() => setNewCarrierLogoUrl('')}
+                          className="rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 px-2 py-1 text-[10px] font-bold transition cursor-pointer"
+                        >
+                          إزالة الصورة
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      type="text"
+                      placeholder="أو الصق رابط صورة الشعار (URL)..."
+                      value={newCarrierLogoUrl.startsWith('data:') ? '' : newCarrierLogoUrl}
+                      onChange={(e) => setNewCarrierLogoUrl(e.target.value)}
+                      className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-[10px] font-mono text-left focus:outline-none focus:ring-1 focus:ring-indigo-400"
+                      dir="ltr"
+                    />
+                  </div>
+                </div>
+              </div>
+
               <div className="border-t border-slate-100/60 pt-3.5 my-1 text-slate-500 text-[10px]">خيارات التسعير الافتراضية كاحتياط</div>
 
               <div className="grid grid-cols-3 gap-2">
@@ -5661,10 +5788,14 @@ export default function AdminPanel({
                       <div key={`profit-setting-${carrier.id}`} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-xl border border-slate-100 bg-slate-50/40 hover:bg-slate-50 transition">
                         <div className="flex items-center gap-2.5">
                           <div 
-                            className="h-8.5 w-8.5 rounded-lg flex items-center justify-center text-white font-extrabold text-xs shrink-0 shadow-sm"
-                            style={{ backgroundColor: bgCol }}
+                            className={`h-8.5 w-8.5 rounded-lg flex items-center justify-center font-extrabold text-xs shrink-0 shadow-sm overflow-hidden ${carrier.logoUrl ? 'bg-white border border-slate-200' : 'text-white'}`}
+                            style={!carrier.logoUrl ? { backgroundColor: bgCol } : {}}
                           >
-                            {carrier.logoChar}
+                            {carrier.logoUrl ? (
+                              <img src={carrier.logoUrl} alt={carrier.name} className="h-full w-full object-contain p-0.5" referrerPolicy="no-referrer" />
+                            ) : (
+                              carrier.logoChar
+                            )}
                           </div>
                           <div>
                             <span className="text-xs font-bold text-slate-800 block leading-tight">{carrier.name}</span>
@@ -7594,7 +7725,7 @@ export default function AdminPanel({
                   OTO
                 </div>
                 <div>
-                  <h3 className="text-sm font-black text-slate-800">إعدادات ربط وتكامل بوابة OTO الموحدة للخدمات اللوجستية</h3>
+                  <h3 className="text-sm font-black text-slate-800">إعدادات الشحن الداخلي والربط مع بوابة OTO</h3>
                   <p className="text-xs text-slate-500 mt-1 leading-relaxed">
                     منصة OTO هي أكبر بوابة شحن في الشرق الأوسط تتيح لك شحن طرودك مع أكثر من 200 شركة شحن محلية وعالمية (مثل سبل، سمسا، أرامكس، دي إتش إل) باستخدام حساب موحد ومخزن لوجستي ذكي وبوليصات شحن تنافسية.
                   </p>
@@ -7976,6 +8107,9 @@ export default function AdminPanel({
                           heavyWeightFee: 5
                         };
 
+                        const matchingCarrierRecord = carriers.find(c => c.id.toLowerCase() === subC.id.toLowerCase());
+                        const effectiveLogoUrl = subConfig.logoUrl || matchingCarrierRecord?.logoUrl || '';
+
                         const updateSubConfig = (fields: Partial<OtoSubCarrierConfig>) => {
                           const updatedConfigList = currentConfigList.map(item => {
                             if (item.id === subC.id) {
@@ -7996,11 +8130,26 @@ export default function AdminPanel({
                               heavyWeightThreshold: subConfig.heavyWeightThreshold ?? 15,
                               heavyWeightUnit: subConfig.heavyWeightUnit ?? 5,
                               heavyWeightFee: subConfig.heavyWeightFee ?? 5,
+                              logoUrl: subConfig.logoUrl,
                               ...fields
                             });
                           }
-                          
-                          updateCarrierDetails(otoCarrier.id, { otoSubCarriersConfig: updatedConfigList });
+
+                          if ('logoUrl' in fields) {
+                            setCarriers((prev) =>
+                              prev.map((c) => {
+                                if (c.id === otoCarrier.id) {
+                                  return { ...c, otoSubCarriersConfig: updatedConfigList };
+                                }
+                                if (c.id.toLowerCase() === subC.id.toLowerCase()) {
+                                  return { ...c, logoUrl: fields.logoUrl };
+                                }
+                                return c;
+                              })
+                            );
+                          } else {
+                            updateCarrierDetails(otoCarrier.id, { otoSubCarriersConfig: updatedConfigList });
+                          }
                         };
 
                         const isExpanded = expandedOtoSub === subC.id;
@@ -8009,13 +8158,13 @@ export default function AdminPanel({
                           <div key={`oto-config-item-${subC.id}`} className="border border-slate-100 rounded-xl overflow-hidden bg-slate-50/20 shadow-xs">
                             {/* Header row */}
                             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 p-3 bg-white">
-                              {/* Left side: Checkbox, Name, Description */}
+                              {/* Left side: Checkbox, Logo, Name, Description */}
                               <div className="flex items-center gap-2.5 text-right">
                                 <input
                                   type="checkbox"
                                   checked={subConfig.isEnabled}
                                   id={`tab-oto-sub-${subC.id}`}
-                                  className="rounded border-slate-300 text-rose-600 focus:ring-rose-500 h-4 w-4 cursor-pointer"
+                                  className="rounded border-slate-300 text-rose-600 focus:ring-rose-500 h-4 w-4 cursor-pointer shrink-0"
                                   onChange={(e) => {
                                     const isChecked = e.target.checked;
                                     const legacyEnabledList = isChecked 
@@ -8026,6 +8175,20 @@ export default function AdminPanel({
                                     updateCarrierDetails(otoCarrier.id, { otoEnabledCarriers: legacyEnabledList });
                                   }}
                                 />
+                                <div
+                                  className={`h-8 w-8 rounded-lg flex items-center justify-center font-extrabold text-xs shrink-0 overflow-hidden ${
+                                    effectiveLogoUrl
+                                      ? 'bg-white border border-slate-200'
+                                      : 'bg-slate-800 text-white'
+                                  }`}
+                                  style={!effectiveLogoUrl && matchingCarrierRecord?.color?.startsWith('#') ? { backgroundColor: matchingCarrierRecord.color } : {}}
+                                >
+                                  {effectiveLogoUrl ? (
+                                    <img src={effectiveLogoUrl} alt={subC.name} className="h-full w-full object-contain p-0.5" referrerPolicy="no-referrer" />
+                                  ) : (
+                                    matchingCarrierRecord?.logoChar || subC.id[0].toUpperCase()
+                                  )}
+                                </div>
                                 <div className="flex flex-col">
                                   <label htmlFor={`tab-oto-sub-${subC.id}`} className="font-sans font-black text-slate-805 text-xs cursor-pointer select-none flex items-center gap-1.5 flex-wrap">
                                     <span>{subC.name}</span>
@@ -8082,7 +8245,7 @@ export default function AdminPanel({
                                       : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-105'
                                   }`}
                                 >
-                                  <span>⚖️ إعداد الأوزان</span>
+                                  <span>⚙️ الشعار والأوزان</span>
                                   {isExpanded ? '▲' : '▼'}
                                 </button>
                               </div>
@@ -8091,6 +8254,62 @@ export default function AdminPanel({
                             {/* Expandable settings panel */}
                             {isExpanded && (
                               <div className="p-4 bg-slate-50/50 border-t border-slate-100/80 space-y-4 text-right animate-fadeIn">
+                                {/* Logo customization block for sub-carrier */}
+                                <div className="bg-white border border-slate-200 rounded-xl p-3 space-y-2.5">
+                                  <span className="text-[11px] font-black text-slate-800 block">🖼️ تغيير شعار شركة {subC.name}</span>
+                                  <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                                    <div
+                                      className={`h-12 w-12 rounded-xl flex items-center justify-center font-extrabold text-sm shrink-0 overflow-hidden ${
+                                        effectiveLogoUrl ? 'bg-white border border-slate-200' : 'bg-slate-800 text-white'
+                                      }`}
+                                      style={!effectiveLogoUrl && matchingCarrierRecord?.color?.startsWith('#') ? { backgroundColor: matchingCarrierRecord.color } : {}}
+                                    >
+                                      {effectiveLogoUrl ? (
+                                        <img src={effectiveLogoUrl} alt={subC.name} className="h-full w-full object-contain p-1" referrerPolicy="no-referrer" />
+                                      ) : (
+                                        matchingCarrierRecord?.logoChar || subC.id[0].toUpperCase()
+                                      )}
+                                    </div>
+                                    <div className="flex-1 space-y-2">
+                                      <div className="flex flex-wrap items-center gap-2">
+                                        <label className="cursor-pointer rounded-lg bg-[#163A6E] hover:bg-blue-900 text-white px-3 py-1.5 text-[10px] font-bold transition">
+                                          <span>رفع صورة الشعار</span>
+                                          <input
+                                            type="file"
+                                            accept="image/*"
+                                            className="hidden"
+                                            onChange={async (e) => {
+                                              const file = e.target.files?.[0];
+                                              if (file) {
+                                                const compressed = await compressLogoImage(file);
+                                                if (compressed) updateSubConfig({ logoUrl: compressed });
+                                              }
+                                              e.target.value = '';
+                                            }}
+                                          />
+                                        </label>
+                                        {effectiveLogoUrl && (
+                                          <button
+                                            type="button"
+                                            onClick={() => updateSubConfig({ logoUrl: undefined })}
+                                            className="rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 px-2.5 py-1.5 text-[10px] font-bold transition cursor-pointer"
+                                          >
+                                            استعادة الشعار الافتراضي
+                                          </button>
+                                        )}
+                                      </div>
+                                      <input
+                                        type="text"
+                                        placeholder="أو الصق رابط صورة الشعار (URL)..."
+                                        value={effectiveLogoUrl.startsWith('data:') ? '' : effectiveLogoUrl}
+                                        onChange={(e) => updateSubConfig({ logoUrl: e.target.value.trim() || undefined })}
+                                        className="w-full rounded-lg border border-slate-200 bg-slate-50 focus:bg-white px-2.5 py-1.5 text-[10px] font-mono text-left focus:outline-none focus:ring-1 focus:ring-blue-400"
+                                        dir="ltr"
+                                      />
+                                    </div>
+                                  </div>
+                                </div>
+
                                 {/* Section description banner */}
                                 <div className="flex items-center gap-2 border-b border-slate-100 pb-2">
                                   <span className="text-xs">⚖️</span>
@@ -8941,6 +9160,62 @@ export default function AdminPanel({
                         value={editCarrierColor}
                         onChange={(e) => setEditCarrierColor(e.target.value)}
                         className="w-full rounded-lg border border-slate-200 p-1 font-mono text-[10px] text-center text-slate-600 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Carrier Logo Image Upload / URL */}
+                <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/60 p-3 font-sans">
+                  <label className="block text-[10px] text-slate-600 font-bold">شعار شركة الشحن (صورة أو رابط)</label>
+                  <div className="flex items-center gap-3">
+                    <div
+                      className={`h-12 w-12 rounded-xl flex items-center justify-center font-extrabold text-sm shrink-0 overflow-hidden ${
+                        editCarrierLogoUrl ? 'bg-white border border-slate-200' : 'text-white'
+                      }`}
+                      style={!editCarrierLogoUrl ? { backgroundColor: editCarrierColor } : {}}
+                    >
+                      {editCarrierLogoUrl ? (
+                        <img src={editCarrierLogoUrl} alt="معاينة الشعار" className="h-full w-full object-contain p-1" />
+                      ) : (
+                        (editCarrierLogoChar || '?').toUpperCase()
+                      )}
+                    </div>
+                    <div className="flex-1 space-y-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <label className="cursor-pointer rounded-lg bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 text-[10px] font-bold transition">
+                          <span>رفع صورة الشعار</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              if (file) {
+                                const compressed = await compressLogoImage(file);
+                                if (compressed) setEditCarrierLogoUrl(compressed);
+                              }
+                              e.target.value = '';
+                            }}
+                          />
+                        </label>
+                        {editCarrierLogoUrl && (
+                          <button
+                            type="button"
+                            onClick={() => setEditCarrierLogoUrl('')}
+                            className="rounded-lg border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 px-2.5 py-1.5 text-[10px] font-bold transition cursor-pointer"
+                          >
+                            إزالة الصورة
+                          </button>
+                        )}
+                      </div>
+                      <input
+                        type="text"
+                        placeholder="أو الصق رابط صورة الشعار (URL)..."
+                        value={editCarrierLogoUrl.startsWith('data:') ? '' : editCarrierLogoUrl}
+                        onChange={(e) => setEditCarrierLogoUrl(e.target.value)}
+                        className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[10px] font-mono text-left focus:outline-none focus:ring-1 focus:ring-blue-400"
+                        dir="ltr"
                       />
                     </div>
                   </div>
