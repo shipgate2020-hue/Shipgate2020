@@ -2715,39 +2715,131 @@ export default function App() {
                 </motion.div>
               )}
 
-              {/* Compact Shipping Mode Switcher directly above Shipment Details & Route */}
+              {/* Unified Top Navigation Switcher directly above Shipment Details & Route */}
               <div
                 id="compact-shipping-mode-switcher"
                 dir="rtl"
-                className="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-white border-2 border-slate-200 shadow-sm w-full max-w-2xl mx-auto -mb-4"
+                className="w-full max-w-5xl mx-auto space-y-2.5"
               >
-                <button
-                  type="button"
-                  id="quick-tab-calculator-btn"
-                  onClick={() => setCurrentTab('calculator')}
-                  className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-black transition-all duration-200 cursor-pointer select-none ${
-                    currentTab === 'calculator'
-                      ? 'bg-[#163A6E] text-white shadow-md shadow-blue-900/20'
-                      : 'bg-slate-50 text-slate-700 hover:bg-blue-50 hover:text-[#163A6E]'
-                  }`}
-                >
-                  <Globe className={`h-4 w-4 shrink-0 ${currentTab === 'calculator' ? 'text-blue-200' : 'text-[#163A6E]'}`} />
-                  <span className="leading-snug text-center">الشحن الدولي ومقارنة الأسعار</span>
-                </button>
+                {/* Primary Large Shipping Mode Cards */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    id="quick-tab-calculator-btn"
+                    onClick={() => setCurrentTab('calculator')}
+                    className={`flex items-center justify-start gap-3.5 rounded-2xl px-5 py-4 sm:py-5 text-right transition-all duration-200 cursor-pointer select-none border-2 ${
+                      currentTab === 'calculator'
+                        ? 'bg-[#163A6E] text-white border-[#163A6E] shadow-lg shadow-blue-900/20'
+                        : 'bg-white text-slate-800 border-slate-200 hover:border-blue-300 hover:bg-blue-50/40 shadow-sm'
+                    }`}
+                  >
+                    <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl transition ${
+                      currentTab === 'calculator'
+                        ? 'bg-white/15 text-white'
+                        : 'bg-blue-50 text-[#163A6E]'
+                    }`}>
+                      <Globe className="h-6 w-6 sm:h-7 sm:w-7" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm sm:text-base font-black leading-snug">
+                        الشحن الدولي ومقارنة الأسعار
+                      </div>
+                      <div className={`text-[11px] sm:text-xs font-bold mt-0.5 ${
+                        currentTab === 'calculator' ? 'text-blue-100' : 'text-slate-500'
+                      }`}>
+                        حاسبة ومقارنة أسعار الشحن لجميع دول العالم
+                      </div>
+                    </div>
+                  </button>
 
-                <button
-                  type="button"
-                  id="quick-tab-local-shipping-btn"
-                  onClick={() => setCurrentTab('local-shipping')}
-                  className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs sm:text-sm font-black transition-all duration-200 cursor-pointer select-none ${
-                    currentTab === 'local-shipping'
-                      ? 'bg-emerald-700 text-white shadow-md shadow-emerald-900/20'
-                      : 'bg-slate-50 text-slate-700 hover:bg-emerald-50 hover:text-emerald-800'
-                  }`}
-                >
-                  <Truck className={`h-4 w-4 shrink-0 ${currentTab === 'local-shipping' ? 'text-emerald-200' : 'text-emerald-700'}`} />
-                  <span className="leading-snug text-center">الشحن الداخلي لمدن المملكة</span>
-                </button>
+                  <button
+                    type="button"
+                    id="quick-tab-local-shipping-btn"
+                    onClick={() => setCurrentTab('local-shipping')}
+                    className={`flex items-center justify-start gap-3.5 rounded-2xl px-5 py-4 sm:py-5 text-right transition-all duration-200 cursor-pointer select-none border-2 ${
+                      currentTab === 'local-shipping'
+                        ? 'bg-emerald-700 text-white border-emerald-700 shadow-lg shadow-emerald-900/20'
+                        : 'bg-white text-slate-800 border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/40 shadow-sm'
+                    }`}
+                  >
+                    <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl transition ${
+                      currentTab === 'local-shipping'
+                        ? 'bg-white/15 text-white'
+                        : 'bg-emerald-50 text-emerald-700'
+                    }`}>
+                      <Truck className="h-6 w-6 sm:h-7 sm:w-7" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm sm:text-base font-black leading-snug">
+                        الشحن الداخلي لمدن المملكة
+                      </div>
+                      <div className={`text-[11px] sm:text-xs font-bold mt-0.5 ${
+                        currentTab === 'local-shipping' ? 'text-emerald-100' : 'text-slate-500'
+                      }`}>
+                        شحن سريع ومقارنة عروض التوصيل داخل السعودية
+                      </div>
+                    </div>
+                  </button>
+                </div>
+
+                {/* Secondary Compact Info Tabs Row */}
+                <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 p-1.5 rounded-2xl bg-white border border-slate-200 shadow-xs">
+                  <button
+                    type="button"
+                    id="tab-how-it-works-nav-btn"
+                    onClick={() => setCurrentTab('how-it-works')}
+                    className={`flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-[11px] sm:text-xs font-black transition-all duration-200 select-none cursor-pointer ${
+                      currentTab === 'how-it-works'
+                        ? 'bg-[#163A6E] text-white shadow-sm'
+                        : 'text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200/70'
+                    }`}
+                  >
+                    <Compass className="h-3.5 w-3.5 shrink-0" />
+                    <span className="whitespace-nowrap">كيف نعمل؟</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    id="tab-about-nav-btn"
+                    onClick={() => setCurrentTab('about')}
+                    className={`flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-[11px] sm:text-xs font-black transition-all duration-200 select-none cursor-pointer ${
+                      currentTab === 'about'
+                        ? 'bg-[#163A6E] text-white shadow-sm'
+                        : 'text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200/70'
+                    }`}
+                  >
+                    <Info className="h-3.5 w-3.5 shrink-0" />
+                    <span className="whitespace-nowrap">شيب جيت ورؤيتها</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    id="tab-faq-nav-btn"
+                    onClick={() => setCurrentTab('faq')}
+                    className={`flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-[11px] sm:text-xs font-black transition-all duration-200 select-none cursor-pointer ${
+                      currentTab === 'faq'
+                        ? 'bg-[#163A6E] text-white shadow-sm'
+                        : 'text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200/70'
+                    }`}
+                  >
+                    <HelpCircle className="h-3.5 w-3.5 shrink-0" />
+                    <span className="whitespace-nowrap">الأسئلة الشائعة</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    id="tab-contact-nav-btn"
+                    onClick={() => setCurrentTab('contact')}
+                    className={`flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-[11px] sm:text-xs font-black transition-all duration-200 select-none cursor-pointer ${
+                      currentTab === 'contact'
+                        ? 'bg-[#163A6E] text-white shadow-sm'
+                        : 'text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200/70'
+                    }`}
+                  >
+                    <MessageSquare className="h-3.5 w-3.5 shrink-0" />
+                    <span className="whitespace-nowrap">اتصل بنا</span>
+                  </button>
+                </div>
               </div>
 
               {currentTab === 'calculator' && (
@@ -3306,6 +3398,62 @@ export default function App() {
                 setEstimate={setEstimate}
                 user={user}
               />
+            </motion.div>
+          )}
+
+          {/* How It Works Page / كيف نعمل */}
+          {currentTab === 'how-it-works' && (
+            <motion.div
+              key="tab-how-it-works-view"
+              initial={{ opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -15 }}
+              transition={{ duration: 0.3 }}
+              className="space-y-8 text-right bg-white border border-slate-100 rounded-3xl p-6 sm:p-10 shadow-sm w-full font-sans"
+              dir="rtl"
+            >
+              <div className="max-w-2xl mx-auto text-center space-y-3">
+                <span className="bg-blue-50 text-blue-700 text-[10px] font-black uppercase tracking-wider px-3 py-1 rounded-full border border-blue-100 inline-block">
+                  خطوات الشحن السريع عبر شِب قيت
+                </span>
+                <h2 className="text-2xl font-black text-slate-800">كيف نعمل؟ 4 خطوات بسيطة لإتمام شحنتك</h2>
+                <p className="text-xs text-slate-500 leading-relaxed">
+                  من حساب السعر ومقارنة العروض وحتى استلام المندوب وإصدار البوليصة — رحلة واضحة وسريعة تحت سقف واحد.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                {[
+                  {
+                    step: '01',
+                    title: 'احسب وقارن الأسعار',
+                    desc: 'أدخل دولة الإرسال والوجهة والوزن والأبعاد لتحصل فوراً على مقارنة شفافة بين شركات الشحن المعتمدة.'
+                  },
+                  {
+                    step: '02',
+                    title: 'أدخل البيانات وأرسل الطلب',
+                    desc: 'اختر العرض الأنسب، وسجّل بيانات المرسل والمستلم، ثم أتمم السداد عبر التحويل البنكي أو رصيد المحفظة.'
+                  },
+                  {
+                    step: '03',
+                    title: 'تأكيد الإدارة وإصدار البوليصة',
+                    desc: 'يراجع فريقنا الطلب ويعتمد السداد ويصدر بوليصة الشحن الرسمية ورقم التتبع مباشرة في حسابك.'
+                  },
+                  {
+                    step: '04',
+                    title: 'استلام المندوب والتتبع المباشر',
+                    desc: 'تُجدول الشحنة لاستلامها من موقعك، ويمكنك تتبع مسار الطرد خطوة بخطوة حتى التسليم.'
+                  }
+                ].map((item) => (
+                  <div key={item.step} className="rounded-2xl border border-slate-150 bg-slate-50/50 p-5 space-y-2.5 hover:border-blue-200 transition">
+                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-[#163A6E] text-white font-mono text-xs font-black">
+                      {item.step}
+                    </span>
+                    <h3 className="text-sm font-black text-slate-800">{item.title}</h3>
+                    <p className="text-xs text-slate-500 leading-relaxed">{item.desc}</p>
+                  </div>
+                ))}
+              </div>
             </motion.div>
           )}
 
@@ -4866,71 +5014,6 @@ export default function App() {
                         <ChevronRight className="h-4 w-4 rotate-180" />
                       </span>
                     </div>
-                  </button>
-                </div>
-
-                {/* AUXILIARY INFORMATION SEGMENT (compact, beautifully padded, horizontal secondary bar) */}
-                <div className="flex flex-wrap items-center justify-center gap-2 p-2.5 bg-slate-100/90 rounded-2xl border-2 border-slate-200 text-right shadow-2xs">
-                  <button
-                    type="button"
-                    id="tab-how-it-works-nav-btn"
-                    onClick={() => setCurrentTab('how-it-works')}
-                    className={`flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-black transition-all duration-200 select-none cursor-pointer ${
-                      currentTab === 'how-it-works'
-                        ? 'bg-[#163A6E] text-white shadow-sm'
-                        : 'text-slate-800 bg-white hover:bg-slate-200 border border-slate-200'
-                    }`}
-                  >
-                    <Compass className="h-4 w-4" />
-                    <span>كيف نعمل؟</span>
-                  </button>
-
-                  <div className="h-5 w-0.5 bg-slate-300" />
-
-                  <button
-                    type="button"
-                    id="tab-about-nav-btn"
-                    onClick={() => setCurrentTab('about')}
-                    className={`flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-black transition-all duration-200 select-none cursor-pointer ${
-                      currentTab === 'about'
-                        ? 'bg-[#163A6E] text-white shadow-sm'
-                        : 'text-slate-800 bg-white hover:bg-slate-200 border border-slate-200'
-                    }`}
-                  >
-                    <Info className="h-4 w-4" />
-                    <span>شيب جيت ورؤيتها</span>
-                  </button>
-
-                  <div className="h-5 w-0.5 bg-slate-300" />
-
-                  <button
-                    type="button"
-                    id="tab-faq-nav-btn"
-                    onClick={() => setCurrentTab('faq')}
-                    className={`flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-black transition-all duration-200 select-none cursor-pointer ${
-                      currentTab === 'faq'
-                        ? 'bg-[#163A6E] text-white shadow-sm'
-                        : 'text-slate-800 bg-white hover:bg-slate-200 border border-slate-200'
-                    }`}
-                  >
-                    <HelpCircle className="h-4 w-4" />
-                    <span>الأسئلة الشائعة</span>
-                  </button>
-
-                  <div className="h-5 w-0.5 bg-slate-300" />
-
-                  <button
-                    type="button"
-                    id="tab-contact-nav-btn"
-                    onClick={() => setCurrentTab('contact')}
-                    className={`flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-black transition-all duration-200 select-none cursor-pointer ${
-                      currentTab === 'contact'
-                        ? 'bg-[#163A6E] text-white shadow-sm'
-                        : 'text-slate-800 bg-white hover:bg-slate-200 border border-slate-200'
-                    }`}
-                  >
-                    <MessageSquare className="h-4 w-4" />
-                    <span>اتصل بنا</span>
                   </button>
                 </div>
               </div>
