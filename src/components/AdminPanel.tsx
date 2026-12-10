@@ -1608,6 +1608,8 @@ export default function AdminPanel({
                 </span>
               )}
             </div>
+          ) : order.paymentMethod === 'wallet' ? (
+            <div className="text-[10px] text-emerald-700 font-bold border border-emerald-100 bg-emerald-50 py-1 px-2 rounded max-w-fit leading-none">مدفوع من المحفظة</div>
           ) : (
             <div className="text-[10px] text-red-500 font-bold border border-red-100 bg-red-50 py-1 px-2 rounded max-w-fit leading-none">لا يوجد إيصال!</div>
           )}
@@ -1625,9 +1627,22 @@ export default function AdminPanel({
         <td className="p-4 whitespace-normal">
           {order.status === 'confirmed' ? (
             <div className="space-y-1">
-              <span className="inline-flex items-center gap-1 rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-black text-emerald-700 border border-emerald-100">
-                <CheckCircle2 className="h-3 w-3 text-emerald-600" />
-                <span>تم التأكيد والشحن</span>
+              <span className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-black border ${
+                order.waybillNumber
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-100'
+                  : 'bg-blue-50 text-blue-700 border-blue-100'
+              }`}>
+                {order.waybillNumber ? (
+                  <>
+                    <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+                    <span>تم التأكيد والشحن</span>
+                  </>
+                ) : (
+                  <>
+                    <Clock className="h-3 w-3 text-blue-600" />
+                    <span>مؤكد - بانتظار إصدار البوليصة</span>
+                  </>
+                )}
               </span>
               
               {order.waybillNumber && (
@@ -1658,7 +1673,11 @@ export default function AdminPanel({
             <div className="space-y-1">
               <span className="inline-flex items-center gap-1 rounded bg-amber-50 px-2 py-0.5 text-[10px] font-black text-amber-700 border border-amber-100 animate-pulse">
                 <Clock className="h-3 w-3 text-amber-600" />
-                <span>بانتظار التحصيل ومراجعة الحوالة</span>
+                <span>
+                  {order.paymentMethod === 'wallet'
+                    ? 'مسدد بالمحفظة - بانتظار تأكيد الإدارة'
+                    : 'بانتظار التحصيل ومراجعة الحوالة'}
+                </span>
               </span>
             </div>
           )}
@@ -1668,7 +1687,7 @@ export default function AdminPanel({
         <td className="p-4 whitespace-nowrap text-center">
           <div className="flex flex-col gap-1 md:flex-row md:justify-center">
             {/* Confirm Payment trigger */}
-            {order.status !== 'confirmed' && (
+            {!(order.status === 'confirmed' && Boolean(order.waybillNumber)) && (
               <button
                 type="button"
                 onClick={() => handleOpenConfirmOverlay(order)}
@@ -6222,13 +6241,15 @@ export default function AdminPanel({
                                   طلب شحن #{order.id} ({order.carrier.toUpperCase()})
                                 </span>
                                 <span className={`px-2 py-0.5 text-[9px] font-bold rounded ${
-                                  order.status === 'confirmed'
+                                  order.status === 'confirmed' && order.waybillNumber
                                     ? 'bg-emerald-50 text-emerald-800'
+                                    : order.status === 'confirmed'
+                                    ? 'bg-blue-50 text-blue-800'
                                     : order.status === 'cancelled'
                                     ? 'bg-red-50 text-red-700'
                                     : 'bg-amber-50 text-amber-800'
                                 }`}>
-                                  {order.status === 'confirmed' ? 'تم التأكيد وإصدار بوليصة' : order.status === 'cancelled' ? 'ملغي ومرفوض الحوالة' : 'في انتظار التحقق'}
+                                  {order.status === 'confirmed' && order.waybillNumber ? 'تم التأكيد وإصدار بوليصة' : order.status === 'confirmed' ? 'مؤكد - بانتظار البوليصة' : order.status === 'cancelled' ? 'ملغي ومرفوض الحوالة' : 'في انتظار التحقق'}
                                 </span>
                               </div>
 

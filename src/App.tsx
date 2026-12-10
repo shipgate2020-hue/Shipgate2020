@@ -2355,7 +2355,7 @@ export default function App() {
       receiptImage: orderData.receiptImage,
       bankAccount: orderData.bankAccount,
       paymentMethod: orderData.paymentMethod,
-      status: orderData.paymentMethod === 'wallet' ? 'confirmed' : 'pending',
+      status: 'pending',
       createdAt: new Date().toISOString(),
     };
 
@@ -3230,11 +3230,16 @@ export default function App() {
                           )}
 
                           <div className="flex items-center justify-between border-t border-slate-100 pt-2 mt-2 leading-none">
-                            <span className="text-slate-450 text-[11px]">حالة الطلب والحوالة:</span>
-                            {order.status === 'confirmed' ? (
+                            <span className="text-slate-450 text-[11px]">حالة الطلب:</span>
+                            {order.status === 'confirmed' && order.waybillNumber ? (
                               <span className="inline-flex items-center gap-0.5 text-[10px] font-black text-emerald-700 border border-emerald-100 bg-emerald-50 rounded px-1.5 py-0.5">
                                 <CheckCircle2 className="h-3 w-3 text-emerald-600" />
                                 <span>تم التأكيد وإصدار البوليصة</span>
+                              </span>
+                            ) : order.status === 'confirmed' ? (
+                              <span className="inline-flex items-center gap-0.5 text-[10px] font-black text-blue-700 border border-blue-100 bg-blue-50 rounded px-1.5 py-0.5">
+                                <Clock className="h-3 w-3 text-blue-600" />
+                                <span>تم التأكيد - جاري إصدار البوليصة</span>
                               </span>
                             ) : order.status === 'cancelled' ? (
                               <span className="inline-flex items-center gap-0.5 text-[10px] font-black text-red-700 border border-red-150 bg-red-50 rounded px-1.5 py-0.5">
@@ -3244,7 +3249,11 @@ export default function App() {
                             ) : (
                               <span className="inline-flex items-center gap-0.5 text-[10px] font-black text-amber-700 border border-amber-100 bg-amber-50 rounded px-1.5 py-0.5 animate-pulse">
                                 <Clock className="h-3 w-3 text-amber-600" />
-                                <span>جاري التدقيق البنكي</span>
+                                <span>
+                                  {order.paymentMethod === 'wallet'
+                                    ? 'تم السداد بالمحفظة - بانتظار تأكيد الإدارة'
+                                    : 'قيد المراجعة وإصدار البوليصة'}
+                                </span>
                               </span>
                             )}
                           </div>
@@ -3563,7 +3572,7 @@ export default function App() {
                     <div className="space-y-1 text-right">
                       <span className="text-[10px] text-slate-400 font-bold font-sans">شحنات جارية قيد التدقيق</span>
                       <h3 className="text-xl font-black font-mono text-amber-600">
-                        {orders.filter(o => o.userEmail === user.email && o.status !== 'confirmed' && o.status !== 'cancelled').length}
+                        {orders.filter(o => o.userEmail === user.email && o.status !== 'cancelled' && !(o.status === 'confirmed' && Boolean(o.waybillNumber))).length}
                       </h3>
                       <p className="text-[9px] text-slate-450">بانتظار الموافقة المالية والناقل</p>
                     </div>
@@ -3577,7 +3586,7 @@ export default function App() {
                     <div className="space-y-1 text-right">
                       <span className="text-[10px] text-slate-400 font-bold font-sans">شحنات معتمدة تم إرسالها</span>
                       <h3 className="text-xl font-black font-mono text-emerald-600">
-                        {orders.filter(o => o.userEmail === user.email && o.status === 'confirmed').length}
+                        {orders.filter(o => o.userEmail === user.email && o.status === 'confirmed' && Boolean(o.waybillNumber)).length}
                       </h3>
                       <p className="text-[9px] text-slate-450">تحمل بوالص تتبع نشطة</p>
                     </div>
@@ -3787,8 +3796,8 @@ export default function App() {
                           // Filter list
                           const filteredOrders = userOrders.filter(order => {
                             // Filter by status
-                            if (portalOrderFilter === 'pending' && (order.status === 'confirmed' || order.status === 'cancelled')) return false;
-                            if (portalOrderFilter === 'confirmed' && order.status !== 'confirmed') return false;
+                            if (portalOrderFilter === 'pending' && (order.status === 'cancelled' || (order.status === 'confirmed' && Boolean(order.waybillNumber)))) return false;
+                            if (portalOrderFilter === 'confirmed' && !(order.status === 'confirmed' && Boolean(order.waybillNumber))) return false;
                             if (portalOrderFilter === 'cancelled' && order.status !== 'cancelled') return false;
 
                             // Filter by calendar selection
@@ -3913,12 +3922,17 @@ export default function App() {
 
                                       {/* Status Section */}
                                       <div className="bg-slate-50/50 rounded-2xl p-3 border border-slate-100 space-y-2 select-none">
-                                        <div className="flex items-center justify-between text-xs">
-                                          <span className="font-bold text-slate-700">حالة التحقق والحوالة الحالية:</span>
-                                          {order.status === 'confirmed' ? (
+                                        <div className="flex items-center justify-between text-xs gap-2 flex-wrap">
+                                          <span className="font-bold text-slate-700">حالة التحقق والطلب الحالية:</span>
+                                          {order.status === 'confirmed' && order.waybillNumber ? (
                                             <span className="inline-flex items-center gap-1 text-[10px] font-black text-emerald-800 border border-emerald-150 bg-emerald-50 rounded-lg px-2.5 py-1">
                                               <CheckCircle2 className="h-3 w-3 text-emerald-600" />
                                               <span>مقبول ومكتمل - تم إصدار البوليصة</span>
+                                            </span>
+                                          ) : order.status === 'confirmed' ? (
+                                            <span className="inline-flex items-center gap-1 text-[10px] font-black text-blue-800 border border-blue-150 bg-blue-50 rounded-lg px-2.5 py-1">
+                                              <Clock className="h-3 w-3 text-blue-600" />
+                                              <span>تم تأكيد الطلب - جاري إصدار البوليصة</span>
                                             </span>
                                           ) : order.status === 'cancelled' ? (
                                             <span className="inline-flex items-center gap-1 text-[10px] font-black text-red-800 border border-red-150 bg-red-50 rounded-lg px-2.5 py-1">
@@ -3928,7 +3942,11 @@ export default function App() {
                                           ) : (
                                             <span className="inline-flex items-center gap-1 text-[10px] font-black text-amber-800 border border-amber-150 bg-amber-50 rounded-lg px-2.5 py-1 animate-pulse">
                                               <Clock className="h-3 w-3 text-amber-600" />
-                                              <span>قيد المراجعة والتدقيق والفرز المالي</span>
+                                              <span>
+                                                {order.paymentMethod === 'wallet'
+                                                  ? 'تم السداد من المحفظة - بانتظار تأكيد الإدارة وإصدار البوليصة'
+                                                  : 'قيد المراجعة والتدقيق وإصدار البوليصة'}
+                                              </span>
                                             </span>
                                           )}
                                         </div>
@@ -3942,13 +3960,13 @@ export default function App() {
                                       </div>
 
                                       {/* DYNAMIC SHIPPED TRACKING MODULE */}
-                                      {order.status === 'confirmed' ? (
+                                      {order.status === 'confirmed' && order.waybillNumber ? (
                                         <div className="border border-emerald-100 rounded-2xl p-4 bg-emerald-50/10 space-y-3">
                                           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-emerald-100/50 pb-2 gap-2 text-xs">
                                             <div className="flex items-center gap-2">
                                               <span className="font-bold text-slate-800 font-sans">بيانات التتبع اللوجستي المخصص:</span>
                                               <span className="font-mono font-black text-blue-900 bg-white border border-slate-200 px-2 py-0.5 rounded shadow-xs select-all">
-                                                {order.waybillNumber || 'SG-WAY-NUMBER'}
+                                                {order.waybillNumber}
                                               </span>
                                             </div>
                                             
@@ -4083,10 +4101,19 @@ export default function App() {
                                           )}
 
                                         </div>
+                                      ) : order.status === 'cancelled' ? (
+                                        <div className="bg-red-50/40 border border-red-150 rounded-2xl p-4 text-xs font-sans text-red-700 flex items-center gap-2">
+                                          <XCircle className="h-4 w-4 text-red-600 shrink-0" />
+                                          <span>تم إلغاء هذا الطلب من قبل الإدارة. يرجى التواصل مع خدمة العملاء لأي استفسار.</span>
+                                        </div>
                                       ) : (
                                         <div className="bg-amber-50/30 border border-amber-150 rounded-2xl p-4 text-xs font-sans text-slate-600 flex items-center gap-2">
-                                          <AlertCircle className="h-4 w-4 text-amber-600" />
-                                          <span>بمجرد التدقيق والموافقة البنكية، سيقوم الإداري برفع بوليصة شحن طردك ونشر رقم التتبع المعتمد فوراً لتتبعه ثانية بثانية.</span>
+                                          <AlertCircle className="h-4 w-4 text-amber-600 shrink-0" />
+                                          <span>
+                                            {order.paymentMethod === 'wallet'
+                                              ? 'تم استلام طلبك وسداده من المحفظة بنجاح، وهو الآن بانتظار مراجعة وتأكيد الإدارة لإصدار البوليصة ورقم التتبع.'
+                                              : 'بمجرد مراجعة وتأكيد الطلب من الإدارة، سيقوم المسؤول برفع بوليصة الشحن ونشر رقم التتبع المعتمد هنا فوراً.'}
+                                          </span>
                                         </div>
                                       )}
 
